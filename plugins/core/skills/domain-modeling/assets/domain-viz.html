@@ -30,6 +30,9 @@ tr.nest>td{padding:6px 10px 10px 18px;background:#f6faf7;border-top:0}tr.nest .t
 .ename{font-weight:600}
 .key{display:inline-block;font-size:10px;font-weight:700;color:#2f7d4f;border:1px solid #2f7d4f;border-radius:3px;padding:0 3px;margin-right:5px;vertical-align:1px}
 nav a{margin-right:14px;color:#2f7d4f;font-size:14px}
+.m{display:inline-block;min-width:52px;text-align:center;border-radius:4px;padding:1px 6px;margin-right:8px;font-size:11px;font-weight:700;color:#fff;vertical-align:1px}
+.m.GET{background:#2f6fb0}.m.POST{background:#2f7d4f}.m.PUT,.m.PATCH{background:#b07a1f}.m.DELETE{background:#b03a2f}
+.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
 ul{font-size:14px;line-height:1.7}
 </style></head><body><main id="app"></main>
 <script>
@@ -45,7 +48,7 @@ const add=html=>app.insertAdjacentHTML('beforeend',html);
 
 // ---------- header
 add('<h1>'+esc(DATA.title)+'</h1>'+(DATA.lead?'<p class="lead">'+esc(DATA.lead)+'</p>':''));
-add('<nav><a href="#overview">1. 集約の概要</a><a href="#model">2. model の詳細</a>'+(DATA.db?'<a href="#db">3. table 設計</a>':'')+'</nav>');
+add('<nav><a href="#overview">1. 集約の概要</a><a href="#model">2. model の詳細</a>'+(DATA.db?'<a href="#db">3. table 設計</a>':'')+(DATA.api?'<a href="#api">'+(DATA.db?4:3)+'. API 設計</a>':'')+'</nav>');
 
 // ---------- 1. overview
 const OV=DATA.overview;
@@ -86,11 +89,11 @@ function typeHtml(t,names){
     return h;
   }).join('');
 }
-function box(agg,b,isRoot){
+function box(agg,b,isRoot,head){
   const names=agg.boxes.map(x=>x.name).filter(x=>x!==agg.name).sort((p,q)=>q.length-p.length);
   const d=document.createElement('div');d.className='tbox'+(isRoot?' root':'');
-  d.innerHTML='<div class="th">'+(isRoot?'<span class="badge">root</span>':'')+ki(b.kind)+esc(b.name)+(b.note?'<span class="bn">'+esc(b.note)+'</span>':'')+'</div><table><tbody>'+
-    b.rows.map(([n,o,t,c,k,kind])=>'<tr><td class="f">'+(k?'<span class="key">'+esc(k)+'</span>':'')+esc(n)+(o?'<span class="opt">（任意）</span>':'')+'</td><td class="t">'+ki(kind)+typeHtml(t,names)+'</td><td class="n">'+esc(c)+'</td></tr>').join('')+'</tbody></table>';
+  d.innerHTML='<div class="th">'+(head??((isRoot?'<span class="badge">root</span>':'')+ki(b.kind)+esc(b.name)+(b.note?'<span class="bn">'+esc(b.note)+'</span>':'')))+'</div><table><tbody>'+
+    b.rows.map(([n,o,t,c,k,kind])=>'<tr><td class="f">'+(k?'<span class="key">'+esc(k)+'</span>':'')+esc(n)+(o?'<span class="opt">（任意）</span>':'')+'</td><td class="t">'+(kind?ki(kind):'')+typeHtml(t,names)+'</td><td class="n">'+esc(c)+'</td></tr>').join('')+'</tbody></table>';
   d.querySelectorAll('button.ref').forEach(btn=>btn.addEventListener('click',()=>{
     const tr=btn.closest('tr'),next=tr.nextElementSibling,key=btn.dataset.t;
     const open=next&&next.classList.contains('nest');
@@ -133,6 +136,45 @@ if(DATA.db){
     for(const [a,card,b,l] of rels)m+='  '+a+' '+card+' '+b+' : "'+String(l).replace(/"/g,"'")+'"\n';
     add('<h3 style="margin-top:24px">'+(d.proposed?'★ ':'')+esc(d.name)+(d.proposed?'（案）':'')+'</h3>'+(d.intro?'<p>'+esc(d.intro)+'</p>':''));
     add('<div class="card"><pre class="mermaid">'+esc(m)+'</pre></div>');
+  }
+}
+
+// ---------- 4. api
+if(DATA.api){
+  const API=DATA.api,G=API.groups;
+  const total=G.reduce((s,g)=>s+g.endpoints.length,0);
+  add('<h2 id="api">'+(DATA.db?4:3)+'. API 設計（'+total+' 本）</h2>');
+  add('<p>'+(API.intro?esc(API.intro)+' ':'')+'図は各 API がどの集約を読む（点線）・変える（実線）か。<span class="chip">緑</span>が集約の root。下の箱は API ごとの入出力で、<span class="ref">下線の型</span>を押すとその場で開く。数字の行は返すエラー。★は案。</p>');
+  {
+    const ids=new Map();let n=0;const id=k=>{if(!ids.has(k))ids.set(k,'a'+(n++));return ids.get(k)};
+    const roots=new Set();let m='flowchart LR\n';
+    G.forEach((g,i)=>{
+      m+='  subgraph api'+i+'["'+(g.proposed?'★ ':'')+mq(g.name)+(g.proposed?'（案）':'')+'"]\n    direction TB\n';
+      for(const e of g.endpoints)m+='    '+id(e.method+' '+e.path)+'["'+mq(e.method+' '+e.path)+(e.summary?'<br/>'+mq(e.summary):'')+'"]\n';
+      m+='  end\n';
+    });
+    for(const g of G)for(const e of g.endpoints)for(const r of [...e.writes,...e.reads])roots.add(r);
+    for(const r of roots)m+='  '+id('root:'+r)+'["'+mq(r)+'"]:::rootnode\n';
+    for(const g of G)for(const e of g.endpoints){
+      const k=id(e.method+' '+e.path);
+      for(const r of e.writes)m+='  '+k+' -->|変える| '+id('root:'+r)+'\n';
+      for(const r of e.reads)m+='  '+k+' -.->|読む| '+id('root:'+r)+'\n';
+    }
+    m+='  classDef rootnode fill:#2f7d4f,color:#fff,stroke:#1d5534,stroke-width:2px,font-weight:bold\n';
+    add('<div class="card"><pre class="mermaid">'+esc(m)+'</pre></div>');
+  }
+  for(const g of G){
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML='<h3>'+(g.proposed?'★ ':'')+esc(g.name)+(g.proposed?'（案）':'')+'</h3>'+(g.intro?'<p>'+esc(g.intro)+'</p>':'');
+    const wrap=document.createElement('div');wrap.className='tboxes';
+    const scope={name:null,boxes:g.boxes};
+    for(const e of g.endpoints){
+      const head='<span class="m '+e.method+'">'+e.method+'</span><span class="path">'+esc(e.path)+'</span>'+(e.summary?'<span class="bn">'+esc(e.summary)+'</span>':'');
+      const rows=e.rows.length?e.rows:[['','','','入出力なし','',null]];
+      wrap.appendChild(box(scope,{rows},false,head));
+      if(e.note){const p=document.createElement('p');p.className='rule';p.style.flexBasis='100%';p.textContent=e.method+' '+e.path+'：'+e.note;wrap.appendChild(p)}
+    }
+    card.appendChild(wrap);app.appendChild(card);
   }
 }
 </script>

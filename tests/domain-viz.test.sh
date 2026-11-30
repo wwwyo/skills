@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# domain-modeling の可視化生成器が例の入力を読み、3部のデータと HTML を出すことを検査する。
+# domain-modeling の可視化生成器が例の入力を読み、4部のデータと HTML を出すことを検査する。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SKILL=plugins/core/skills/domain-modeling
@@ -31,6 +31,21 @@ assert ov["注文"]["invariant"] == "明細は1件以上"            # spec over
 assert ov["顧客"]["responsibility"] == "注文する人"          # from title
 assert {"from": "返品", "to": "注文", "label": ""} in d["overview"]["refs"]  # auto refs
 assert len(d["db"]["domains"]) == 3
+groups = {g["name"]: g for g in d["api"]["groups"]}
+orders = groups["注文（/orders）"]
+eps = {(e["method"], e["path"]): e for e in orders["endpoints"]}
+create = eps[("POST", "/orders")]
+assert create["reads"] == ["顧客"] and create["writes"] == ["注文"]       # explicit reads, default writes
+assert eps[("GET", "/orders/{注文ID}")]["reads"] == ["注文"]              # GET reads the group's aggregate
+assert [r[0] for r in create["rows"]] == ["リクエスト", "レスポンス", "400", "404"]
+assert create["rows"][0][5] == "obj" and create["rows"][2][5] is None
+assert orders["aggregate"] == "注文" and orders["intro"] == "注文の集約を1リソースで扱う"
+assert [b["name"] for b in orders["boxes"]][:3] == ["注文する入力", "注文", "明細"]    # reachable from request/response
+assert "取り消す" not in [b["name"] for b in orders["boxes"]]                          # endpoints are not boxes
+assert eps[("POST", "/orders/{注文ID}/cancel")]["note"].startswith("取り消した後は")
+ret = groups["返品（/orders/{注文ID}/returns）"]
+assert ret["proposed"] and ret["aggregate"] == "返品"
+assert ret["endpoints"][0]["reads"] == ["注文"] and ret["endpoints"][0]["writes"] == ["返品"]
 EOF
 
 python3 "$TOOL" --types "$EX/model.ts" --spec "$EX/viz.json" --out "$tmp/out.html" >/dev/null
@@ -43,6 +58,19 @@ if python3 "$TOOL" --types "$EX/model.ts" --spec "$tmp/bad.json" --out "$tmp/bad
   echo "expected failure for unknown ref" >&2; exit 1
 fi
 grep -q "unknown table 'nope'" "$tmp/err"
+grep -q 'API 設計' "$tmp/out.html"
+
+# API endpoints must name types and aggregates that exist
+sed "s/method: 'GET'; path: '\/orders\/{注文ID}'/method: 'GOT'; path: '\/orders\/{注文ID}'/" "$EX/model.ts" >"$tmp/badapi.ts"
+if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
+  echo "expected failure for unknown method" >&2; exit 1
+fi
+grep -q "注文を見る: method must be" "$tmp/err"
+sed 's/  reads: 顧客/  reads: 明細/' "$EX/model.ts" >"$tmp/badapi.ts"
+if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
+  echo "expected failure for reads naming a non-root" >&2; exit 1
+fi
+grep -q "reads '明細' is not an aggregate root" "$tmp/err"
 
 # one-line objects, several fields per line, and a PK type (`string`) that identifies no root
 cat >"$tmp/edge.ts" <<'TS'

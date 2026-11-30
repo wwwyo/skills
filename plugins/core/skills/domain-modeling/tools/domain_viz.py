@@ -19,6 +19,7 @@ INLINE_ENUM_MAX = 12  # literal unions up to this size are shown inline, larger 
 
 AGG_HEAD = re.compile(r"^//\s*=====\s*(.+?)\s*$")
 SHARED_HEAD = re.compile(r"^//\s*-----")
+API_HEAD = re.compile(r"^//\s*>>>>>\s*(.+?)\s*$")
 RULE = re.compile(r"^//\s*(?:守ること|invariant)\s*[:：]\s*(.+)$", re.I)
 TYPE_DECL = re.compile(r"^(?:export\s+)?type\s+([^\s<=]+)(?:<.*?>)?\s*=\s*(.*)$")
 FIELD = re.compile(r"^\s+(?:readonly\s+)?([^?:\s]+)(\?)?\s*:\s*(.*?)\s*;?\s*(?://\s*(.*))?$")
@@ -29,6 +30,9 @@ ID_NAME = re.compile(r"(ID|Id|コード|Code|Key)$")
 DATE_NAME = re.compile(r"年度|日付|日時|時刻|Date|Time|At$")
 URL_NAME = re.compile(r"^(URL|Url|url)$|URL$")
 MASTER_NOTE = re.compile(r"マスタ|master", re.I)
+METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+API_FIELDS = ("method", "path", "request", "response", "errors", "reads", "writes")
+ERROR = re.compile(r"(\d{3})\s*\??\s*:\s*('[^']*'|\"[^\"]*\")")
 
 
 class ParseError(Exception):
@@ -91,18 +95,21 @@ def parse_fields(line, lineno):
 
 def parse_types(text):
     types = {}
-    aggs = []
-    cur = None
+    aggs, apis = [], []
+    cur = api = None
     lines = text.split("\n")
     i = 0
     while i < len(lines):
         line = lines[i]
         lineno = i + 1
         if m := AGG_HEAD.match(line):
-            cur = {"title": m.group(1), "rules": [], "types": []}
+            cur, api = {"title": m.group(1), "rules": [], "types": []}, None
             aggs.append(cur)
+        elif m := API_HEAD.match(line):
+            cur, api = None, {"title": m.group(1), "types": []}
+            apis.append(api)
         elif SHARED_HEAD.match(line):
-            cur = None
+            cur = api = None
         elif m := RULE.match(line):
             if cur is None:
                 raise ParseError(f"line {lineno}: invariant outside an aggregate")
@@ -140,11 +147,13 @@ def parse_types(text):
                 types[name] = {"kind": "alias", "rhs": rhs, "note": note}
             if cur is not None:
                 cur["types"].append(name)
+            if api is not None:
+                api["types"].append(name)
         i += 1
     for a in aggs:
         if not a["types"]:
             raise ParseError(f"aggregate '{a['title']}' has no type")
-    return types, aggs
+    return types, aggs, apis
 
 
 class Model:
@@ -249,6 +258,17 @@ class Model:
                     found.append(tok)
         return found
 
+    def reachable(self, starts):
+        """Boxable types reachable from `starts`, breadth first."""
+        order, todo = [], list(starts)
+        while todo:
+            n = todo.pop(0)
+            if n in order:
+                continue
+            order.append(n)
+            todo += self.refs(self.box(n))
+        return order
+
     def inline_enums(self):
         return {n: self.literals(n) for n in self.types
                 if self.is_enum(n) and len(self.literals(n)) <= INLINE_ENUM_MAX}
@@ -259,13 +279,7 @@ class Model:
             root = a["types"][0]
             if self.types[root]["kind"] != "obj":
                 raise ParseError(f"root type '{root}' of '{a['title']}' must be an object type")
-            order, todo = [], [root]
-            while todo:
-                n = todo.pop(0)
-                if n in order:
-                    continue
-                order.append(n)
-                todo += self.refs(self.box(n))
+            order = self.reachable([root])
             title = a["title"]
             name_m = re.match(r"^(.*?)\s*[（(]", title)
             desc_m = re.search(r"[)）]\s*[:：]\s*(.+)$", title)
@@ -363,8 +377,69 @@ def check_db(db):
                     raise ParseError(f"db relation endpoint '{end}' is not a defined table")
 
 
+def build_api(model, aggs, apis, intro):
+    """API groups from `// >>>>>` sections: object types with `method` and `path` are endpoints."""
+    roots = {a["name"] for a in aggs}
+    groups, seen = [], set()
+    for g in apis:
+        title = g["title"]
+        name_m = re.match(r"^(.*?)\s*[（(]", title)
+        desc_m = re.search(r"[:：]\s*(.+)$", title)
+        name = (name_m.group(1) if name_m else re.sub(r"[:：].*$", "", title)).replace("★", "").strip()
+        agg = name if name in roots else None
+        eps, starts = [], []
+        for tname in g["types"]:
+            t = model.types[tname]
+            fields = {r["name"]: r for r in t["rows"]} if t["kind"] == "obj" else {}
+            if "method" not in fields and "path" not in fields:
+                continue  # a request/response body or other helper type
+            where = f"api {tname}"
+            unknown = set(fields) - set(API_FIELDS)
+            if unknown:
+                raise ParseError(f"{where}: unknown field(s) {sorted(unknown)}; use {', '.join(API_FIELDS)}")
+            lit = lambda k: (LITERAL.fullmatch(fields[k]["type"]) and fields[k]["type"][1:-1]) if k in fields else None
+            method, path = lit("method"), lit("path")
+            if method not in METHODS:
+                raise ParseError(f"{where}: method must be one literal of {', '.join(METHODS)}")
+            if not path or not path.startswith("/"):
+                raise ParseError(f"{where}: path must be one string literal starting with /")
+            if (method, path) in seen:
+                raise ParseError(f"{where}: {method} {path} defined twice")
+            seen.add((method, path))
+            rows = []
+            for part, label in (("request", "リクエスト"), ("response", "レスポンス")):
+                if part in fields:
+                    f = fields[part]
+                    rows.append([label, f["optional"], f["type"], f["note"], "", model.kind_of(f["type"])])
+                    probe = {"name": tname, "rows": [["", False, f["type"]]]}
+                    starts += [n for n in model.refs(probe) if n not in starts]
+            if "errors" in fields:
+                for status, when in ERROR.findall(fields["errors"]["type"]):
+                    rows.append([status, False, "", when[1:-1], "", None])
+
+            def roots_of(k, default):
+                if k not in fields:
+                    return default
+                names = [x.strip() for x in fields[k]["type"].split("|")]
+                for n in names:
+                    if n not in roots:
+                        raise ParseError(f"{where}: {k} '{n}' is not an aggregate root")
+                return names
+            default = [agg] if agg else []
+            reads = roots_of("reads", default if method == "GET" else [])
+            writes = roots_of("writes", [] if method == "GET" else default)
+            eps.append({"method": method, "path": path, "summary": tname, "note": t["note"],
+                        "rows": rows, "reads": reads, "writes": writes})
+        if not eps:
+            raise ParseError(f"api section '{title}' has no endpoint (an object type with method and path)")
+        groups.append({"name": re.sub(r"\s*[:：].*$", "", title).replace("★", "").strip(), "aggregate": agg,
+                       "intro": desc_m.group(1) if desc_m else "", "proposed": "★" in title,
+                       "endpoints": eps, "boxes": [model.box(n) for n in model.reachable(starts)]})
+    return {"intro": intro, "groups": groups}
+
+
 def build(types_text, spec):
-    types, raw_aggs = parse_types(types_text)
+    types, raw_aggs, apis = parse_types(types_text)
     model = Model(types, raw_aggs)
     aggs = model.aggregates()
     data = {
@@ -377,6 +452,7 @@ def build(types_text, spec):
     }
     if data["db"]:
         check_db(data["db"])
+    data["api"] = build_api(model, aggs, apis, (spec.get("api") or {}).get("intro", "")) if apis else None
     return data
 
 
@@ -391,7 +467,7 @@ def render(data, template_text):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--types", required=True, help="TS type block (one file)")
-    p.add_argument("--spec", help="viz spec JSON (overview / db); optional")
+    p.add_argument("--spec", help="viz spec JSON (overview / db / api); optional")
     p.add_argument("--out", help="output HTML path")
     p.add_argument("--template", default=str(TEMPLATE), help="HTML template")
     p.add_argument("--dump", action="store_true", help="print parsed data JSON instead of HTML")
@@ -409,7 +485,8 @@ def main(argv=None):
         print(f"domain_viz: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     summary = {"out": a.out, "aggregates": [x["name"] for x in data["aggregates"]],
-               "tables": sum(len(d.get("tables", [])) for d in (data["db"] or {}).get("domains", []))}
+               "tables": sum(len(d.get("tables", [])) for d in (data["db"] or {}).get("domains", [])),
+               "endpoints": sum(len(g["endpoints"]) for g in (data["api"] or {}).get("groups", []))}
     print(json.dumps(summary, ensure_ascii=False))
     return 0
 

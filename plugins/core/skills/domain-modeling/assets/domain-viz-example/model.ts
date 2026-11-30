@@ -50,3 +50,40 @@ type 返品 = {
   受付日: 日付                // PK
   理由?: 文字
 }
+
+// >>>>> 注文（/orders）: 注文の集約を1リソースで扱う
+type 注文する入力 = {
+  顧客: 顧客ID                // FK
+  明細: 明細[]
+  支払い方法: 'カード' | '振込'
+}
+type 注文する = {
+  method: 'POST'; path: '/orders'
+  request: 注文する入力
+  response: 注文
+  errors: { 400: '明細が0件'; 404: '顧客か商品がない' }
+  reads: 顧客
+}
+type 注文を見る = {
+  method: 'GET'; path: '/orders/{注文ID}'
+  response: 注文
+  errors: { 404: '注文がない' }
+}
+type 顧客の注文を見る = {
+  method: 'GET'; path: '/customers/{顧客ID}/orders'
+  response: { 注文: 注文[]; 続き?: 文字 }
+}
+type 取り消す = {             // 取り消した後は明細を変えない（集約の守ること）
+  method: 'POST'; path: '/orders/{注文ID}/cancel'
+  response: 注文
+  errors: { 409: '発送済み' }
+}
+
+// >>>>> ★ 返品（/orders/{注文ID}/returns）
+type 返品する = {
+  method: 'POST'; path: '/orders/{注文ID}/returns'
+  request: { 理由?: 文字 }
+  response: 返品
+  errors: { 409: '発送前' }
+  reads: 注文
+}
