@@ -71,6 +71,31 @@ if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
   echo "expected failure for reads naming a non-root" >&2; exit 1
 fi
 grep -q "reads '明細' is not an aggregate root" "$tmp/err"
+cat >"$tmp/api.ts" <<'TS'
+// ===== A（root）
+type A = { id: string }
+// >>>>> A（/a）
+type 消す = { method: 'DELETE'; path: '/a/{id}' }
+TS
+python3 "$TOOL" --types "$tmp/api.ts" --dump >"$tmp/api.json"
+python3 - "$tmp/api.json" <<'PY'
+import json, sys
+e = json.load(open(sys.argv[1]))["api"]["groups"][0]["endpoints"][0]
+assert e["rows"] == [] and e["writes"] == ["A"], e   # no body: header only
+PY
+api_fails() {  # <expected message> <endpoint lines…>
+  local msg=$1; shift
+  { echo '// ===== A（root）'; echo 'type A = { id: string }'; echo '// >>>>> A（/a）'; printf '%s\n' "$@"; } >"$tmp/badapi.ts"
+  if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
+    echo "expected failure: $msg" >&2; exit 1
+  fi
+  grep -q "$msg" "$tmp/err"
+}
+api_fails "unknown field" "type x = { method: 'GET'; path: '/a'; body: A }"
+api_fails "path must be" "type x = { method: 'GET'; path: 'a' }"
+api_fails "path must be" "type x = { method: 'GET'; path: string }"
+api_fails "defined twice" "type x = { method: 'GET'; path: '/a' }" "type y = { method: 'GET'; path: '/a' }"
+api_fails "has no endpoint" "type x = { id: string }"
 
 # one-line objects, several fields per line, and a PK type (`string`) that identifies no root
 cat >"$tmp/edge.ts" <<'TS'

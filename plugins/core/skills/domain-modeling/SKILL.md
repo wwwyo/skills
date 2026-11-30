@@ -80,5 +80,5 @@ type 取り消す = {
 ```
 
 - Readability over completeness. Show the main endpoints and the shapes a reader needs to follow the design; leave out headers, paging details, and rare errors. A response may be a root type as is, or a short inline object.
-- One resource per aggregate root. Reach what the root owns through the root's path; another aggregate is referenced by its ID, never nested.
+- One resource per aggregate root. Reach what the root owns through the root's path; another aggregate is referenced by its ID. Nest a root under another root's path only when its key includes that root's ID (返品 is keyed by 注文, so `/orders/{注文ID}/returns`).
 - Each state change is one endpoint that keeps the aggregate's invariants (`.../cancel`, not a free-form `PATCH` of the status). Map each broken invariant to an error status.

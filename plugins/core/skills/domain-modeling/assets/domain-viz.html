@@ -92,8 +92,8 @@ function typeHtml(t,names){
 function box(agg,b,isRoot,head){
   const names=agg.boxes.map(x=>x.name).filter(x=>x!==agg.name).sort((p,q)=>q.length-p.length);
   const d=document.createElement('div');d.className='tbox'+(isRoot?' root':'');
-  d.innerHTML='<div class="th">'+(head??((isRoot?'<span class="badge">root</span>':'')+ki(b.kind)+esc(b.name)+(b.note?'<span class="bn">'+esc(b.note)+'</span>':'')))+'</div><table><tbody>'+
-    b.rows.map(([n,o,t,c,k,kind])=>'<tr><td class="f">'+(k?'<span class="key">'+esc(k)+'</span>':'')+esc(n)+(o?'<span class="opt">（任意）</span>':'')+'</td><td class="t">'+(kind?ki(kind):'')+typeHtml(t,names)+'</td><td class="n">'+esc(c)+'</td></tr>').join('')+'</tbody></table>';
+  d.innerHTML='<div class="th">'+(head??((isRoot?'<span class="badge">root</span>':'')+ki(b.kind)+esc(b.name)+(b.note?'<span class="bn">'+esc(b.note)+'</span>':'')))+'</div>'+(b.rows.length?'<table><tbody>'+
+    b.rows.map(([n,o,t,c,k,kind])=>'<tr><td class="f">'+(k?'<span class="key">'+esc(k)+'</span>':'')+esc(n)+(o?'<span class="opt">（任意）</span>':'')+'</td><td class="t">'+(kind?ki(kind):'')+typeHtml(t,names)+'</td><td class="n">'+esc(c)+'</td></tr>').join('')+'</tbody></table>':'');
   d.querySelectorAll('button.ref').forEach(btn=>btn.addEventListener('click',()=>{
     const tr=btn.closest('tr'),next=tr.nextElementSibling,key=btn.dataset.t;
     const open=next&&next.classList.contains('nest');
@@ -170,8 +170,7 @@ if(DATA.api){
     const scope={name:null,boxes:g.boxes};
     for(const e of g.endpoints){
       const head='<span class="m '+e.method+'">'+e.method+'</span><span class="path">'+esc(e.path)+'</span>'+(e.summary?'<span class="bn">'+esc(e.summary)+'</span>':'');
-      const rows=e.rows.length?e.rows:[['','','','入出力なし','',null]];
-      wrap.appendChild(box(scope,{rows},false,head));
+      wrap.appendChild(box(scope,{rows:e.rows},false,head));
       if(e.note){const p=document.createElement('p');p.className='rule';p.style.flexBasis='100%';p.textContent=e.method+' '+e.path+'：'+e.note;wrap.appendChild(p)}
     }
     card.appendChild(wrap);app.appendChild(card);
