@@ -1,12 +1,13 @@
 # Domain model visualization
 
-One HTML page in three parts, generated from two inputs:
+One HTML page in four parts, generated from two inputs:
 
 | Part | Shows | Input |
 | --- | --- | --- |
 | 1. 集約の概要 | roots, what each aggregate owns, ID references between aggregates | type block (+ `overview` in spec) |
 | 2. model の詳細 | each aggregate's types as boxes: PK/FK, optional, union, enum; click a type to expand it in place | type block |
 | 3. table 設計 | DB tables per area as ER boxes: PK/FK/判断 columns, proposed tables | `db` in spec |
+| 4. API 設計 | which endpoint reads (dotted) or changes (solid) which aggregate; per endpoint a box of request, response and error statuses, whose types open in place | type block (`// >>>>>` sections) |
 
 ```sh
 python3 tools/domain_viz.py --types model.ts [--spec viz.json] --out domain.html
@@ -29,6 +30,24 @@ A plain TS file of `type` declarations. It must pass `tsc --strict --noEmit --li
 - Literal unions with up to 12 values show inline; larger ones open as a box.
 
 Part 2 draws every object/union type reachable from the root, so shared types appear in each aggregate that uses them.
+
+### API sections
+
+- `// >>>>> <Title>` starts an API group, usually one per aggregate root. Title convention: `Root（/path）: what the group does`; when the name before `（` is a root, it is the group's aggregate. `★` marks a proposal.
+- In a group, an object type with a `method` field (its own or from `Base & { … }`) is an endpoint, named by what it does (`type 取り消す`); a comment on its `type` line is drawn as a note. Other types there (request bodies, even one with a `path` field) are ordinary types.
+- Endpoint fields, all optional except `method` and `path`:
+
+| Field | Write | Drawn as |
+| --- | --- | --- |
+| `method` | one literal: `'GET'`, `'POST'`, `'PUT'`, `'PATCH'`, `'DELETE'` | coloured badge |
+| `path` | one string literal starting with `/`, params as `{注文ID}` | header |
+| `request` / `response` | any type expression: a type name, `X[]`, or a short inline object | a row whose types open in place |
+| `errors` | `{ 409: '発送済み'; 404: '…' }` on one line | one row per status |
+| `reads` / `writes` | root types, `顧客 \| 注文` | dotted / solid line to the aggregate |
+
+- Without `reads` / `writes`, a GET reads the group's aggregate and any other method changes it. A method and path pair appears once.
+- Keep each endpoint short: write what a reader needs to follow the design, not every header, query parameter, or error.
+- Part 4 is numbered 3 when there is no `db`.
 
 ## Spec (`--spec`, JSON, optional)
 
@@ -55,7 +74,8 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
        ]}],
        "relations": [{"from": "a", "card": "||--|{", "to": "b", "label": ""}]}
     ]
-  }
+  },
+  "api": {"intro": "…"}     // endpoints themselves live in the type block
 }
 ```
 

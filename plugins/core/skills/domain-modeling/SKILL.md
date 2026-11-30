@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing the Glossary section of AGENTS.md, recording or editing an ADR, or writing the model as strict TS types and visualizing aggregates, types, and tables as one HTML page.
+description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing the Glossary section of AGENTS.md, recording or editing an ADR, or writing the model as strict TS types and visualizing aggregates, types, tables, and the API as one HTML page.
 disable-model-invocation: true
 ---
 
@@ -58,10 +58,27 @@ If any of the three is missing, skip the ADR. Use the format in [document ADR fo
 
 ## Visualize the model
 
-When aggregates, their types, or the table design are being decided (or reviewed with someone), write the model as TS types and render it as one HTML page: 1. aggregate overview, 2. types per aggregate, 3. table design.
+When aggregates, their types, the table design, or the API are being decided (or reviewed with someone), write the model as TS types and render it as one HTML page: 1. aggregate overview, 2. types per aggregate, 3. table design, 4. API design (see below).
 
 - Keep the types in one TS block next to the decision docs (e.g. `docs/domain-model.ts`). Mark aggregates with `// ===== Title` (first type = root), shared types with `// -----`, invariants with `// 守ること:`, and key columns with a leading `PK` / `FK` / `PK・FK` in the field comment.
 - Make the types precise: one alias per ID or value, unions of object types wherever the shape changes, literal unions for fixed values. Check with `tsc --strict --noEmit --lib es2022`.
 - Put what types cannot say (responsibilities, inner nodes of the overview, DB tables, proposals) in a JSON spec, then run `python3 tools/domain_viz.py --types <ts> --spec <json> --out <html>` from this skill's directory and open the result.
 
 Formats and conventions: [references/domain-viz.md](references/domain-viz.md).
+
+## Design the API
+
+Once the aggregates hold, write the API in TS syntax in the same type block and draw it as part 4 of the page, not as prose: which endpoint reads or changes which aggregate, and each endpoint's request, response, and errors.
+
+```ts
+// >>>>> 注文（/orders）
+type 取り消す = {
+  method: 'POST'; path: '/orders/{注文ID}/cancel'
+  response: 注文
+  errors: { 409: '発送済み' }
+}
+```
+
+- Readability over completeness. Show the main endpoints and the shapes a reader needs to follow the design; leave out headers, paging details, and rare errors. A response may be a root type as is, or a short inline object.
+- One resource per aggregate root. Reach what the root owns through the root's path; another aggregate is referenced by its ID. Nest a root under another root's path only when its key includes that root's ID (返品 is keyed by 注文, so `/orders/{注文ID}/returns`).
+- Each state change is one endpoint that keeps the aggregate's invariants (`.../cancel`, not a free-form `PATCH` of the status). Map each broken invariant to an error status.
