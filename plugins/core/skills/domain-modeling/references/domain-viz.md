@@ -34,7 +34,7 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
 ### API sections
 
 - `// >>>>> <Title>` starts an API group, usually one per aggregate root. Title convention: `Root（/path）: what the group does`; when the name before `（` is a root, it is the group's aggregate. `★` marks a proposal.
-- In a group, an object type with `method` and `path` is an endpoint, named by what it does (`type 取り消す`); a comment on its `type` line is drawn as a note. Other types there (request bodies) are ordinary types.
+- In a group, an object type with a `method` field (its own or from `Base & { … }`) is an endpoint, named by what it does (`type 取り消す`); a comment on its `type` line is drawn as a note. Other types there (request bodies, even one with a `path` field) are ordinary types.
 - Endpoint fields, all optional except `method` and `path`:
 
 | Field | Write | Drawn as |

@@ -83,6 +83,21 @@ import json, sys
 e = json.load(open(sys.argv[1]))["api"]["groups"][0]["endpoints"][0]
 assert e["rows"] == [] and e["writes"] == ["A"], e   # no body: header only
 PY
+cat >"$tmp/api2.ts" <<'TS'
+// ===== A（root）
+type A = { id: string }
+type 一覧の型 = { method: 'GET'; path: '/a' }
+// >>>>> A（/a）
+type 上げる入力 = { path: string }
+type 上げる = { method: 'POST'; path: '/a/files'; request: 上げる入力 }
+type 一覧 = 一覧の型 & { response: A[] }
+TS
+python3 "$TOOL" --types "$tmp/api2.ts" --dump >"$tmp/api2.json"
+python3 - "$tmp/api2.json" <<'PY'
+import json, sys
+eps = json.load(open(sys.argv[1]))["api"]["groups"][0]["endpoints"]
+assert [(e["method"], e["path"]) for e in eps] == [("POST", "/a/files"), ("GET", "/a")], eps  # helper with path skipped, inherited method/path read
+PY
 api_fails() {  # <expected message> <endpoint lines…>
   local msg=$1; shift
   { echo '// ===== A（root）'; echo 'type A = { id: string }'; echo '// >>>>> A（/a）'; printf '%s\n' "$@"; } >"$tmp/badapi.ts"

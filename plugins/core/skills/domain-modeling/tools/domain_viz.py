@@ -378,7 +378,7 @@ def check_db(db):
 
 
 def build_api(model, aggs, apis, intro):
-    """API groups from `// >>>>>` sections: object types with `method` and `path` are endpoints."""
+    """API groups from `// >>>>>` sections: object types with a `method` field (own or inherited) are endpoints."""
     roots = {a["name"] for a in aggs}
     groups, seen = [], set()
     for g in apis:
@@ -390,9 +390,9 @@ def build_api(model, aggs, apis, intro):
         eps, starts = [], []
         for tname in g["types"]:
             t = model.types[tname]
-            fields = {r["name"]: r for r in t["rows"]} if t["kind"] == "obj" else {}
-            if "method" not in fields and "path" not in fields:
-                continue  # a request/response body or other helper type
+            fields = {r["name"]: r for r in model.rows(tname)} if t["kind"] == "obj" else {}
+            if "method" not in fields:
+                continue  # a request/response body or other helper type, even one with a path field
             where = f"api {tname}"
             unknown = set(fields) - set(API_FIELDS)
             if unknown:
@@ -431,7 +431,7 @@ def build_api(model, aggs, apis, intro):
             eps.append({"method": method, "path": path, "summary": tname, "note": t["note"],
                         "rows": rows, "reads": reads, "writes": writes})
         if not eps:
-            raise ParseError(f"api section '{title}' has no endpoint (an object type with method and path)")
+            raise ParseError(f"api section '{title}' has no endpoint (an object type with a method field)")
         groups.append({"name": re.sub(r"\s*[:：].*$", "", title).replace("★", "").strip(), "aggregate": agg,
                        "intro": desc_m.group(1) if desc_m else "", "proposed": "★" in title,
                        "endpoints": eps, "boxes": [model.box(n) for n in model.reachable(starts)]})
