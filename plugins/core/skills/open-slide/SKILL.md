@@ -29,10 +29,12 @@ skill の自動検出に頼らず、path を指定して Read する。workspace
 
 既存の workspace（`open-slide.config.ts` がある dir）があればそれを使い、新しく作らない。
 
-新しく作るときは、置き場所を先に決める。
+新しく作るときは、置き場所を先に決める。基本は、そのデッキが扱う PJ の repo の中に置く（デッキと元の資料・コードが同じ PR で動き、repo ごとに独立する）。
 
-- 単独のデッキ集なら新しい dir に作る
-- 既存の repo の中に置くなら subdir に作り、`--no-git` で入れ子の git を作らない。workspace は自分の `package.json`・lockfile・`.gitignore`（`node_modules`・`dist`）を持つ
+- 各 repo の subdir（例: `slides/`）に workspace を作り、`--no-git` で入れ子の git を作らない。workspace は自分の `package.json`・lockfile・`.gitignore`（`node_modules`・`dist`）を持つので、repo 側の設定は触らなくてよい
+- デッキは workspace の中の `slides/<id>/index.tsx` に置かれる。workspace を `slides/` に作ると `slides/slides/<id>/` になる
+- repo root が JS の monorepo（root の `package.json` に `workspaces` がある）なら、install が root に巻き上げられないかを init の後に確かめる
+- どの PJ にも属さないデッキ集だけ、新しい dir（または repo）に作る
 
 ```bash
 # TTY が無くても対話なしで終わる。bun が無ければ --use-npm
