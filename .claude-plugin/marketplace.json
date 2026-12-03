@@ -36,6 +36,7 @@
         "./skills/media-generation",
         "./skills/mode",
         "./skills/no-comments",
+        "./skills/open-slide",
         "./skills/prd",
         "./skills/principle-attack-the-premise",
         "./skills/principle-boundary-discipline",
