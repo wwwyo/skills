@@ -44,8 +44,8 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 
 以降の `mise.toml` / `.gitignore` / `AGENTS.md` を整合させるため、最初にユーザーへ技術スタックを確認する。
 
-- 言語・ランタイム（例: Node.js, Bun, Go, Python, Rust）
-- パッケージマネージャ（例: pnpm, bun, uv）
+- 言語・ランタイム（例: Bun（JS/TS）, Go, Python, Rust）
+- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない（ユーザー判断）。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
 - 主要FW・ライブラリ（任意）
 - **対象オーディエンス・言語**（海外向け・英語圏も対象にするなら README・AGENTS.md などの公開向けドキュメントは英語で書く。日本国内向け・個人用途なら日本語でよい。ステップ 7・8 の生成言語をここで決める）
 - **Langfuse に agent session の trace を収集するか**（yes ならステップ 4 で全 agent 分を opt-in。プロンプトと tool 入出力 = コード内容が外部 SaaS に送られるため、機密を扱う repo では no のままにする）
@@ -62,8 +62,10 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 ツールはすべて mise で管理する（グローバル方針）。ヒアリングしたランタイム / パッケージマネージャを渡す。script は `mise use --pin --before 7d` で、公開後 7 日以上経った最新版を exact pin する（`latest` の moving target と公開直後の版の両方を避ける）。
 
 ```bash
-<skill-dir>/tools/setup.sh tools node pnpm
+<skill-dir>/tools/setup.sh tools bun
 ```
+
+JS/TS の repo は `bun` だけを渡す。
 
 ### 4. Langfuse telemetry opt-in（収集する場合のみ）
 
@@ -73,7 +75,24 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 
 ### 5. パッケージマネージャーピン留め
 
-グローバル方針（exact ピン留め + cooldown 7day）をパッケージマネージャ設定(ex. .npmrc, bunfig.toml)に反映する。
+グローバル方針（exact ピン留め + cooldown 7day）をパッケージマネージャ設定に反映する。JS/TS（Bun）は `bunfig.toml` に書く（uv など他の言語はそれぞれの設定ファイル）。
+
+```toml
+[install]
+exact = true
+minimumReleaseAge = 604800 # 7 日（秒）
+```
+
+#### 5.1. lint と format（JS/TS の場合）
+
+format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（ユーザー判断。`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
+
+- oxlint は `bun add -d oxlint` で devDependency に入れる（`bunfig.toml` の exact pin と cooldown がそのまま効く）。`package.json` の script に `"lint": "oxlint"` を置き、`bun run lint` で回す
+- 設定は既定で始める。変えるときは `bun x oxlint --init` で `.oxlintrc.json` を作って書く
+- format の設定を変えるときは `bun fmt --init` で `bunfig.toml` に `[fmt]` の節を足して書き、別の設定ファイルを増やさない
+- `package.json` に `fmt` という script を置くと、`bun fmt` はその script を実行する。素のコマンドを正にするため、`fmt` という script は作らない
+- 確認は `bun fmt --no-script --check` と `bun run lint`。CI を置くときは `bun fmt --no-script --check` と `bun run lint --deny-warnings` を回す。既存 repo に `fmt` script が残っていても標準の formatter で確かめるため、`--no-script` を付ける
+- 初回 commit の前に `bun fmt --no-script` と `bun run lint` を通しておく
 
 ### 6. .gitignore 追記
 
@@ -111,7 +130,7 @@ product・公開 PJ では**ロゴ・ワードマークを独立した完了項�
 
 [e2e skill](../e2e/SKILL.md) の導入手順（[OpenCode Go setup](../e2e/references/opencode-go.md)）に従う。`e2e init` は対話 terminal が必須で非対話 session では実行できず、`--yes` は Vercel 既定・共通 skill・MCP 登録を強制するため使わない。
 
-[config template](../e2e/assets/e2e.config.ts) を repo root にコピーし、URL・起動コマンドを対象アプリに合わせる。依存関係は対象 repo の package manager で導入し、ステップ 5 の exact pin・cooldown に従う。`test:e2e` script と `.e2e/` の gitignore を加え、config・テストの雛形を初回 commit に含める。
+[config template](../e2e/assets/e2e.config.ts) を repo root にコピーし、URL・起動コマンドを対象アプリに合わせる。依存関係は `bun add -d` で導入し、ステップ 5 の exact pin・cooldown に従う。Go など JS/TS 以外の repo でも、e2e を入れるなら Bun を mise の tool に加え（`setup.sh tools bun`）、`bunfig.toml` を置く。e2e skill の手順にある `npx`・`pnpm exec`・`pnpm dlx` は `bun x --bun` に読み替え、`test:e2e` script でも `--bun` を残す（PATH に別の Node.js があると、`--bun` 無しではそちらで動く）。`test:e2e` script と `.e2e/` の gitignore を加え、config・テストの雛形を初回 commit に含める。
 
 ### 10. GitHub リポジトリ作成
 
@@ -154,7 +173,7 @@ package ごとに PR を分けると、同じ lockfile の更新が merge のた
 
 生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記するようステップ 12 の handoff に含める。
 
-lockfile を commit する JS/TS の package manager（bun / npm / pnpm / yarn）を使う場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request_target` が必要な理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
+JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request_target` が必要な理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
 
 #### 10.2. home への登録
 
