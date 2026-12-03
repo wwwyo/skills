@@ -44,7 +44,7 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 
 以降の `mise.toml` / `.gitignore` / `AGENTS.md` を整合させるため、最初にユーザーへ技術スタックを確認する。
 
-- 言語・ランタイム（例: TypeScript, Go, Python, Rust）
+- 言語・ランタイム（例: Bun（JS/TS）, Go, Python, Rust）
 - パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない（ユーザー判断）。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
 - 主要FW・ライブラリ（任意）
 - **対象オーディエンス・言語**（海外向け・英語圏も対象にするなら README・AGENTS.md などの公開向けドキュメントは英語で書く。日本国内向け・個人用途なら日本語でよい。ステップ 7・8 の生成言語をここで決める）
@@ -65,7 +65,7 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 <skill-dir>/tools/setup.sh tools bun
 ```
 
-JS/TS の repo は `bun` だけを渡す。`bun lint` は Bun v1.4.5 から入ったので、pin された版を `bun --version` で確かめる。
+JS/TS の repo は `bun` だけを渡す。
 
 ### 4. Langfuse telemetry opt-in（収集する場合のみ）
 
@@ -85,12 +85,13 @@ minimumReleaseAge = 604800 # 7 日（秒）
 
 #### 5.1. lint と format（JS/TS の場合）
 
-lint は `bun lint`、format は `bun fmt` を使う（どちらも Bun に標準で入っている。ユーザー判断）。ESLint・Prettier・Biome・oxlint・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json`・`.oxlintrc.json` 等）も置かない。`bun lint` / `bun fmt` はそれらの設定があると読んでしまうので、残っていれば消す。
+lint と format は Bun に標準で入っているものを使う（ユーザー判断）。format は `bun fmt`、lint は `bun lint`。ESLint・Prettier・Biome・oxlint・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json`・`.oxlintrc.json` 等）も新しく置かない。`bun lint` / `bun fmt` はそれらの設定があると読むので、新規 repo には置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
 
-- 既定の設定で始める。変えるときは `bun lint --init` / `bun fmt --init` で `bunfig.toml` に `[lint]` / `[fmt]` の節を足して書き、別の設定ファイルを増やさない
-- `package.json` に `lint`・`fmt` という script を置くと、`bun lint` / `bun fmt` はその script を実行する。素の `bun lint` / `bun fmt` を正にするため、同名の script は作らない
-- 確認は `bun lint` と `bun fmt --check`。CI を置くときは `bun lint --max-warnings 0` と `bun fmt --check` を回す
-- 初回 commit の前に `bun fmt` と `bun lint` を通しておく
+- `bun lint` はリリースビルドにまだ入っていないことがある（v1.4.4 では `error: Script not found "lint"` になり、canary にだけある）。`bun --version` では分からないので、`bun lint --help` が通るかで確かめ、通らなければ lint は入れず、そのことを完了報告に書く。代わりの linter を選ばない
+- 既定の設定で始める。変えるときは `bun fmt --init` / `bun lint --init` で `bunfig.toml` に `[fmt]` / `[lint]` の節を足して書き、別の設定ファイルを増やさない
+- `package.json` に `fmt`・`lint` という script を置くと、`bun fmt` / `bun lint` はその script を実行する。素のコマンドを正にするため、同名の script は作らない
+- 確認は `bun fmt --check`（と、使えるなら `bun lint`）。CI を置くときは `bun fmt --check` と、使えるなら `bun lint --max-warnings 0` を回す
+- 初回 commit の前に `bun fmt`（と、使えるなら `bun lint`）を通しておく
 
 ### 6. .gitignore 追記
 
