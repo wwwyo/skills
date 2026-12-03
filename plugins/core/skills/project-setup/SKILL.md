@@ -85,13 +85,14 @@ minimumReleaseAge = 604800 # 7 日（秒）
 
 #### 5.1. lint と format（JS/TS の場合）
 
-lint と format は Bun に標準で入っているものを使う（ユーザー判断）。format は `bun fmt`、lint は `bun lint`。ESLint・Prettier・Biome・oxlint・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json`・`.oxlintrc.json` 等）も新しく置かない。`bun lint` / `bun fmt` はそれらの設定があると読むので、新規 repo には置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
+format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（ユーザー判断。`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
 
-- `bun lint` はリリースビルドにまだ入っていないことがある（v1.4.4 では `error: Script not found "lint"` になり、canary にだけある）。`bun --version` では分からないので、`bun lint --help` が通るかで確かめ、通らなければ lint は入れず、そのことを完了報告に書く。代わりの linter を選ばない
-- 既定の設定で始める。変えるときは `bun fmt --init` / `bun lint --init` で `bunfig.toml` に `[fmt]` / `[lint]` の節を足して書き、別の設定ファイルを増やさない
-- `package.json` に `fmt`・`lint` という script を置くと、`bun fmt` / `bun lint` はその script を実行する。素のコマンドを正にするため、同名の script は作らない
-- 確認は `bun fmt --check`（と、使えるなら `bun lint`）。CI を置くときは `bun fmt --check` と、使えるなら `bun lint --max-warnings 0` を回す
-- 初回 commit の前に `bun fmt`（と、使えるなら `bun lint`）を通しておく
+- oxlint は `bun add -d oxlint` で devDependency に入れる（`bunfig.toml` の exact pin と cooldown がそのまま効く）。`package.json` の script に `"lint": "oxlint"` を置き、`bun run lint` で回す
+- 設定は既定で始める。変えるときは `bun x oxlint --init` で `.oxlintrc.json` を作って書く
+- format の設定を変えるときは `bun fmt --init` で `bunfig.toml` に `[fmt]` の節を足して書き、別の設定ファイルを増やさない
+- `package.json` に `fmt` という script を置くと、`bun fmt` はその script を実行する。素のコマンドを正にするため、`fmt` という script は作らない
+- 確認は `bun fmt --check` と `bun run lint`。CI を置くときは `bun fmt --check` と `bun run lint --deny-warnings` を回す
+- 初回 commit の前に `bun fmt` と `bun run lint` を通しておく
 
 ### 6. .gitignore 追記
 
