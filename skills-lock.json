@@ -394,13 +394,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/wwwyo/skillctrl.git"
     },
-    "statechart": {
-      "computedHash": "8bf2b8c8f6e7fdb44427d9bd83633dd340fc94b9d754f8ad4ce1537dac6d5d05",
-      "skillPath": "pstack/skills/statechart/SKILL.md",
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/cursor/plugins.git"
-    },
     "tdd": {
       "computedHash": "d3316fbb89ac596c91bb8d529180393c3b69fb6408f7d5cdccb74ead97cbf188",
       "skillPath": "pstack/skills/tdd/SKILL.md",

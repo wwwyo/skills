@@ -130,8 +130,7 @@
         "./skills/ingest-to-markdown",
         "./skills/pr-auto-merge",
         "./skills/secret-env",
-        "./skills/skillctrl",
-        "./skills/statechart"
+        "./skills/skillctrl"
       ],
       "mcpServers": {
         "blender": {
