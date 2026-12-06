@@ -86,7 +86,7 @@
       "name": "design",
       "source": "./plugins/design",
       "strict": false,
-      "description": "UI の見た目・動き・モバイルの挙動・3D を扱う skill（入口は design-mode。unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills）。claude.ai アカウントと local の両方で使う",
+      "description": "UI の見た目・動き・モバイルの挙動・3D を扱う skill（入口は design-mode。unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills）。claude.ai アカウントと local の両方で使う。Claude Code では手元の Blender・Pen を操作する MCP も載せる（claude.ai では起動しない）",
       "skills": [
         "./skills/animate",
         "./skills/animation-performance",
@@ -117,20 +117,6 @@
         "./skills/threejs-shaders",
         "./skills/threejs-textures",
         "./skills/unslop"
-      ]
-    },
-    {
-      "name": "local",
-      "source": "./plugins/local",
-      "strict": false,
-      "description": "手元の開発環境（Orca・dotfiles・mise・ローカル CLI）を前提にする skill。Claude Code では手元の Blender・OpenScreen・Pen を操作する MCP も載せる。local 専用",
-      "skills": [
-        "./skills/agent-browser",
-        "./skills/delegate",
-        "./skills/ingest-to-markdown",
-        "./skills/pr-auto-merge",
-        "./skills/secret-env",
-        "./skills/skillctrl"
       ],
       "mcpServers": {
         "blender": {
@@ -142,13 +128,6 @@
             "DISABLE_TELEMETRY": "true"
           }
         },
-        "openscreen": {
-          "type": "http",
-          "url": "http://127.0.0.1:47821/mcp",
-          "headers": {
-            "Authorization": "Bearer ${user_config.openscreen_token}"
-          }
-        },
         "pencil": {
           "command": "/Applications/Pen.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
           "args": [
@@ -156,6 +135,29 @@
             "desktop"
           ],
           "env": {}
+        }
+      }
+    },
+    {
+      "name": "local",
+      "source": "./plugins/local",
+      "strict": false,
+      "description": "手元の開発環境（Orca・dotfiles・mise・ローカル CLI）を前提にする skill。Claude Code では手元の OpenScreen を操作する MCP も載せる。local 専用",
+      "skills": [
+        "./skills/agent-browser",
+        "./skills/delegate",
+        "./skills/ingest-to-markdown",
+        "./skills/pr-auto-merge",
+        "./skills/secret-env",
+        "./skills/skillctrl"
+      ],
+      "mcpServers": {
+        "openscreen": {
+          "type": "http",
+          "url": "http://127.0.0.1:47821/mcp",
+          "headers": {
+            "Authorization": "Bearer ${user_config.openscreen_token}"
+          }
         }
       },
       "userConfig": {
