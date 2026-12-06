@@ -108,8 +108,7 @@ except ValueError:
     SEND_WAIT_S = 30
 TUI_IDLE_TIMEOUT_MS = 300_000
 
-BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]",
-        "pullfrog[bot]")
+BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
 
 
 def _orca_cmd():
@@ -1199,8 +1198,7 @@ def dispatch_items(repo, number, facts, state=None):
                       "PR の base との機械的な競合解消を試みる。",
                       "sig": "conflict:" + str(v.get("baseRefOid") or "")})
     chk = required_check_state(check_rollup(v), facts["required"])
-    failing = sorted(set(chk["failing"] + chk["nonrequired_failing"])
-                     - {"pullfrog-approval"})
+    failing = sorted(set(chk["failing"] + chk["nonrequired_failing"]))
     if failing and _is_bot(v.get("author")):
         if facts.get("files") is None:
             facts["files"], facts["renamed_from"] = pr_files(repo, number)
@@ -1269,7 +1267,6 @@ def required_check_state(checks, required):
     req = set(required)
     nonreq_fail = [c["name"] for c in checks
                    if c["name"] not in req
-                   and c["name"] != "pullfrog-approval"
                    and c["conclusion"] in
                    ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT",
                     "STARTUP_FAILURE", "ACTION_REQUIRED")]
@@ -1363,9 +1360,8 @@ def hard_gate(facts, judge=None, via="lane", expect_sha=None):
                              "changed since judge-input (re-judge required)")
             else:
                 r.append("no judge ok bound to current head and evidence")
-        # pullfrog-approval は merge 条件にしない。Pullfrog の自動レビューは
-        # PR ごとに初回だけなので、追加 push 後の head には approval が付かない。
-        # review bot の指摘は unaddressed reviews・CHANGES_REQUESTED で止める。
+        # review bot の approval は merge 条件にしない（bot のレビューが来ない head
+        # でも止めない）。指摘は unaddressed reviews・CHANGES_REQUESTED で止める。
     return (not r), r
 
 
@@ -2045,7 +2041,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
                                  ["QA and Blast Radius assessment required"]})
         return entry
 
-    # pullfrog-approval は merge 条件にしない（hard_gate と同じ。理由はそちら）
+    # review bot の approval は merge 条件にしない（hard_gate と同じ。理由はそちら）
     action = {"type": "merge", "via": "lane", "head": head,
               "bot_dep_only": cls["bot_dep_only"],
               "dependency_repair": bool(cls.get("dependency_repair")),

@@ -163,7 +163,6 @@ jobs:
           target.chmod(0o755)
           PYTHON
       # onboard 済み workflow の uses と actions.lock の一致、lock した commit の正当性を確かめる。
-      # workflow_dispatch だけの pullfrog.yml は PR で実行されないので、ここが唯一の事前検出になる
       - name: Verify workflow lockfile
         env:
           GH_TOKEN: ${{ github.token }}

@@ -367,9 +367,9 @@ script の依存自動 ok で LLM judge を省ける。
   archive 済み repo は read-only で push も merge もできないため、judge・hold
   の対象にも報告にも載せない（毎 tick 判断待ちに積み続けない）
 - `gh` はネットワーク/認証が要るので sandbox 外で実行する
-- `pullfrog-approval` は merge 条件にしない。Pullfrog の自動レビューは PR ごとに
-  初回だけで、追加 push 後の head には付かないため。review bot の指摘は
-  unaddressed reviews・CHANGES_REQUESTED として hard gate が止める
+- review bot の approval・check は merge 条件にしない。bot のレビューが来ない
+  head でも判断が止まらないようにするため。review bot（Orca の Lead = `orca-bots[bot]`・
+  CodeRabbit）の指摘は unaddressed reviews・CHANGES_REQUESTED として hard gate が止める
 - script の失敗（API エラー）は fail-closed: その tick では merge も
   worktree 削除もしない。再試行は次の tick に任せる
 - dispatch の送信前失敗は送信上限とは別に数え、同一 head・同一エラーが3回続くと

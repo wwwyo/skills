@@ -161,7 +161,7 @@ elif tool == 'gh':
     elif any('/reviews' in a for a in args):
         print(json.dumps({'id': 'review-1', 'state': 'CHANGES_REQUESTED',
                           'submittedAt': '2026-10-01T00:00:00Z', 'body': 'fix this',
-                          'author': {'login': 'pullfrog[bot]'}}))
+                          'author': {'login': 'coderabbitai[bot]'}}))
     else:
         print(json.dumps({'contexts': []}))
 elif tool == 'mise':
