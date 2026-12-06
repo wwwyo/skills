@@ -9,7 +9,7 @@ PR を作った直後（作成時は bot が自動でレビューする）と、
 
 対象 repo（この一覧の正本。他の skill はこの節を参照し、一覧を複製しない）:
 
-- wwwyo/{me, wwwyo, tools, dotfiles, slidex, skills, hyperframes, marketingskills}
+- wwwyo/{me, wwwyo, tools, dotfiles, slidex, skills, hyperframes, marketingskills, jarvish}
 - fudoki-hensansitu/{home, fudoki, prototype, auth}
 
 ```bash
