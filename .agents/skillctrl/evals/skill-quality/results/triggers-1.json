@@ -528,7 +528,7 @@
     },
     {
       "id": "container-near-miss",
-      "skill": "apple-container",
+      "skill": "<deleted-skill>",
       "variant": "after",
       "should_trigger": false,
       "triggered": false,
@@ -584,7 +584,7 @@
     },
     {
       "id": "container-positive",
-      "skill": "apple-container",
+      "skill": "<deleted-skill>",
       "variant": "after",
       "should_trigger": true,
       "triggered": true,
@@ -595,14 +595,14 @@
       "evidence": [
         {
           "event": "tool_execution_end",
-          "path": "<workspace>/snapshots/after/.agents/skills/apple-container/SKILL.md",
+          "path": "<workspace>/snapshots/after/.agents/skills/<deleted-skill>/SKILL.md",
           "tool_call_id": "call_01a0fb8648ed71f5bc9403e9"
         }
       ],
       "tool_calls": [
         {
           "tool": "read",
-          "path": "<workspace>/snapshots/after/.agents/skills/apple-container/SKILL.md",
+          "path": "<workspace>/snapshots/after/.agents/skills/<deleted-skill>/SKILL.md",
           "is_error": false
         }
       ],

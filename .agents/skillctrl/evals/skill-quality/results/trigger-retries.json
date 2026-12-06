@@ -1075,7 +1075,7 @@
       {
         "tool": "read",
         "args": {
-          "path": "<repo>/.agents/skills/gh-stack/SKILL.md",
+          "path": "<repo>/.agents/skills/<deleted-skill>/SKILL.md",
           "limit": 30
         },
         "is_error": false

@@ -18,6 +18,7 @@
         "./skills/benchmark-checklist",
         "./skills/blast-radius",
         "./skills/catch-up",
+        "./skills/cloudflare",
         "./skills/correct",
         "./skills/create-formal-verification-skill",
         "./skills/create-verification-skill",
@@ -26,7 +27,6 @@
         "./skills/domain-modeling",
         "./skills/e2e",
         "./skills/figure-it-out",
-        "./skills/gh-stack",
         "./skills/grill-with-docs",
         "./skills/grilling",
         "./skills/interrogate",
@@ -67,6 +67,7 @@
         "./skills/solo-product",
         "./skills/tdd",
         "./skills/technical-writing",
+        "./skills/typesafe-ai",
         "./skills/typescript-best-practices",
         "./skills/unslop-writing"
       ],
@@ -125,15 +126,12 @@
       "description": "手元の開発環境（Orca・dotfiles・mise・ローカル CLI）を前提にする skill。Claude Code では手元の Blender・OpenScreen・Pen を操作する MCP も載せる。local 専用",
       "skills": [
         "./skills/agent-browser",
-        "./skills/apple-container",
-        "./skills/cloudflare",
         "./skills/delegate",
         "./skills/ingest-to-markdown",
         "./skills/pr-auto-merge",
         "./skills/secret-env",
         "./skills/skillctrl",
-        "./skills/statechart",
-        "./skills/typesafe-ai"
+        "./skills/statechart"
       ],
       "mcpServers": {
         "blender": {

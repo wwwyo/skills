@@ -13,6 +13,7 @@
     "./skills/benchmark-checklist",
     "./skills/blast-radius",
     "./skills/catch-up",
+    "./skills/cloudflare",
     "./skills/correct",
     "./skills/create-formal-verification-skill",
     "./skills/create-verification-skill",
@@ -21,7 +22,6 @@
     "./skills/domain-modeling",
     "./skills/e2e",
     "./skills/figure-it-out",
-    "./skills/gh-stack",
     "./skills/grill-with-docs",
     "./skills/grilling",
     "./skills/interrogate",
@@ -62,6 +62,7 @@
     "./skills/solo-product",
     "./skills/tdd",
     "./skills/technical-writing",
+    "./skills/typesafe-ai",
     "./skills/typescript-best-practices",
     "./skills/unslop-writing"
   ]

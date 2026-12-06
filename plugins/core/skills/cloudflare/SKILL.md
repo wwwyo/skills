@@ -19,11 +19,13 @@ Use the Cloudflare CLI (`cf`) unless the project already uses Wrangler or the us
 
 For projects with a Wrangler configuration but no `cloudflare.config.ts`, keep using Wrangler for development, builds, and deployments. Do not migrate a project merely to use `cf`. Use `cf` for those workflows once the project is migrated.
 
-Manage CLI tools through mise and preserve the configured pins. Do not install `cf` with `npm install --global`. If a project needs a local `cf` dependency, follow its package manager and pin an exact version with the environment's seven-day release cooldown.
+Install CLI tools through the environment's tool manager (mise where the environment has one) and preserve the configured pins. Do not install `cf` with `npm install --global`. If a project needs a local `cf` dependency, follow its package manager and pin an exact version with the environment's seven-day release cooldown.
 
 ## Try Cloudflare AI through Access
 
-When experimenting with Cloudflare AI or Workers AI from this development environment, use the AI Gateway custom domain protected by Cloudflare Access. Read [the local Access workflow](references/ai-access.md) before making inference requests. The request URL comes from the encrypted `CF_AI_ACCESS_URL` mise environment variable; do not fall back to a long-lived gateway token or the default gateway endpoint.
+This section applies only on the owner's local machine, where mise provides the encrypted `CF_AI_ACCESS_URL` environment variable. Elsewhere, such as claude.ai, skip it.
+
+When experimenting with Cloudflare AI or Workers AI there, use the AI Gateway custom domain protected by Cloudflare Access. Read [the local Access workflow](references/ai-access.md) before making inference requests. The request URL comes from `CF_AI_ACCESS_URL`; do not fall back to a long-lived gateway token or the default gateway endpoint.
 
 This applies to interactive Cloudflare AI experiments. Product PoC development keeps the shared OpenCode policy; deployed services and unattended jobs need their own authentication design.
 

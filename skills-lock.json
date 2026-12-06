@@ -134,13 +134,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
-    "gh-stack": {
-      "computedHash": "e54bf50370987f13ca2803b3be829f36350b68a79dc36ffd3b27350bc6d2fde1",
-      "skillPath": "skills/gh-stack/SKILL.md",
-      "source": "github/gh-stack",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/github/gh-stack.git"
-    },
     "grill-with-docs": {
       "pluginName": "mattpocock-skills",
       "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
