@@ -9,14 +9,11 @@
   "repository": "https://github.com/wwwyo/skills",
   "skills": [
     "./skills/agent-browser",
-    "./skills/apple-container",
-    "./skills/cloudflare",
     "./skills/delegate",
     "./skills/ingest-to-markdown",
     "./skills/pr-auto-merge",
     "./skills/secret-env",
     "./skills/skillctrl",
-    "./skills/statechart",
-    "./skills/typesafe-ai"
+    "./skills/statechart"
   ]
 }

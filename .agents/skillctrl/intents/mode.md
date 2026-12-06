@@ -5,7 +5,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - 自動起動する。入口なので `disable-model-invocation` は付けない（自動起動は mode と typescript-best-practices だけ）
 - Cursor 固有の前提を外す。`poteto-agent`・`/setup-pstack`・model の slug 表・Fable/Gemini の扱い・`cursor-team-kit` の deslop/control-ui を参照しない。subagent は親と同じ model で、`model` を渡さない。core から local の delegate を参照しない
 - pstack で取り込まなかった skill（arena・swarm・show-me-your-work・why・how・bro・principle-guard-the-context-window など）を参照しない。arena は代替の手順を足さず、指定を消すだけにする。N 体並べる手順は入れない
-- 文章は unslop-writing、UI の確認は e2e skill、stack の構築は gh-stack を使う
+- 文章は unslop-writing、UI の確認は e2e skill
 - playbook から authoring-a-skill・worktree-cleanup（と worktree-audit.sh）・session-pickup を外す。環境ごとの手順はこの repo の他 skill が持つ
 - feature playbook は機能設計も担う。不明確な依頼は grill-with-docs、要件は prd、形が不明なら Prototype playbook で詰めてから architect へ進む。設計だけ頼まれたら architect で止める。PRD を実装するときは status を更新する。テストは E2E・API・unit の順で選ぶ
 - prototype playbook は UI の試作が主。動きを比べるときだけ各案の動きを方向の比較に耐える程度に整え、コード品質は問わない。試作は捨てる前提なので確認に e2e skill は使わず、ブラウザで各案のスクリーンショットを撮って操作するだけにする（2026-11-28、ユーザー判断）
@@ -16,5 +16,6 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - wwwyo 独自の Review playbook（`playbooks/review.md`）を持つ。PR を head の内容で判定する側の手順で、受けたレビューを捌く review-triage とは逆向き。観点は Principles の leaf と blast-radius に結び付け、wwwyo の must（平文の秘密・`*.local.*` の commit・依存の範囲指定）を持つ。投稿の仕方と approve の条件は呼び出し側（Orca の Auto Approve bot の pr-review など）に残す。Non-negotiables と playbook 一覧、description に Review を足す（2026-11-28、ユーザー判断）
 - Review playbook で書くレビューは、Non-negotiables の「返答で原則を名指しする」の例外にする（指摘は結果の重さで書く）
 - 自動で読まれる skill を減らすため（2026-11-28、ユーザー判断）、command only にした skill へ playbook から辿る。Feature の step 2 から domain-modeling・database-design・agent-friendly-cli へ
-- design plugin の design-mode・emil-design-eng を名指ししない。UI の入口は design-mode が自分の description で拾う。gh-stack は core に移したので command only の skill として相対 path で辿る（2026-11-28、ユーザー判断: 別 plugin の skill は名前でも参照しない）
-- Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が gh-stack で restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは pr-auto-merge かユーザーに残る（2026-11-28、ユーザー判断）
+- design plugin の design-mode・emil-design-eng を名指ししない。UI の入口は design-mode が自分の description で拾う。（2026-11-28、ユーザー判断: 別 plugin の skill は名前でも参照しない）
+- Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは pr-auto-merge かユーザーに残る（2026-11-28、ユーザー判断）
+- stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（2026-12-06、ユーザー判断: stack 拡張の skill を削除）。stack を扱う playbook（Shipping・Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す

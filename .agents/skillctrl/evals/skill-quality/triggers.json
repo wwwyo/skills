@@ -3,8 +3,6 @@
   {"id":"browser-near-miss","skill":"agent-browser","should_trigger":false,"query":"Orca の内蔵ブラウザで開いているローカル画面を snapshot して、検索フォームにテスト文字列を入れて。追加ブラウザは不要です。"},
   {"id":"cli-positive","skill":"agent-friendly-cli","should_trigger":true,"query":"既存の Go CLI に dataset list と inspect を追加したい。人も自動化も使うので、入力、出力、失敗時の契約を先に設計して。"},
   {"id":"cli-near-miss","skill":"agent-friendly-cli","should_trigger":false,"query":"CLI から実行しているSQLで遅いJOINを直したい。コマンドや出力形式は変えず、クエリだけを見て。"},
-  {"id":"container-positive","skill":"apple-container","should_trigger":true,"query":"M3 Mac で Apple の container CLI を使い、Linuxイメージを build してローカルのソースを mount したい。コマンドと制約を確認して。"},
-  {"id":"container-near-miss","skill":"apple-container","should_trigger":false,"query":"Linuxサーバ上の Docker Compose で postgres の volume が消える。compose.yml の設定を調べて。Apple の container ランタイムは使っていない。"},
   {"id":"cloudflare-positive","skill":"cloudflare","should_trigger":true,"query":"画像アップロードと非同期変換、検索APIを持つ小さなアプリを Cloudflare に置きたい。必要な製品の組合せと選び方を調べて。"},
   {"id":"cloudflare-near-miss","skill":"cloudflare","should_trigger":false,"query":"AWS Lambda と S3 で動いている画像変換の失敗リトライを直して。クラウド移行や別サービスの選定は不要です。"},
   {"id":"codex-positive","skill":"codex","should_trigger":true,"query":"この設計案について Codex CLI の別セッションに相談したい。反論が来たら同じセッションで議論を続けて、採否を決めて。"},
