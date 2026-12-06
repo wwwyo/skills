@@ -7,8 +7,8 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - pstack で取り込まなかった skill（arena・swarm・show-me-your-work・why・how・bro・principle-guard-the-context-window など）を参照しない。arena は代替の手順を足さず、指定を消すだけにする。N 体並べる手順は入れない
 - 文章は unslop-writing、UI の確認は e2e skill
 - playbook から authoring-a-skill・worktree-cleanup（と worktree-audit.sh）・session-pickup を外す。環境ごとの手順はこの repo の他 skill が持つ
-- feature playbook は機能設計も担う。不明確な依頼は grill-with-docs、要件は prd、形が不明なら Prototype playbook で詰めてから architect へ進む。設計だけ頼まれたら architect で止める。PRD を実装するときは status を更新する。テストは E2E・API・unit の順で選ぶ
-- prototype playbook は UI の試作が主。動きを比べるときだけ各案の動きを方向の比較に耐える程度に整え、コード品質は問わない。試作は捨てる前提なので確認に e2e skill は使わず、ブラウザで各案のスクリーンショットを撮って操作するだけにする（2026-11-28、ユーザー判断）
+- feature playbook は機能設計も担う。不明確な依頼は grill-with-docs、要件は prd で詰めてから architect へ進む。設計だけ頼まれたら architect で止める。PRD を実装するときは status を更新する。テストは E2E・API・unit の順で選ぶ
+- 原本の Prototype playbook と、Non-negotiables の「走らせれば決まる分岐は prototype で決める」の行は持たない。試作で決める手順（見た目・動き・挙動の案を使い捨てで作って比べる）は design plugin へ一本化した（2026-12-06、ユーザー判断）。feature・multi-phase-plan・Principles の Exhaust the Design Space も prototype を前提にしない書き方にする
 - review-triage は bot と人間の両方のレビューコメントを同じ基準で裁く（原本の bugbot-triage を一般化）
 - PR は ready で開き、pr-auto-merge の対象にしてよい
 - watch-pr の bootstrap は原本どおり frozen な bun.lock を使う。dev 依存は `latest` ではなく lock が解決した版を exact で書く（repo の exact ピンの規約）。test と型検査は `tests/mode-watch-pr.test.sh` で CI に載せる

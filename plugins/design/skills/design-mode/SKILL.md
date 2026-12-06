@@ -20,7 +20,7 @@ design plugin の入口。design 系の skill（unslop・design-md・emil 系・
 
 | 場面 | playbook |
 | --- | --- |
-| 実装の前に画面・流れの案を作って見比べる（Pen） | `prototype.md` |
+| 実装の前に画面・流れ・動き・挙動の案を使い捨てで作って見比べる | `prototype.md` |
 | 新しい画面・サイト・視覚システムを作る | `new-surface.md` |
 | 既存 UI の手直し、AI っぽさを消す | `polish.md` |
 | 動きをつける・直す | `motion.md` |
