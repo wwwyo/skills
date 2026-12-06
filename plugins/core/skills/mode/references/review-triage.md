@@ -1,6 +1,6 @@
 # Review triage
 
-Use this reference when the Babysit playbook (`../playbooks/babysit.md`) handles review comments, whether a review bot (Pullfrog, CodeRabbit, Bugbot) or a human wrote them. The goal is not to ignore reviewers by default. The goal is to stop treating every comment as a required code change. A human reviewer's comment gets the same verification, and a dismissal of a human comment goes back to the human as a reply, not a silent resolve.
+Use this reference when the Babysit playbook (`../playbooks/babysit.md`) handles review comments, whether a review bot (Orca's Lead, CodeRabbit, Bugbot) or a human wrote them. The goal is not to ignore reviewers by default. The goal is to stop treating every comment as a required code change. A human reviewer's comment gets the same verification, and a dismissal of a human comment goes back to the human as a reply, not a silent resolve.
 
 ## Decision rubric
 

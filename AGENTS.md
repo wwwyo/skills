@@ -17,7 +17,7 @@ skills/
 ├── skills-lock.json            upstream 登録（npx skills 互換の native lock）
 ├── scripts/sync-plugin-manifests.py  plugins/ の dir から各 tool の定義を生成・検査
 ├── tests/                      repo 固有の検査（*.test.sh）
-└── .github/workflows/          test・skillctrl の gh-aw workflow・Pullfrog
+└── .github/workflows/          test・skillctrl の gh-aw workflow
 ```
 
 ## plugin の配布
@@ -63,7 +63,3 @@ skill の検索・追加・作成・改善・更新・削除は `skillctrl` に�
 ## 他 repo・他セッションから触るとき
 
 main から worktree を切って作業し、PR で入れる。canonical checkout は pi・Devin・Claude Code の local が直接読む本番なので、そこで branch を切り替えたり未 merge の変更を置いたりしない。
-
-## Pullfrog の個別設定
-
-この repo の Pullfrog 設定は [`.github/pullfrog.config.sh`](.github/pullfrog.config.sh) が正本。初回レビューは自動、追加コミットの再レビューは無効。追加レビューは必要時に `@pullfrog` で依頼する。model・effort は org 共通設定（dotfiles の `.github/pullfrog.org.config.sh`）を継承する。

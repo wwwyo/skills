@@ -75,13 +75,13 @@ def view(**kw):
     v.update(kw)
     return v
 
-def thread(resolved=False, login="pullfrog[bot]"):
+def thread(resolved=False, login="coderabbitai[bot]"):
     return {"isResolved": resolved, "isOutdated": False,
             "comments": {"nodes": [{"author": {"login": login},
                                     "body": "fix this", "path": "a.py",
                                     "line": 3, "createdAt": "2026-09-30T00:00:00Z"}]}}
 
-def cr_review(when, login="pullfrog[bot]"):
+def cr_review(when, login="coderabbitai[bot]"):
     return {"state": "CHANGES_REQUESTED", "author": {"login": login},
             "body": "please fix", "submittedAt": when, "id": f"R{when}"}
 
@@ -149,7 +149,7 @@ assert c("graphql/tests/test_query.py") == "standard"
 assert c("apps/api/src/contract/shared.ts") == "hold"
 assert c("routes/index.ts") == "hold" and c("graphql/query.ts") == "hold"
 assert c(".github/workflows/test_ci.py") == "judge"
-assert c(".github/workflows/pullfrog.yml") == "judge" # github-actions 依存置き場
+assert c(".github/workflows/review.yml") == "judge" # github-actions 依存置き場
 assert c(".github/workflows/deploy-auth-checks.yml") == "hold" # substring hold は維持
 assert c(".github/workflows/x.lock.yml") == "hold"    # 生成物は常に hold
 assert c(".github/workflows/sub/x.yml") == "hold"     # subdir は実行対象外 → hold
@@ -177,7 +177,7 @@ meta_bot = {"author": {"login": "dependabot[bot]", "is_bot": True}}
 r = pt.classify_pr(["src/a.py", ".env"], meta_w, "")
 assert r["lane"] == "hold" and not r["bot_dep_only"]
 # .github/workflows/ は judge 側。bot の workflow 更新は whitelist 枠
-r = pt.classify_pr([".github/workflows/pullfrog.yml"], meta_bot, "")
+r = pt.classify_pr([".github/workflows/review.yml"], meta_bot, "")
 assert r["lane"] == "judge" and r["bot_dep_only"]
 r = pt.classify_pr([".github/workflows/x.yml", "package.json"],
                    meta_bot, "")
@@ -315,12 +315,12 @@ v = view(reviews=[cr_review("2026-10-01T00:00:00Z")],
 assert pt.unaddressed_items(v, []) == []
 # 他人の comment では解消しない
 v = view(reviews=[cr_review("2026-10-01T00:00:00Z")],
-         comments=[{"author": {"login": "pullfrog[bot]"},
+         comments=[{"author": {"login": "coderabbitai[bot]"},
                     "createdAt": "2026-10-02T00:00:00Z"}])
 assert len(pt.unaddressed_items(v, [])) == 1
 # REST reviews は id が integer — sig 生成が TypeError で死なないこと
 v = view(reviews=[{"state": "CHANGES_REQUESTED", "id": 12345,
-                   "author": {"login": "pullfrog[bot]"}, "body": "b",
+                   "author": {"login": "coderabbitai[bot]"}, "body": "b",
                    "submittedAt": "2026-10-01T00:00:00Z"}])
 items = pt.unaddressed_items(v, [])
 assert items and items[0]["sig"] == "r:12345"
@@ -334,7 +334,7 @@ st = pt.required_check_state(pt.check_rollup(v), ["ci", "lint"])
 assert "lint" in st["missing"]
 
 # hard_gate: 判定済み + required 全 green + approval
-v = view(statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+v = view(statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v, required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)}, via="lane")
 assert ok, reasons
@@ -346,58 +346,58 @@ assert not ok and any("unaddressed" in r for r in reasons)
 
 # CHANGES_REQUESTED → block（thread が無くても）
 v2 = view(reviewDecision="CHANGES_REQUESTED",
-          statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+          statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v2, required=["ci"])
 ok, reasons = pt.hard_gate(f, via="lane")
 assert not ok and any("CHANGES_REQUESTED" in r for r in reasons)
 
 # required failing / pending → block
 v2 = view(statusCheckRollup=[check("ci", conc="FAILURE"),
-                             check("pullfrog-approval")])
+                             check("CodeRabbit")])
 ok, _ = pt.hard_gate(facts(view=v2, required=["ci"]), via="lane")
 assert not ok
 v2 = view(statusCheckRollup=[check("ci", status="IN_PROGRESS", conc=None),
-                             check("pullfrog-approval")])
+                             check("CodeRabbit")])
 ok, reasons = pt.hard_gate(facts(view=v2, required=["ci"]), via="lane")
 assert not ok and any("pending" in r for r in reasons)
 
 # mergeable でない → block
 v2 = view(mergeable="CONFLICTING",
-          statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+          statusCheckRollup=[check("ci"), check("CodeRabbit")])
 ok, _ = pt.hard_gate(facts(view=v2, required=["ci"]), via="lane")
 assert not ok
 
-# pullfrog-approval は merge 条件にしない（自動レビューは PR ごとに初回だけ
-# なので、追加 push 後の head には付かない）。absent・FAILURE でも judge ok なら通る
-for roll in ([check("ci")], [check("ci"), check("pullfrog-approval", conc="FAILURE")]):
+# review bot の check は merge 条件にしない（bot のレビューが来ない head でも
+# 止めない）。absent・FAILURE でも judge ok なら通る
+for roll in ([check("ci")], [check("ci"), check("CodeRabbit", conc="FAILURE")]):
     v2 = view(statusCheckRollup=roll)
     ok, reasons = pt.hard_gate(facts(view=v2, required=["ci"]), judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v2)}, via="lane")
     assert ok, reasons
     ok, reasons = pt.hard_gate(facts(view=v2, required=["ci"]), via="lane")
-    assert not ok and not any("pullfrog-approval" in r for r in reasons), reasons
+    assert not ok and not any("CodeRabbit" in r for r in reasons), reasons
 
 # hold path → judge ok があっても block
-v = view(statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+v = view(statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v, files=[".env"], required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)},
                            via="lane")
 assert not ok and any("lane=hold" in r for r in reasons)
 # workflow は judge ok + approval で merge 可（非 bot は approval 必須）
-f = facts(view=v, files=[".github/workflows/pullfrog.yml"], required=["ci"])
+f = facts(view=v, files=[".github/workflows/review.yml"], required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)},
                            via="lane")
 assert ok, reasons
 # bot の workflow 更新は approval 免除（judge ok が必須）
 vb = view(author={"login": "dependabot[bot]", "is_bot": True},
           statusCheckRollup=[check("ci")])
-f = facts(view=vb, files=[".github/workflows/pullfrog.yml"], required=["ci"])
+f = facts(view=vb, files=[".github/workflows/review.yml"], required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(vb)},
                            via="lane")
 assert ok, reasons
 ok, reasons = pt.hard_gate(f, via="lane")
 assert not ok and any("judge" in r for r in reasons)
 
-v = view(statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+v = view(statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v, files=["api/src/index.test.ts"], required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)}, via="lane")
 assert ok, reasons
@@ -409,7 +409,7 @@ assert not ok and any("shared.ts" in r for r in reasons) and \
     not any("index.test.ts" in r for r in reasons)
 
 # judge path: verdict が head に紐付いていない → block
-v = view(statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+v = view(statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v, files=["package.json"], required=["ci"])
 ok, reasons = pt.hard_gate(f, judge={"sha": "other", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)},
                            via="lane")
@@ -426,7 +426,7 @@ assert not ok
 ok, reasons = pt.hard_gate(f, judge={"sha": "oldsha", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)}, via="lane")
 assert not ok and any("judge ok stale" in r and "head moved" in r for r in reasons), reasons
 # body が変わったら stale（context_hash 不一致）
-vb = view(body="changed", statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+vb = view(body="changed", statusCheckRollup=[check("ci"), check("CodeRabbit")])
 ok, reasons = pt.hard_gate(facts(view=vb, files=["package.json"], required=["ci"]), judge={"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION, "context_hash": pt.pr_context_hash(v)}, via="lane")
 assert not ok and any("judge ok stale" in r and "re-judge" in r for r in reasons), reasons
 
@@ -453,7 +453,7 @@ ok, reasons = pt.hard_gate(facts(view=v2, files=[".github/workflows/x"],
 assert not ok and "unsupported merge route" in reasons[0], reasons
 
 # ============================ draft は lane 対象外 ============================
-# draft は judge/merge に進まず hold（pullfrog が draft を承認保留して
+# draft は judge/merge に進まず hold（review bot が draft を承認保留して
 # hard gate が解けなくなるデッドロックを避ける）
 dec = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 9},
                              facts(view=view(isDraft=True)), [], {}, {})
@@ -463,7 +463,7 @@ assert "draft" in dec["actions"][0]["reason"], dec
 # judge-result の同一実行 merge の race でも merge しない。approval 免除の
 # bot 依存経路も draft は通さない）
 vd = view(isDraft=True,
-          statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+          statusCheckRollup=[check("ci"), check("CodeRabbit")])
 ok, reasons = pt.hard_gate(facts(view=vd, files=["package.json"],
                                  required=["ci"]),
                            judge={"sha": "sha1", "verdict": "ok",
@@ -651,7 +651,7 @@ assert e["actions"][0]["type"] == "hold" and "already dispatched" in \
     e["actions"][0]["reason"]
 
 # 全 green の通常 PR も QA・Blast Radius 判定を通る
-v = view(statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+v = view(statusCheckRollup=[check("ci"), check("CodeRabbit")])
 f = facts(view=v, required=["ci"])
 e = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7},
                            f, [], {}, {})
@@ -667,7 +667,7 @@ j = {"sha": "sha1", "verdict": "ok", "policy_version": pt.JUDGE_POLICY_VERSION,
 e = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7}, f, [], {},
                            {"judge": {"wwwyo/me#7": j}})
 assert e["actions"][0]["type"] == "merge" and pt.hard_gate(f, judge=j)[0]
-for checks in [[check("ci", conc="FAILURE"), check("pullfrog-approval")]]:
+for checks in [[check("ci", conc="FAILURE"), check("CodeRabbit")]]:
     changed_view = view(statusCheckRollup=checks)
     changed = facts(view=changed_view, files=f["files"], required=["ci"])
     changed_judge = dict(j, context_hash=pt.pr_context_hash(changed_view))
@@ -685,7 +685,7 @@ for risk, qa, verdict, action in [
         ("中", "QA未実施", "ng", "hold"),
         ("低", "QA未実施: 文言のみ", "ok", "merge")]:
     candidate = view(body=f"## Blast Radius\n{risk}\n## QA\n{qa}",
-                     statusCheckRollup=[check("ci"), check("pullfrog-approval")])
+                     statusCheckRollup=[check("ci"), check("CodeRabbit")])
     run = subprocess.run([sys.executable, sys.argv[1], "judge-result",
                           "--repo", "wwwyo/me", "--number", "7", "--sha", "sha1",
                           "--context-hash", pt.pr_context_hash(candidate),
@@ -703,7 +703,7 @@ for risk, qa, verdict, action in [
     for updated in [dict(candidate, body=candidate["body"] + "\n訂正"),
                     dict(candidate, baseRefName="release", baseRefOid="other-base"),
                     dict(candidate, statusCheckRollup=[check("ci", conc="FAILURE"),
-                                                       check("pullfrog-approval")])]:
+                                                       check("CodeRabbit")])]:
         changed = facts(view=updated, files=["src/a.py"], required=[])
         decision = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7},
                                           changed, [], {}, saved)
@@ -738,7 +738,7 @@ for verdict in ("ok", "ng"):
     assert e["actions"][0]["type"] == "judge"
     assert not pt.hard_gate(f, judge=old, via="lane")[0]
 
-# approval 無しでも judge ok なら merge（pullfrog-approval は条件にしない）
+# approval 無しでも judge ok なら merge（review bot の check は条件にしない）
 v2 = view(statusCheckRollup=[check("ci")])
 f = facts(view=v2, required=["ci"])
 e = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7},
@@ -752,7 +752,7 @@ e = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7},
 assert e["actions"][0]["type"] == "hold" and "always-hold" in \
     e["actions"][0]["reason"]
 # workflow は hold ではなく judge action が出る
-f = facts(view=v, files=[".github/workflows/pullfrog.yml"], required=["ci"])
+f = facts(view=v, files=[".github/workflows/review.yml"], required=["ci"])
 e = pt.compute_pr_decision({"repo": "wwwyo/me", "number": 7},
                            f, [], {}, {})
 assert e["actions"][0]["type"] == "judge", e["actions"]
@@ -802,8 +802,6 @@ assert e["actions"][0]["type"] == "dispatch" and e["actions"][0]["route"] == "sp
 dep["required"] = []
 assert pt.dispatch_items("wwwyo/me", 7, dep)[0]["kind"] == "dependency_ci"
 dep["view"]["statusCheckRollup"] = [check("ci", status="IN_PROGRESS", conc="")]
-assert not pt.dispatch_items("wwwyo/me", 7, dep)
-dep["view"]["statusCheckRollup"] = [check("pullfrog-approval", conc="FAILURE")]
 assert not pt.dispatch_items("wwwyo/me", 7, dep)
 dep["view"]["statusCheckRollup"] = [check("ci", conc="FAILURE")]
 dep["files"].append(".github/workflows/ci.yml")
@@ -881,7 +879,7 @@ assert "deep-done" not in pt.SCHEMA
 
 boom = mock.Mock(side_effect=AssertionError("must not fetch"))
 f = {"view": view(statusCheckRollup=[check("ci"),
-                                      check("pullfrog-approval")]),
+                                      check("CodeRabbit")]),
      "files": None, "threads": [], "required": ["ci"],
      "diff": None}
 with mock.patch.object(
@@ -1047,7 +1045,7 @@ with mock.patch.object(pt, 'load_state', return_value={}), \
         mock.patch.object(pt, 'append_event'), mock.patch.object(pt, 'emit'), \
         mock.patch.object(pt, 'pr_view', return_value=vbot), \
         mock.patch.object(pt, 'pr_files',
-                          return_value=(['.github/workflows/pullfrog.yml'], [])):
+                          return_value=(['.github/workflows/review.yml'], [])):
     pt.cmd_judge_result(SimpleNamespace(repo='wwwyo/me', number=7, sha='sha1',
                                        context_hash=pt.pr_context_hash(vbot), verdict='repair', reason='v7 migration'))
     st = saved.call_args[0][0]
@@ -1590,7 +1588,7 @@ with mock.patch.object(pt, "file_at_ref", side_effect=refs(maj_b, maj_h)):
 # judge-result: ok 登録後に live hard gate が通れば merge_ready で同じ実行内の
 # merge を案内する。ng/repair・gate 不通・判定後の状態変化は merge_ready=false
 ok_view = dict(dep_view, statusCheckRollup=[check("ci"),
-                                            check("pullfrog-approval")])
+                                            check("CodeRabbit")])
 ok_facts = facts(view=ok_view, files=["src/a.py"], required=["ci"])
 saved = {}
 with mock.patch.object(pt, "load_state", return_value={}), \
@@ -1608,7 +1606,7 @@ assert out["merge_ready"] is True and "blocked" not in out
 for verdict, facts_now in [
         ("ng", ok_facts),
         ("ok", facts(view=dict(ok_view, statusCheckRollup=[
-            check("ci", conc="FAILURE"), check("pullfrog-approval")]),
+            check("ci", conc="FAILURE"), check("CodeRabbit")]),
             files=["src/a.py"], required=["ci"])),
         ("ok", facts(view=dict(ok_view, headRefOid="sha9"),
                      files=["src/a.py"], required=["ci"]))]:
@@ -1647,7 +1645,7 @@ with mock.patch.object(pt, "load_state", return_value={}), \
                           side_effect=lambda *a, **kw: judge_events.append((a, kw))), \
         mock.patch.object(pt, "pr_facts", return_value=facts(
             view=dict(ok_view, statusCheckRollup=[
-                check("ci", conc="FAILURE"), check("pullfrog-approval")]),
+                check("ci", conc="FAILURE"), check("CodeRabbit")]),
             files=["src/a.py"], required=["ci"])), \
         mock.patch.object(pt, "emit") as emit:
     pt.cmd_judge_result(SimpleNamespace(
@@ -1746,7 +1744,7 @@ assert pt.read_events()[-1]["reason"] == message
 msg = pt.build_dispatch_message(
     "wwwyo/me", view(url="https://x", title="t", number=7),
     pt.unaddressed_items(view(), [thread()]))
-assert "pullfrog" in msg and "a.py:3" in msg and "fix this" in msg
+assert "coderabbitai" in msg and "a.py:3" in msg and "fix this" in msg
 
 # lock: acquire → busy → release → acquire
 assert pt._lock_acquire(60)

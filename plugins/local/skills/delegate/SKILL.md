@@ -20,8 +20,8 @@ description: "別 agent への委譲・相談・レビューで harness・model�
 - pi 本体の既定モデルは DeepSeek V4.1 Flash・high。役割ごとの選択値は起動時に明示し、既定モデルに任せない。
 - 候補の順序: 先頭優先。使えない場合に次の候補へ fallback する。
 - 記法: `harness:model:effort`。選んだ値を起動時に指定する。
-- 例外: automation は固定せず task の要件に合わせて選ぶ（実値は各 `automation.toml` の `provider`）。Pullfrog は owner 単位で、wwwyo は `anthropic/claude-sonnet-5-5:medium`（keyless OIDC。従量課金のため medium、Pullfrog の値では `0.25`）、fudoki-hensansitu は `opencode/deepseek-v4.1-flash-free:max`（opencode Zen の無料枠。Pullfrog は free Zen model を `OPENCODE_API_KEY` で扱える。pi など opencode 以外の client からは `403 FreeTierError` で使えない — anomalyco/opencode#56702。effort は無料なので最も高いもの。Pullfrog の値では `1`）。プロダクトの LLM モデル（opencode 等）も対象外
-- `opencode-go` の free/contributor 枠は upstream が予告なく削除する（`space-bunny-free` 消失で pin 先の pullfrog が全 repo 全滅した実例）。表の候補・自動化側の pin は差し替え前提で選ぶ。Pullfrog の model・effort は org 共通（dotfiles の `.github/pullfrog.org.config.sh`）に置き、各 repo は unset で継承する — 消えたら org script の値を変えて再実行すれば全 repo が追従する。repo 個別の上書きは、その repo の `pullfrog.config.sh` で `pf_set` する
+- 例外: automation は固定せず task の要件に合わせて選ぶ（実値は各 `automation.toml` の `provider`）。プロダクトの LLM モデル（opencode 等）も対象外
+- `opencode-go` の free/contributor 枠は upstream が予告なく削除する（`space-bunny-free` 消失で、それを pin していたレビュー bot が全 repo で止まった実例）。表の候補・自動化側の pin は差し替え前提で選ぶ
 - 無料・格安枠の「非学習」「ZDR」表記は保証の粒度が違う — 月次更新の契約脚注、学習許可と引換の contributor 枠、保持日数のみの表記、provider 非開示でホスト地を検証できないものがある。personal/work の区分で選ぶときは表記ではなく裏付け（契約期間・学習可否・ホスト）を確認する
 
 ## 起動時の権限モード
