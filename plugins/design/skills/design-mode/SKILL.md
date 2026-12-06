@@ -1,6 +1,6 @@
 ---
 name: design-mode
-description: "UI の見た目・動き・モバイルの触り心地・3D（three.js・React Three Fiber）を作る、直す、レビューするときの入口。新しい画面やサイト、AI っぽい UI の手直し、アニメーション、スワイプやシート、スマホ対応、3D シーン、UI のレビューで使う。場面に合う playbook を開き、そこから design 系の skill を読む。"
+description: "UI の見た目・動き・モバイルの触り心地・3D（three.js・React Three Fiber）を作る、直す、レビューするときの入口。新しい画面やサイト、実装前の画面案の比較、AI っぽい UI の手直し、アニメーション、スワイプやシート、スマホ対応、3D シーン、UI のレビューで使う。場面に合う playbook を開き、そこから design 系の skill を読む。"
 ---
 
 # design-mode
@@ -20,6 +20,7 @@ design plugin の入口。design 系の skill（unslop・design-md・emil 系・
 
 | 場面 | playbook |
 | --- | --- |
+| 実装の前に画面・流れの案を作って見比べる（Pen） | `prototype.md` |
 | 新しい画面・サイト・視覚システムを作る | `new-surface.md` |
 | 既存 UI の手直し、AI っぽさを消す | `polish.md` |
 | 動きをつける・直す | `motion.md` |
