@@ -290,7 +290,7 @@ safe-outputs:
             "$SKILLCTRL_BIN" check > "$CI_DIR/check.json"
             jq -e '.local.lock_changed == false' "$CI_DIR/check.json"
             cp "$CI_DIR/check.json" /tmp/skillctrl-lock-state.json
-            git add -A -- .agents skills-lock.json
+            git add -A -- .agents plugins skills-lock.json
             if git diff --cached --quiet; then
               echo 'No changes to publish.'
               exit 0
@@ -433,7 +433,7 @@ jobs:
         run: |
           mkdir -p "$CI_DIR"
           "$SKILLCTRL_BIN" --adapter git update > "$CI_DIR/update.json"
-          git add -A -- .agents skills-lock.json
+          git add -A -- .agents plugins skills-lock.json
           git diff --cached --binary > "$CI_DIR/input.patch"
           gh pr list --state open --head automation/skillctrl-update --json url > "$CI_DIR/existing.json" || echo '[]' > "$CI_DIR/existing.json"
           "$SKILLCTRL_BIN" check > "$CI_DIR/check.json"
@@ -585,7 +585,7 @@ jobs:
           mkdir -p "$CI_DIR"
           "$SKILLCTRL_BIN" check > "$CI_DIR/check.json"
           jq -e '.local.lock_changed == false' "$CI_DIR/check.json"
-          git add -A -- .agents skills-lock.json
+          git add -A -- .agents plugins skills-lock.json
           if git diff --cached --quiet; then
             echo 'No changes to publish.'
           else
