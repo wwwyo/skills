@@ -14,7 +14,9 @@ Review triage (`../references/review-triage.md`) is the other direction: it hand
    - Leftovers: debug output, dead code, commented-out code, stray files.
 3. **Hold the repository rules.** Each item carries its own severity.
    - must: a plaintext secret, credential, or a committed `*.local.*` file.
+   - must: a header, token, cookie, or request body written to a log or an error message.
    - must: a dependency added with a version range instead of an exact pin.
+   - should: a dependency from an unfamiliar publisher, or one that adds an install script.
    - should: a release younger than the seven-day cooldown. A security fix is exempt from the cooldown, still pinned exactly, and the PR body states when the exemption can be lifted; flag only a missing date.
    - must: injection, missing access control, or an unsafe default.
    - should: a hand-written implementation of something a standard library already does.
