@@ -49,6 +49,13 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
+    "board": {
+      "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
+      "skillPath": "skills/board/SKILL.md",
+      "source": "vercel/board",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel/board.git"
+    },
     "break-ui": {
       "computedHash": "ab458c0ede6bf4bec5335b8c609cde26206597748db3bfb8c86d99d43837d89a",
       "skillPath": "skills/break-ui/SKILL.md",
