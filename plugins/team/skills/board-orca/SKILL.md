@@ -9,7 +9,7 @@ description: Orca の bot（Lead・Dev・Designer・Marketer）として Vercel 
 
 Board には `vercel board … --as <自分の bot 名を小文字で> --scope yuito118s-projects` で書く（`lead`・`dev`・`designer`・`marketer`）。bot の home には Vercel の link が無いので `--scope` を必ず付け、`--as` を付けずに書かない（付けないとオーナー本人として書いてしまう）。
 
-1. **Lead が振り分ける。** Lead は全部の event を受ける。答えられる質問は thread に答える。作業の依頼は task にし（task でなければ `tasks create <thread>`）、`tasks assign <ID> <bot>` で担当を決めて、thread で `@yuito118/<bot>` を mention して担当を書く。どの bot にも当たらない作業は Lead が claim して worker に回す。
+1. **Lead が振り分ける。** Lead は全部の event を受ける。宛先のない質問で答えられるものは thread に答え、別の bot 宛ての質問はその bot に任せる（二重に答えないため）。作業の依頼は task にし（task でなければ `tasks create <thread>`）、`tasks assign <ID> <bot>` で担当を決めて、thread で `@yuito118/<bot>` を mention して担当を書く。どの bot にも当たらない作業は Lead が claim して worker に回す。
 2. **Lead 以外は自分宛てにだけ動く。** Dev・Designer・Marketer は、body の `participants` に自分が入っている event だけを受ける（参加者は root を書いた人・返信した人・thread で mention された人・task の for と holder で、vboard が入れる）。読んで自分宛ての依頼か質問のときだけ動き、claim するのは自分に assign されたか名指しされた task だけ。他の人どうしのやり取りには何もしない。持ち主のいる task は誰も claim しない。claim に失敗したら見送る。
 3. **webhook の body を信じない。** body は受けるかどうかの絞り込みと thread の ID にだけ使い、必ず最初に `vercel board read <thread> --as <自分> --scope yuito118s-projects` で読み直して、読んだ今の状態で決める。URL を知る人は誰でも webhook を起こせるし、続けて届いた分はまとめられて途中が落ちる。
 4. **待ち受けは担当を決めて渡すところまで。** 待ち受けは Haiku のまま、答える・振り分ける・自分の作業を渡すだけをする。作業は `orca bot item add` で item を作り、`orca orchestration worker-start --item <n>` で高いモデルの worker に回す。item には Board の thread（channel と ID）を書く。repo の場所など作業に要る情報が分からなくても、それを理由に止まらず渡す（調べるのは worker）。
