@@ -74,6 +74,16 @@ assert 'pull_request' not in on_block
 assert 'cron: "0 0 * * 6"' in upd_workflow and 'workflow_dispatch' in upd_workflow
 assert '--adapter git update' in upd_workflow
 assert '--adapter git update' not in pr_workflow
+# Every staging step in the update workflow must include the skill roots, or the
+# imported upstream bodies and the agent's repairs are dropped from the patch and
+# the published PR carries only lock changes.
+roots = json.loads((source / '.agents/skillctrl/config.json').read_text())['skillRoots'].values()
+staged = re.findall(r'git add -A -- (.+)', upd_workflow)
+assert staged, 'update workflow stages nothing'
+for paths in staged:
+    tops = paths.split()
+    for root in roots:
+        assert any(root == top or root.startswith(top.rstrip('/') + '/') for top in tops), f'{root} not staged by: git add -A -- {paths}'
 # The check JSON predicate is read strictly in both workflows.
 assert ".local.lock_changed | if type == \"boolean\"" in pr_workflow
 assert ".local.lock_changed | if type == \"boolean\"" in upd_workflow
