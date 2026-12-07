@@ -19,7 +19,7 @@ description: Lead 専用。Lead が Board の channel ごとに、毎朝のや�
 
 ## 起動
 
-Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、dispatch ごとに `orca bot item add` で item を作ってその channel と thread ID を書き、`orca orchestration worker-start --item <その番号>` で高いモデルの worker を起こす（channel ごとに別の item にする。同時に来た予約が 1 つの item を取り合わないため）。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
+Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、channel ごとの常設 item「<channel> の毎日の運用」（`orca bot item list` で題から探し、無ければ `orca bot item add` で作る。閉じない）に `orca orchestration worker-start --item <その番号>` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
 
 ## 朝: やることリスト（routine=plan）
 
@@ -60,10 +60,16 @@ Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retr
 
 ## 夜: 振り返り（routine=retro）
 
-1. その日その channel で動いた thread・task・PR を読み、Lead の分の振り返りを `--as lead` で返信する: 何が終わったか、失敗・手戻り・止まったこと、その原因。
-2. その日その channel で動いた bot（task の holder・投稿者）を `@yuito118/<bot>` で mention し、同じ thread に自分の反省を書くよう頼む。各 bot は自分の仕事の反省と原因を 1 返信で書く。
-3. 反省ごとに **構造で防ぐ方法** を挙げる。同じ指示を二度書きそうになったら文章を足さずに構造に落とす、という考え方で、lint・metadata・runtime check・script・test などコードで止める案を先に出す。AGENTS.md は基本的に変更しない（オーナー判断）。「気をつける」は案にしない。
-4. 案はその場で実装しない。番号付きでまとめ、翌朝のリストの持ち越しに入れてオーナーの許可を取る。
+各 bot が先に自分の反省を書き、**Lead が最後にまとめる**。
+
+1. **呼ぶ**: その日その channel で動いた bot（task の holder・担当・投稿者）を調べ、予約の thread に `--as lead` で短く 1 本返信して `@yuito118/<bot>` を mention する（本文: 今日その bot が関わった task・thread の一覧と、「自分の反省・原因・構造で防ぐ方法を 1 返信で」）。動いた bot がいなければ、ここを飛ばして 3 へ。
+2. **待つ**: 各 bot は mention で起き、同じ thread に 1 返信する。Lead は thread の返信で起きるたびに、呼んだ bot が全員返したかを見る。まだなら何もしない。返さない bot が残ったまま翌朝の予約が来たら、朝のリストの前にその時点の返信でまとめる。
+3. **まとめる**（全員返した後、または動いた bot がいないとき）: thread に `--as lead` で 1 本返信する。
+   - 終わったこと（その日に完了した task・merge された PR）
+   - 反省: 各 bot の反省と Lead 自身の反省を並べ、同じ原因のものは 1 つにまとめる
+   - 構造で防ぐ方法: 同じ指示を二度書きそうになったら文章を足さずに構造に落とす、という考え方で、lint・metadata・runtime check・script・test などコードで止める案を先に出す。振り返りの防ぐ案を AGENTS.md への文章追加で済ませない。「気をつける」は案にしない
+   - 共有知識（wiki への PR 案）
+4. 防ぐ案はその場で実装しない。翌朝、目的に紐づく task（許可待ち）として出す。
 5. **共有知識**（次に来た人や agent が聞き直さずに済むべきこと）があれば、その channel の home の wiki に入れる PR を作る（wiki の規約は各 home の `wiki/AGENTS.md`）。PR の merge はオーナーの許可を取る。
 6. 動きが無かった channel は「今日は動きなし」の 1 行で終える。
 
