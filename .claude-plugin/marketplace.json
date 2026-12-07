@@ -70,17 +70,7 @@
         "./skills/typesafe-ai",
         "./skills/typescript-best-practices",
         "./skills/unslop-writing"
-      ],
-      "mcpServers": {
-        "mcphub": {
-          "type": "http",
-          "url": "https://mcp.wwwyo.dev/mcp"
-        },
-        "mcp-media": {
-          "type": "http",
-          "url": "https://mcp-media.wwwyo.dev/mcp"
-        }
-      }
+      ]
     },
     {
       "name": "design",
