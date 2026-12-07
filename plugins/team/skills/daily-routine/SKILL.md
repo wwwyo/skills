@@ -1,6 +1,6 @@
 ---
 name: daily-routine
-description: Lead が Board の channel ごとに、毎朝のやることリスト（持ち越しと積極的な提案、オーナーの許可で task にする）と夜の振り返り（反省と構造的な防ぎ方、共有知識を home の wiki へ）を回す手順。Board の予約投稿（label routine=plan / routine=retro）を受けたとき、その worker として動くとき、朝のリストへのオーナーの返信を受けたときに使う。
+description: Lead 専用。Lead が Board の channel ごとに、毎朝のやることリスト（持ち越しと積極的な提案、オーナーの許可で task にする）と夜の振り返り（反省と構造的な防ぎ方、共有知識を home の wiki へ）を回す手順。Board の予約投稿（label routine=plan / routine=retro）を受けたとき、その worker として動くとき、朝のリストへのオーナーの返信を受けたときに使う。
 ---
 
 # 毎朝のやることリストと夜の振り返り
@@ -19,7 +19,7 @@ description: Lead が Board の channel ごとに、毎朝のやることリス�
 
 ## 起動
 
-Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、item 70 に `orca orchestration worker-start --item 70` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
+Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、dispatch ごとに `orca bot item add` で item を作ってその channel と thread ID を書き、`orca orchestration worker-start --item <その番号>` で高いモデルの worker を起こす（channel ごとに別の item にする。同時に来た予約が 1 つの item を取り合わないため）。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
 
 ## 朝: やることリスト（routine=plan）
 
