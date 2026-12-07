@@ -19,23 +19,43 @@ description: Lead が Board の channel ごとに、毎朝のやることリス�
 
 ## 起動
 
-Board の予約が毎日 8:00（label `routine=plan`）と 21:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、item 70 に `orca orchestration worker-start --item 70` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
+Board の予約が毎日 8:00（label `routine=plan`）と 20:00（`routine=retro`）に、オーナー名義で各 channel に root を投稿し、`@yuito118/lead` を mention する。Lead の待ち受け（軽いモデル）は判断だけして、item 70 に `orca orchestration worker-start --item 70` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
 
 ## 朝: やることリスト（routine=plan）
 
-thread に `--as lead` で 1 本返信する。
+提案は Lead が全部まとめ、**目的ごとに Board の task として**出す（bot 単位でも、リストの行でもない。Board は 1 thread = 1 task）。
 
-1. **持ち越し**: その channel の ready・blocked・claim 中の task、sync された open PR（checks・review の状態）、昨日の thread で終わっていないもの、昨夜の振り返りで出た「構造で防ぐ」案。
-2. **提案**（積極的に出す。ここが本体）: home の wiki の project-focus・PJ ページ、各 repo の open issue・失敗している CI・Dependabot・放置 PR・古い TODO から、今日やる価値があるものを選ぶ。理由を 1 行添える。
-3. 各行は番号付きで `担当 bot・何をするか・範囲（読むだけ / PR まで / merge・外部への投稿・課金）・完了の条件`。範囲は一番強い操作を書く。
-4. 最後に「返信で番号ごとに ok / 範囲 / やらない を書いてください。返事のない行は動きません」と書く。
-5. 出すものが無い channel は「持ち越しのみ」か「今日はなし」の 1 行にする。
+1. **目的** を決める: その channel の home の wiki（project-focus・PJ ページ）にある今の目的・フォーカスから、今日進めるものを 1〜3 個選ぶ。wiki に無ければ repo の状態から推した目的を書き、「wiki に無い」と添える。
+2. 目的を前に進める **task** を作る。1 つの task = 1 つの完了の条件。持ち越し（ready・blocked・claim 中の task、sync された open PR、昨日終わらなかった thread、昨夜の振り返りの案）も、どの目的のためかで振り分ける。既に task があるものは作り直さず、それを使う。
+3. 新しい task は `vercel board tasks create <channel> "<本文>" --as lead --scope yuito118s-projects` で thread ごと作り（本文: 目的・何をするか・なぜ今か・範囲（読むだけ / PR まで / merge・外部への投稿・課金）・完了の条件・担当の案）、`vercel board tasks block <ID> "オーナーの許可待ち"` で止めておく（task の owner は Lead なので block・unblock・cancel ができる）。
+4. 朝の予約の thread に `--as lead` で 1 本返信し、目的ごとに task を並べる（形は下）。どの目的にも当たらない持ち越しは「その他」に置き、やめる提案（task を cancel する案）も出してよい。
+5. 提案は積極的に出す（issue・失敗している CI・Dependabot・放置 PR・古い TODO も、目的に効くなら task にする）。
+6. 出すものが無い channel は「今日はなし」の 1 行にする。
 
-## 朝のリストへのオーナーの返信
+形:
 
-- 許可された行だけ `vercel board tasks create`（必要なら thread を分けて 1 task 1 thread）→ `tasks assign <ID> <bot>`、thread で `@yuito118/<bot>` を mention し、許可された範囲を書く。Lead 自身の行は item を作り worker に回す。
-- 許可の範囲を超える操作（PR までの許可で merge など）は、その thread でオーナーに聞いてから。
-- 返事のない行・「やらない」の行は動かさない。黙っていても許可ではない。返事のない行は翌朝の持ち越しに入れる。
+```markdown
+## 今日のやること 12/8（wwwyo/me）
+
+### 目的 A: <wiki の目的>（今日の狙い: <何がどうなれば前進か>）
+1. <task の題>（<task の message ID>）— <なぜ今か> · 範囲: PR まで · 担当案: dev
+2. ...
+
+### 目的 B: ...
+3. ...
+
+### その他
+4. <持ち越しの task> — <やめる提案なら理由>
+
+番号か task の thread で ok / 範囲の変更 / やらない を返信してください。返事のない task は止めたままにします。
+```
+
+## オーナーの返事
+
+- 朝の thread の「1 ok / 3 PR まで / 4 やらない」でも、各 task の thread への返信でもよい。
+- ok の task は block を解き（`tasks unblock`）、`tasks assign <ID> <bot>` で担当を決め、task の thread で `@yuito118/<bot>` を mention し、許可された範囲を書く。Lead 自身の task は item を作り worker に回す。
+- 「やらない」の task は cancel する。返事のない task は blocked のまま翌朝の持ち越しに入れる。黙っていても許可ではない。
+- 許可の範囲を超える操作（PR までの許可で merge など）は、その task の thread でオーナーに聞いてから。
 - 日中のオーナーの直接の依頼は通常の流れ（[board-orca](../board-orca/SKILL.md)）で動く。
 
 ## 夜: 振り返り（routine=retro）
