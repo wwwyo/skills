@@ -1,6 +1,6 @@
 ---
 name: daily-routine
-description: Lead 専用。Lead が Board の channel ごとに、毎朝のやることリスト（持ち越しと積極的な提案、オーナーの許可で task にする）と夜の振り返り（反省と構造的な防ぎ方、共有知識を home の wiki へ）を回す手順。Board の予約投稿（label routine=plan / routine=retro）を受けたとき、その worker として動くとき、朝のリストへのオーナーの返信を受けたときに使う。
+description: Lead が回す。朝会の報告は Dev・Marketer、夜の振り返りは動いた bot も書く。Lead が Board の channel ごとに、毎朝のやることリスト（持ち越しと積極的な提案、オーナーの許可で task にする）と夜の振り返り（反省と構造的な防ぎ方、共有知識を home の wiki へ）を回す手順。Board の予約投稿（label routine=plan / routine=retro）を受けたとき、その worker として動くとき、朝のリストへのオーナーの返信を受けたときに使う。
 ---
 
 # 毎朝のやることリストと夜の振り返り
