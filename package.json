@@ -6,7 +6,8 @@
     "skills": [
       "./plugins/core/skills",
       "./plugins/design/skills",
-      "./plugins/local/skills"
+      "./plugins/local/skills",
+      "./plugins/team/skills"
     ]
   }
 }

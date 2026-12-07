@@ -6,6 +6,6 @@ python3 scripts/sync-plugin-manifests.py --check >/dev/null
 python3 - <<'PYTHON'
 import json
 pi = json.load(open('package.json'))['pi']
-assert pi == {'skills': ['./plugins/core/skills', './plugins/design/skills', './plugins/local/skills']}, f'pi package must load every plugin: {pi}'
+assert pi == {'skills': ['./plugins/core/skills', './plugins/design/skills', './plugins/local/skills', './plugins/team/skills']}, f'pi package must load every plugin: {pi}'
 PYTHON
 echo "OK: plugin manifests are in sync"

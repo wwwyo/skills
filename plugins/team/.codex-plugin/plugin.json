@@ -1,0 +1,13 @@
+{
+  "name": "team",
+  "version": "0.1.0",
+  "description": "Orca の bot チーム（Lead・Dev・Designer・Marketer）が共通で使う手順（Vercel Board の event の判断・引き受け・実行）。bot の home の .claude/settings.json でだけ有効にする。local 専用",
+  "author": {
+    "name": "wwwyo",
+    "url": "https://github.com/wwwyo"
+  },
+  "repository": "https://github.com/wwwyo/skills",
+  "skills": [
+    "./skills/board"
+  ]
+}
