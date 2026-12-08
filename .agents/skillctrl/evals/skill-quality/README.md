@@ -1,10 +1,13 @@
 # Skill quality evaluation
 
-継続管理するのは、評価ケース・採点基準・runner・current skill の結果。
+継続管理するのは、評価ケース・採点基準・runner。結果は tree に置かず、記録した commit を参照する。
 通常実行は指定commitのskillだけを評価する。比較が必要な変更では `--before` を指定し、
 baselineは一時workspaceで実行する。oldのrunはこのtreeに保存しない。
 
-## 保存している結果
+## 記録済みの結果
+
+以下の結果は [記録済みcommit ec6093c](https://github.com/wwwyo/skills/tree/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results) に残し、現在の tree からは外した（2026-12-08）。
+prd のケースの fixture を変えたため、現在のケースとは一致しない。
 
 2026-10-02、Pi 0.87.1、`opencode-go/space-bunny-free`、thinking `high` で実行。
 対象snapshotは `db1fa8c3be8f29278ba6a9f1f35ad6f2d0e39abf`。
@@ -19,12 +22,12 @@ baselineは一時workspaceで実行する。oldのrunはこのtreeに保存し�
 | 紛らわしい41依頼の誤発火 | 3/41 |
 | 代表6タスクの基準達成 | 35/36 |
 
-発火判定の失敗・反復を含む [全結果](results/triggers-1.json)、
-[初回集計](results/initial-trigger-summary.json)、[再試行前の記録](results/trigger-retries.json) を残す。
+発火判定の失敗・反復を含む [全結果](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-1.json)、
+[初回集計](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/initial-trigger-summary.json)、[再試行前の記録](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/trigger-retries.json) を残す。
 未完了の実行だけを再試行し、採点可能だった失敗は置き換えていない。
 `writing-positive`、`merge-near-miss`、`creator-boundary-positive`、未変更のsecret-env 2依頼を
 追加で2回評価し、各回5/5だった。初回の差を調べる事後選定なので主集計には混ぜない。
-[追加回2](results/triggers-2.json)、[追加回3](results/triggers-3.json)。
+[追加回2](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-2.json)、[追加回3](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-3.json)。
 
 | 代表タスク | Current |
 | --- | ---: |
@@ -108,8 +111,8 @@ result.jsonだけの削除は途中成果物が残るため拒否する。
 `probe.py <run-dir>` は確認済みfixtureコードをコピーして実行する。
 UIはpreviewをOrcaで開き、viewport.js全文を `orca eval --expression` に渡す。
 採点は [grader](vendor/skill-creator/grader.md) に沿い、grading.jsonを各runへ置く。
-実行時の元データは [evaluated-tasks.json](results/evaluated-tasks.json) に固定している。
-現在のtasks.jsonは未使用の発火案を削除し、prd のケースで既存の判断の置き場を既存 PRD に替えたもの。それ以外の prompt・fixture・assertions は同じ。保存結果は旧 fixture で評価した記録なので書き換えない。
+実行時の元データは [evaluated-tasks.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/evaluated-tasks.json) に固定している。
+現在のtasks.jsonは未使用の発火案を削除し、prd のケースで既存の判断の置き場を既存 PRD に替えたもの。それ以外の prompt・fixture・assertions は同じ。記録済みの結果は旧 fixture で評価したもので、書き換えない。
 
 ## この harness への変更をレビューするとき
 
@@ -124,13 +127,13 @@ UIはpreviewをOrcaで開き、viewport.js全文を `orca eval --expression` に
 
 ```bash
 mise exec -- python3 .agents/skillctrl/evals/skill-quality/review.py \
-  .agents/skillctrl/evals/skill-quality/results/tasks \
+  /tmp/skill-quality-workspace/iteration-1 \
   --output /tmp/skill-quality-review.html
 orca tab create --url file:///tmp/skill-quality-review.html
 ```
 
 標準viewerのOutputsでcurrentの成果物・基準別判定を確認する。
-集計は [benchmark.json](results/benchmark.json) と [benchmark.md](results/benchmark.md)。
+集計は [benchmark.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/benchmark.json) と [benchmark.md](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/benchmark.md)。
 比較workspaceの場合だけ `--benchmark <benchmark.json>` を渡してBenchmarkタブも表示する。
 review.pyは [評価専用に保存したviewer](vendor/skill-creator/README.md) を使い、artifact中のHTMLがscriptを閉じる問題を
 埋め込みJSONのescapeで回避する。with_skillは評価したcurrentのsnapshotを意味する。
