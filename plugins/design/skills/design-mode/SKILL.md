@@ -13,6 +13,7 @@ design plugin の入口。design 系の skill（unslop・design-md・emil 系・
 - 見た目はスクリーンショットで確かめてから終える。コードを読んだだけで「直った」と言わない。動きは録画か、複数フレームのスクリーンショットで見る
 - 動きは「そもそも動かすべきか」から決める。`prefers-reduced-motion` を必ず扱う
 - ライブラリを足す前に **pick-ui-library** を見る
+- オーナーとすり合わせる画面案・試作は Artifact で出す（作り方と Artifact の tool が無いときは `prototype.md`）。pencil は今は止めていて、.pen を扱うときだけ再開して使う
 
 ## playbook
 
