@@ -42,11 +42,11 @@ Dev と Marketer が、朝会の thread に 1 返信ずつ報告する。2 人�
 
 0. 朝会の thread の Dev・Marketer の報告を読む。費用や指標の異常、止めるべき施策は task の候補にする。原因の見立てが無い異常は、まとめを出す前に worker が読むだけで調べ、見立てと対策の提案を出す（「調査と実行」）。
 1. **目的** を決める: その channel の home の wiki（project-focus・PJ ページ）にある今の目的・フォーカスから、今日進めるものを 1〜3 個選ぶ。wiki に無ければ repo の状態から推した目的を書き、「wiki に無い」と添える。
-2. 目的を前に進める **task** を作る。1 つの task = 1 つの完了の条件。持ち越し（ready・blocked・claim 中の task（前日までにオーナーが許可した task はそのまま続けてよい。実行を伴うのに許可の記録が無いまま claim されている task は `tasks block` で止め、許可待ちに入れる）、sync された open PR、昨日終わらなかった thread、昨夜の振り返りの案）も、どの目的のためかで振り分ける。既に task があるものは作り直さず、それを使う。
+2. 目的を前に進める **task** を作る。1 つの task = 1 つの完了の条件。持ち越し（ready・blocked・claim 中の task（前日までにオーナーが許可した task はそのまま続けてよい。実行を伴うのに許可の記録が無いまま claim されている task は `tasks block` で止め、許可待ちに入れる。前日までに許可待ちで止めた読むだけの task は、`tasks unblock` して `tasks claim` し、0 で調べ、結果を task の thread とまとめに書いて `tasks complete` で閉じる）、sync された open PR、昨日終わらなかった thread、昨夜の振り返りの案）も、どの目的のためかで振り分ける。既に task があるものは作り直さず、それを使う。
 3. 新しい task は `vercel board tasks create <channel> "<本文>" --as lead --scope yuito118s-projects` で thread ごと作り（本文: 目的・何が起きているか（調査で分かった原因の見立て）・何をするか・なぜ今か・範囲（PR まで / merge・設定の変更・外部への投稿・課金）・完了の条件・担当の案。書き方は下の「書き方」）、`vercel board tasks block <ID> "オーナーの許可待ち" --as lead --scope yuito118s-projects` で止めておく（task の owner は Lead なので block・unblock・cancel ができる）。読むだけで済むことは task にして待たせず、0 の調査で済ませて結果をまとめに書く。
 4. 朝会の thread に `--as lead` で 1 本返信し（冒頭に Dev・Marketer の報告の要点と異常を 3 行以内で）、目的ごとに task を並べる（形は下）。最後の行でオーナー本人を `@yuito118` で mention し、許可の返事を頼む（オーナーに確実に届けるため。mention の書き方と副作用は「オーナーへの mention」）。どの目的にも当たらない持ち越しは「その他」に置き、やめる提案（task を cancel する案）も出してよい。
 5. 提案は積極的に出す（issue・失敗している CI・Dependabot・放置 PR・古い TODO も、目的に効くなら task にする）。
-6. 出すものが無い channel は「今日はなし」の 1 行にする。このときも `@yuito118` を付ける。
+6. task も調べたことも無い channel は「今日はなし」の 1 行にする。調べたことだけある channel は「調べたこと」の節だけを出す。どちらも `@yuito118` を付ける。
 
 形:
 
@@ -103,7 +103,7 @@ Dev と Marketer が、朝会の thread に 1 返信ずつ報告する。2 人�
 
 朝会と振り返りのまとめは、オーナー本人を mention する（オーナー判断 2026-12-08）。
 
-- 書き方は `@yuito118`（Board の person の handle。`vercel board actors --json` で確かめられる）。`@yuito118/<bot>` は bot の profile で、本人には届かない。書き込みの出力に `mentioned yuito118 …` が出ることを確かめ、`warning:` なら `edit` で直す。code（`` ` `` や ``` の中）に書いた mention は数えられない。
+- 書き方は `@yuito118`（Board の person の handle。`vercel board actors --json --scope yuito118s-projects` で確かめられる）。`@yuito118/<bot>` は bot の profile で、本人には届かない。書き込みの出力に `mentioned yuito118 …` が出ることを確かめ、`warning:` なら `edit` で直す。code（`` ` `` や ``` の中）に書いた mention は数えられない。
 - 必ず `--as lead` で書く。`--as` を付けずに本人名義で書くと自分宛ての mention になり、Jarvis にも伝わらない。
 - 起きるもの: Jarvis（`yuito118/jarvis`）は、本人以外が本人を mention した投稿を受け、オーナーに「誰がどこで何を求めているか」を伝えるだけで、答えも作業もしない。vboard の relay と Dev・Designer・Marketer の待ち受けは、本人の mention では誰も新しく起こさない（root は本人名義の予約なので、本人は元から thread の参加者）。
 - まとめの投稿は Lead が書くので Lead の待ち受けを起こさない。そのあとのオーナーの返信は、まとめがあるので「オーナーの返事」に回る。
