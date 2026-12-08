@@ -7,7 +7,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - pstack で取り込まなかった skill（arena・swarm・show-me-your-work・why・how・bro・principle-guard-the-context-window など）を参照しない。arena は代替の手順を足さず、指定を消すだけにする。N 体並べる手順は入れない
 - 文章は unslop-writing、UI の確認は e2e skill
 - playbook から authoring-a-skill・worktree-cleanup（と worktree-audit.sh）・session-pickup を外す。環境ごとの手順はこの repo の他 skill が持つ
-- feature playbook は機能設計も担う。不明確な依頼は grill-with-docs、要件は prd で詰めてから architect へ進む。設計だけ頼まれたら architect で止める。PRD を実装するときは status を更新する。テストは E2E・API・unit の順で選ぶ
+- feature playbook は機能設計も担う。不明確な依頼は grill-with-docs、要件は document の PRD で詰めてから architect へ進む。設計だけ頼まれたら architect で止める。PRD を実装するときは status を更新する。テストは E2E・API・unit の順で選ぶ
 - 原本の Prototype playbook と、Non-negotiables の「走らせれば決まる分岐は prototype で決める」の行は持たない。試作で決める手順（見た目・動き・挙動の案を使い捨てで作って比べる）は design plugin へ一本化した（2026-12-06、ユーザー判断）。feature・multi-phase-plan・Principles の Exhaust the Design Space も prototype を前提にしない書き方にする
 - review-triage は bot と人間の両方のレビューコメントを同じ基準で裁く（原本の bugbot-triage を一般化）
 - PR は ready で開き、pr-auto-merge の対象にしてよい
@@ -21,3 +21,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（2026-12-06、ユーザー判断: stack 拡張の skill を削除）。stack を扱う playbook（Shipping・Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
 - Lead の pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込んだ（2026-12-07、ユーザー判断）。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
 - Review playbook の repository rules で読むのは AGENTS.md と CLAUDE.md だけにする（2026-12-08、ユーザー判断: 判断の理由は commit と PR から辿る）
+- 設計だけを頼まれたら、設計は document の Design Doc の形式で Artifact に出す（2026-12-08、ユーザー判断）。形式は document へのリンクで渡し、mode に書き写さない

@@ -1,17 +1,28 @@
 ---
 name: document
-description: ドキュメント作成を支援する簡潔な共同執筆ワークフロー。README・設計書・提案書・技術仕様・事後分析などの作成、既存ドキュメントの改善・要約・再構成時に使う。「READMEを書く」「READMEを改善」「ドキュメントを書く」「提案書を作る」「仕様書を書く」「設計書を書く」などの依頼で起動。
+description: ドキュメント作成を支援する簡潔な共同執筆ワークフロー。README・PRD・設計書・提案書・技術仕様・事後分析などの作成、既存ドキュメントの改善・要約・再構成時に使う。「READMEを書く」「READMEを改善」「ドキュメントを書く」「PRDを作る」「要件をまとめて」「この機能を企画して」「提案書を作る」「仕様書を書く」「設計書を書く」などの依頼で起動。repo の初期化は project-setup を使う。
 ---
 
 # ドキュメント共同作成
 
-README、設計書、提案書、技術仕様などを作るときに使う。判断の理由は PR 本文と commit message に残す。
+README、PRD、設計書、提案書、技術仕様などを作るときに使う。判断の理由は PR 本文と commit message に残す。
 
 ## 基本方針
 
 - 文書の構成は、この skill が指定するテンプレートとガイドラインに従う。
 - 関連する既存文書は内容の参考にする。構成は上記のテンプレートとガイドラインを優先する。
 - 必要以上にプロセスを強制しない
+
+## 置き場
+
+repo に `docs/` を作らない。コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki に置く。repo に置く文書は README・AGENTS.md・CLAUDE.md だけにする。
+
+PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai の Artifact に書く。文章と表だけなら編集できる Claude Doc、図や試作品を含むなら HTML の Artifact にする。Artifact は作った人だけに見える状態で始まる。
+
+- 直すときは同じ Artifact に新しい版を出し、リンクを変えない
+- リンクは、関係する PR 本文と home の wiki の PJ ページに残す
+- Artifact を作る tool が無い環境では、gitignore された `.agent/<種類>/<topic>/`（PRD なら `.agent/prd/<topic>/prd.md`）に Markdown で書き、Artifact に移す必要があることを報告に書く
+- repo に既にある PRD・設計書は、移す依頼が無い限りその場で直す
 
 ## ドキュメントガイドライン
 
@@ -69,7 +80,7 @@ README、設計書、提案書、技術仕様などを作るときに使う。�
 
 - DesignDoc: テンプレート `assets/design-doc.md` ／ ガイドライン `references/design-doc.md`
 - README: テンプレート `assets/readme.md` ／ ガイドライン `references/readme.md`
-- PRD: `prd` スキルを参照
+- PRD: テンプレート `assets/prd.md` ／ ガイドライン `references/prd.md`（Story は `references/story-format.md`）
 - AGENTS.md（repo 起動時 index）: テンプレート `assets/agents-md.md` ／ ガイドライン `references/agents-md.md`
 - それ以外はカスタム
 

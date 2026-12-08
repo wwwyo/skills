@@ -4,7 +4,7 @@ story はプロダクトに1つ。repo root `AGENTS.md` の `## Story` 節に置
 
 ## 構造
 
-雛形は [templates/story.md](../templates/story.md)。
+雛形は [assets/story.md](../assets/story.md)。
 
 ```md
 ## Story
