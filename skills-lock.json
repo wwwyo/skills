@@ -50,7 +50,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "board": {
-      "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
+      "computedHash": "8ce5b84e299491c20a900ca2f14fc5de5c73628710444d7fc67c6cd7ff569cb3",
       "skillPath": "skills/board/SKILL.md",
       "source": "vercel/board",
       "sourceType": "github",
@@ -71,7 +71,7 @@
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "cloudflare": {
-      "computedHash": "1cce94a0fea413a5d5f9dd18d2a72cd90e925017c791eb6554be14f5bb777576",
+      "computedHash": "2be65b5d8fae0d09dd28eb4b6cf5dd5fd87f3c52eed0a5bb70f312c6daa703be",
       "skillPath": "skills/cloudflare/SKILL.md",
       "source": "cloudflare/skills",
       "sourceType": "github",
@@ -99,7 +99,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "domain-modeling": {
-      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369",
+      "computedHash": "5eee729e76933b1d8c6d6fcab9a9fd5f9a78b7187c5e29adb7787a0ce38f03a4",
       "pluginName": "mattpocock-skills",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
       "source": "mattpocock/skills",
@@ -107,7 +107,7 @@
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
     "e2e": {
-      "computedHash": "4cbbe1f5f781fb15561248f67b116efe21f81e352f3f357e4a40f93153a1548c",
+      "computedHash": "6cbd3aeb72fc1c8341394bf23d1939ee2428d96acaf458e71f223604d05490cf",
       "skillPath": "skills/e2e/SKILL.md",
       "source": "tester-army/e2e",
       "sourceType": "github",
@@ -135,7 +135,7 @@
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "gestures": {
-      "computedHash": "ae5942f635cf231c0be31025eb8b568da362c9704e9a1cf85350ea5f2be499d8",
+      "computedHash": "c06b015e3c4f6cae615ec1d73c017404584cb6f4f14c1c35afb8eccc06df7f9f",
       "skillPath": "skills/gestures/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -149,7 +149,7 @@
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
     "grilling": {
-      "computedHash": "e40cc1d348f6d935e28f1e24474302d7368f0a400429271a43b35fe154891dc5",
+      "computedHash": "d6b584d4998a7590aca198ba97076fc2a196743625c522c67b5155fff64e4173",
       "pluginName": "mattpocock-skills",
       "skillPath": "skills/productivity/grilling/SKILL.md",
       "source": "mattpocock/skills",
@@ -199,7 +199,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "pick-ui-library": {
-      "computedHash": "c678a31d4b61cba9c8cda8e897bb7f1b0348011a59b67fc9fd0d431a2a0501aa",
+      "computedHash": "5eecaed89d37e883748f95ae675f4728652810d9d743be10ab39f97e42bb6bb8",
       "skillPath": "skills/pick-ui-library/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -521,7 +521,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "unslop": {
-      "computedHash": "9a185defd7c852782c0c8d9b5445e8c62742a1c8148b0aae6e06c57c84547bed",
+      "computedHash": "2fc399b7306943b82875984025326d3c02130588fab7ee1c3e3997ccc98c1e14",
       "skillPath": "skills/unslop/SKILL.md",
       "source": "heydamir/unslop",
       "sourceType": "github",
