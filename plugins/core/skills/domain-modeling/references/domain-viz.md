@@ -7,7 +7,7 @@ Four parts, generated from the pseudocode and an optional spec. With `--doc`, th
 | 1. 集約の概要 | roots, what each aggregate owns, ID references between aggregates | pseudocode (+ `overview` in spec) |
 | 2. model の詳細 | each aggregate's types as boxes: PK/FK, optional, union, enum; click a type to expand it in place | pseudocode |
 | 3. table 設計 | DB tables per area as ER boxes: PK/FK/判断 columns, proposed tables | `db` in spec |
-| 4. API 設計 | which endpoint reads (dotted, Read) or changes (solid, Create / Update / Delete) which aggregate; per endpoint a box of request, response and error statuses, whose types open in place | pseudocode (`// >>>>>` sections) |
+| 4. API 設計 | which endpoint reads (dotted, Read) or changes (solid) which aggregate; the solid label comes from the endpoint, not the aggregate: `DELETE` is Delete, `POST` without `:` is Create, any other write (custom method, `PUT`, `PATCH`) is Update, so a custom method that creates and a second aggregate that a Create only changes both read wrong; per endpoint a box of request, response and error statuses, whose types open in place | pseudocode (`// >>>>>` sections) |
 
 ```sh
 python3 tools/domain_viz.py --types model.txt [--spec viz.json] --doc design-doc.md --out design.html
@@ -18,7 +18,7 @@ Python 3 standard library only. The page loads mermaid (pinned, SRI) from jsDeli
 
 ## Design Doc (`--doc`, Markdown)
 
-The Design Doc in the [document](../../document/references/design-doc.md) format. Put one `<!-- domain-model -->` line where the four parts go, usually in Design; the tool fails without it. The doc's headings move the model's parts one level down, and the pseudocode itself follows them in a folded block, so the doc does not repeat it. The first `# ` heading is the page title unless the spec sets `title`.
+The Design Doc in the [document](../../document/references/design-doc.md) format. Put one `<!-- domain-model -->` line where the four parts go, usually in Design; the tool fails without it. The doc's headings move the model's parts one level down, and the pseudocode itself follows them in a folded block, so the doc does not repeat it. The first `# ` heading is the page title unless the spec sets `title`. The paragraph of `label: value` lines right under it (担当者, 更新日, 状態) stays in the doc but not on the page; the Artifact keeps its own history.
 
 It renders the Markdown a Design Doc needs: `#`–`####` headings, paragraphs (line breaks kept), `-` and `1.` lists, tables, code fences (a `mermaid` fence becomes a diagram), and inline code, bold, and `http(s)` / `#` links. Raw HTML stays text, and `<!-- -->` comments (the template's guidance) are dropped. Without `--doc` the page is the model alone, for a quick look while the model settles.
 

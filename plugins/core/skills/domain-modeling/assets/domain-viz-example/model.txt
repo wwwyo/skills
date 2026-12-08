@@ -71,7 +71,7 @@ type 注文を見る = {
 }
 type 顧客の注文を見る = {
   method: 'GET'; path: '/orders'
-  request: { filter: '顧客ID = ...'; pageToken?: 文字 }
+  request: { filter?: 文字; pageToken?: 文字 }  // filter は AIP-160 の式（例: 顧客 = "…"）
   response: { 注文: 注文[]; nextPageToken?: 文字 }
 }
 type 取り消す = {             // 取り消した後は明細を変えない（集約の守ること）
