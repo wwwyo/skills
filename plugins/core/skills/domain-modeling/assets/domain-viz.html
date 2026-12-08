@@ -18,6 +18,7 @@ a{color:var(--accent-ink);text-underline-offset:3px}
 b,strong{font-weight:600}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0;overflow-x:auto}
 .card>h3:first-child,.card>h4:first-child{margin-top:0}
+.chip{display:inline-block;background:var(--accent);color:#fff;border-radius:4px;padding:0 6px;font-size:12px;line-height:20px;margin:0 2px;vertical-align:1px}
 .resp{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);margin:8px 0 16px;border:1px solid var(--line)}
 .resp th,.resp td{border-top:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top;line-height:1.6}
 .resp th{background:var(--tint);font-weight:600;color:var(--ink2);font-size:13px;border-top:0}
@@ -95,7 +96,7 @@ add('<nav><a href="#overview">1. 集約の概要</a><a href="#model">2. model �
 // ---------- 1. overview
 const OV=DATA.overview;
 add(hd(H2,' id="overview"','1. 集約の概要'));
-if(OV.intro)add('<p>'+esc(OV.intro)+'</p>');
+add('<p>'+(OV.intro?esc(OV.intro)+' ':'')+'<span class="chip">緑</span>が root。枠が集約で、白い箱は root の中に持つもの（外からは root を通してしか触らない）。実線は「中に持つ」、点線は別の集約を ID で指す参照。★は案。</p>');
 add('<table class="resp"><thead><tr><th>root</th><th>責務（何を守る集約か）</th><th>守ること</th></tr></thead><tbody>'+
   OV.aggregates.map(a=>'<tr><td><b>'+esc(a.name)+(a.proposed?' ★案':'')+'</b></td><td>'+esc(a.responsibility)+'</td><td>'+esc(a.invariant)+'</td></tr>').join('')+'</tbody></table>');
 {
@@ -117,6 +118,7 @@ if(OV.notes&&OV.notes.length)add('<ul>'+OV.notes.map(x=>'<li>'+esc(x)+'</li>').j
 
 // ---------- 2. model
 add(hd(H2,' id="model"','2. model の詳細（type）'));
+add('<p>各集約の root だけを表示する。<span class="ref">下線の型</span>を押すと、その型がその場で開く（もう一度押すと閉じる）。<span class="badge">root</span>の付いた薄緑の見出しが root、灰色の見出しは root の中に持つもの。</p>');
 add('<div class="legend"><span><span class="key">PK</span>1件を決める項目（複数あれば組み合わせ）</span><span><span class="key">FK</span>別の集約・マスタを指す項目</span></div>');
 add('<div class="legend">'+Object.keys(KINDS).map(k=>'<span>'+ICONS[KINDS[k][0]]+KINDS[k][1]+'</span>').join('')+'</div>');
 const ENUMS=DATA.inlineEnums;
@@ -162,7 +164,7 @@ if(DATA.db){
   DB.domains.forEach(d=>d.tables.forEach(t=>{T.set(t.name,t);if(t.root)ROOT_TABLES.add(t.name)}));
   const current=DB.domains.filter(d=>!d.proposed).reduce((s,d)=>s+d.tables.length,0);
   add(hd(H2,' id="db"','3. table 設計（'+current+' 表）'));
-  if(DB.intro)add('<p>'+esc(DB.intro)+'</p>');
+  add('<p>'+(DB.intro?esc(DB.intro)+' ':'')+'<span class="chip">緑</span>の表が root に当たる表。<span class="key">PK</span><span class="key">FK</span>は主キー・参照の列、「判断」と書いた参照はプロダクト側の判断で紐付けたもの。別の領域の表は主キーだけ載せる。</p>');
   const col=c=>{const keys=String(c.key||'').split(/[・,\s]+/).filter(Boolean).join(', ');const cm=[c.note,c.judgment?'判断':''].filter(Boolean).join(' ');return '    '+(c.type||'string')+' '+c.name+(keys?' '+keys:'')+(cm?' "'+cm.replace(/"/g,"'")+'"':'')};
   for(const d of DB.domains){
     const rels=[];const shown=new Set(d.tables.map(t=>t.name));
@@ -185,7 +187,7 @@ if(DATA.api){
   const API=DATA.api,G=API.groups;
   const total=G.reduce((s,g)=>s+g.endpoints.length,0);
   add(hd(H2,' id="api"',(DATA.db?4:3)+'. API 設計（'+total+' 本）'));
-  if(API.intro)add('<p>'+esc(API.intro)+'</p>');
+  add('<p>'+(API.intro?esc(API.intro)+' ':'')+'図は各 API がどの集約を読む（点線）・変える（実線）か。<span class="chip">緑</span>が集約の root。下の箱は API ごとの入出力で、<span class="ref">下線の型</span>を押すとその場で開く。数字の行は返すエラー。★は案。</p>');
   {
     const ids=new Map();let n=0;const id=k=>{if(!ids.has(k))ids.set(k,'a'+(n++));return ids.get(k)};
     const roots=new Set();let m='flowchart LR\n';
