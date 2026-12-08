@@ -15,7 +15,7 @@ README、PRD、設計書、提案書、技術仕様などを作るときに使�
 
 ## 置き場
 
-repo に `docs/` を作らない。コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki に置く。repo に置く文書は README・AGENTS.md・CLAUDE.md だけにする。
+コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki に置く。
 
 PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai の Artifact に書く。文章と表だけなら編集できる Claude Doc、図や試作品を含むなら HTML の Artifact にする。Artifact は作った人だけに見える状態で始まる。
 

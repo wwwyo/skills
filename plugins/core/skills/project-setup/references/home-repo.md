@@ -8,7 +8,7 @@ home repo は、agent を起動する起点にする 1 つの git repo。repo �
 
 | home に置く | 各 repo に残す |
 | --- | --- |
-| repo をまたいで使う skill・tool（外部サービスへ繋ぐ CLI と、その環境変数など） | その repo だけの AGENTS.md・build/test コマンド（docs/ は置かない） |
+| repo をまたいで使う skill・tool（外部サービスへ繋ぐ CLI と、その環境変数など） | その repo だけの AGENTS.md・build/test コマンド |
 | AGENTS.md（導入と他 repo への pointer） | コード・履歴・remote・issue tracker |
 | wiki（コーディング規約・Glossary・全体に効く決定。下の節） | |
 

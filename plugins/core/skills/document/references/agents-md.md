@@ -14,7 +14,7 @@ AGENTS.md は、agent が起動時に読む repo の案内である。
 - 技術スタック — 言語・フレームワーク・主要ライブラリ
 - Skills — `.agents/skills/` への参照を「いつ load するか」の trigger として 1 行ずつ
 
-repo に `docs/` は作らない。PRD・設計書は Artifact に書く（[SKILL.md の置き場](../SKILL.md#置き場)）。
+PRD・設計書は Artifact に書く（[SKILL.md の置き場](../SKILL.md#置き場)）。
 
 ## index としての規約
 

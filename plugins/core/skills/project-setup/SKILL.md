@@ -101,7 +101,7 @@ format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定
 
 プロジェクトの概要と構造を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックをツリーに反映する。
 
-repo に `docs/` は作らない。コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。重要な要件だけ `document` skill で PRD を Artifact に書く。
+コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。重要な要件だけ `document` skill で PRD を Artifact に書く。
 
 #### playground の場合
 

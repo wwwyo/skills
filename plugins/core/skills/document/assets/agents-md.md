@@ -9,7 +9,7 @@ Core actions:
 
 ## ディレクトリ構造
 
-<repo の構造。docs/ は作らない>
+<repo の構造>
 
 ```
 <repo>/

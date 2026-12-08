@@ -12,4 +12,4 @@ API 設計も同じ skill で書く（2026-11-30、ユーザー判断）。集�
 
 - 自動で読まれる skill を減らすため（2026-11-28、ユーザー判断）、`disable-model-invocation: true` を付けて command only にする。mode の Feature playbook と document からリンクで辿られる
 
-- repo に `docs/` を作らない（2026-12-08、ユーザー判断）。可視化した HTML は Design Doc と並べて Artifact に出し、型ブロックは Design Doc に入れる。形式と置き場は document の design-doc と置き場の節へリンクする
+- 可視化した HTML は Design Doc と並べて Artifact に出し、型ブロックは Design Doc に入れる（2026-12-08、ユーザー判断）。形式と置き場は document の design-doc と置き場の節へリンクする
