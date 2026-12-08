@@ -24,3 +24,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - 設計だけを頼まれたら、設計は document の Design Doc の形式で Artifact に出す。形式は document へのリンクで渡し、mode に書き写さない。図と TS 風の擬似コードも同じ 1 つの Artifact に入れる
 - 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Feature の設計だけの流れと Multi-phase plan からそこを指す
 - skill にテストを持たせない。原本の watch-pr のテスト（`*.test.ts`・`fakes.test-helper.ts`・`types.compile.ts`）と package.json の test script は外す
+- 設計が要る作業は、Feature の step 2 の下に sub-bullet で gate を置き、依頼者に設計を Artifact（Artifact の無い harness では返答）で見せ、合意を待ってから step 3 へ進む。対象は後から変えると高くつく設計（ユーザーの見えるもの・データモデル・新しい interface）に限る。Board の task ならその thread で依頼した人に見せ、承認は人間から取る（Lead などの bot の合意は数えないので、見せる相手は who asked と書き、承認者は human と書く）。合意が来ないままなら、設計を出して待っていると伝えて止まる。bot が方針を合意しないまま実装して PR まで作るのを止めるため。Board の task を 2 段に分ける仕組みは作らず、この一文で制御する。Autonomy と Never Block on the Human より、この一文を優先し、両方の名前を一文の中に書く。Board の block・unblock の手順は team plugin 側に残し、ここに書かない
