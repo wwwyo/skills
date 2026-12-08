@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Render a domain model (TS type block + optional viz spec) into one HTML file.
+"""Render a domain model (TS-like pseudocode + optional viz spec) into one HTML file.
 
 Usage:
-  python3 domain_viz.py --types model.ts [--spec viz.json] --out domain.html
-  python3 domain_viz.py --types model.ts --dump   # print parsed data as JSON
+  python3 domain_viz.py --types model.txt [--spec viz.json] [--doc design-doc.md] --out design.html
+  python3 domain_viz.py --types model.txt --dump   # print parsed data as JSON
+
+With --doc, the page is the Design Doc itself: its Markdown is rendered and the
+model's parts go where the doc has a `<!-- domain-model -->` line.
 
 Input formats are defined in ../references/domain-viz.md. Standard library only.
 """
@@ -35,8 +38,97 @@ API_FIELDS = ("method", "path", "request", "response", "errors", "reads", "write
 ERROR = re.compile(r"(\d{3})\s*\??\s*:\s*('[^']*'|\"[^\"]*\")")
 
 
+DOC_MARKER = "<!-- domain-model -->"
+
+
 class ParseError(Exception):
     pass
+
+
+def esc(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+INLINE = re.compile(r"`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)")
+
+
+def md_inline(text):
+    out, pos = [], 0
+    for m in INLINE.finditer(text):
+        out.append(esc(text[pos:m.start()]))
+        code, bold, label, href = m.groups()
+        if code is not None:
+            out.append(f"<code>{esc(code)}</code>")
+        elif bold is not None:
+            out.append(f"<b>{md_inline(bold)}</b>")
+        elif re.match(r"https?://|#", href):
+            out.append(f'<a href="{esc(href)}">{md_inline(label)}</a>')
+        else:  # relative links point nowhere inside an Artifact
+            out.append(md_inline(label))
+        pos = m.end()
+    out.append(esc(text[pos:]))
+    return "".join(out)
+
+
+def md_cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def md_to_html(text):
+    """The Markdown a Design Doc needs: headings, paragraphs, lists, tables, code and mermaid fences."""
+    lines, out, i = text.splitlines(), [], 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("```"):
+            lang, body = line[3:].strip(), []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                body.append(lines[i])
+                i += 1
+            cls = ' class="mermaid"' if lang == "mermaid" else ""
+            out.append(f"<pre{cls}>{esc(chr(10).join(body))}</pre>")
+            i += 1
+        elif h := re.match(r"^(#{1,4})\s+(.*)$", line):
+            n = len(h[1])
+            out.append(f"<h{n}>{md_inline(h[2])}</h{n}>")
+            i += 1
+        elif line.lstrip().startswith("<!--"):
+            while i < len(lines) and "-->" not in lines[i]:
+                i += 1
+            i += 1
+        elif re.match(r"^\s*([-*]|\d+\.)\s+", line):
+            tag = "ol" if re.match(r"^\s*\d+\.", line) else "ul"
+            items = []
+            while i < len(lines) and (m := re.match(r"^\s*(?:[-*]|\d+\.)\s+(.*)$", lines[i])):
+                items.append(f"<li>{md_inline(m[1])}</li>")
+                i += 1
+            out.append(f"<{tag}>{''.join(items)}</{tag}>")
+        elif line.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s:|-]+\|?\s*$", lines[i + 1]):
+            head = "".join(f"<th>{md_inline(c)}</th>" for c in md_cells(line))
+            i += 2
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append("<tr>" + "".join(f"<td>{md_inline(c)}</td>" for c in md_cells(lines[i])) + "</tr>")
+                i += 1
+            out.append(f'<table class="resp"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>')
+        elif not line.strip():
+            i += 1
+        else:
+            para = []
+            while i < len(lines) and lines[i].strip() and not re.match(r"^(#{1,4}\s|```|\||\s*([-*]|\d+\.)\s|\s*<!--)", lines[i]):
+                para.append(lines[i].strip())
+                i += 1
+            out.append(f"<p>{'<br>'.join(md_inline(x) for x in para)}</p>")
+    return "\n".join(out)
+
+
+def build_doc(doc_text):
+    """Split the doc at the marker line. The first `# ` heading is the page title."""
+    parts = re.split(r"^\s*" + re.escape(DOC_MARKER) + r"\s*$", doc_text, flags=re.M)
+    if len(parts) != 2:
+        raise ParseError(f"doc needs exactly one {DOC_MARKER} line where the model goes (found {len(parts) - 1})")
+    title = re.search(r"^#\s+(.+?)\s*$", doc_text, re.M)
+    return {"before": md_to_html(parts[0]), "after": md_to_html(parts[1]), "title": title[1] if title else None}
 
 
 def split_comment(text):
@@ -438,7 +530,7 @@ def build_api(model, aggs, apis, intro):
     return {"intro": intro, "groups": groups}
 
 
-def build(types_text, spec):
+def build(types_text, spec, doc_text=None):
     types, raw_aggs, apis = parse_types(types_text)
     model = Model(types, raw_aggs)
     aggs = model.aggregates()
@@ -453,6 +545,12 @@ def build(types_text, spec):
     if data["db"]:
         check_db(data["db"])
     data["api"] = build_api(model, aggs, apis, (spec.get("api") or {}).get("intro", "")) if apis else None
+    data["doc"] = None
+    if doc_text is not None:
+        data["doc"] = build_doc(doc_text)
+        data["source"] = types_text
+        if "title" not in spec and data["doc"]["title"]:
+            data["title"] = data["doc"]["title"]
     return data
 
 
@@ -466,15 +564,17 @@ def render(data, template_text):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--types", required=True, help="TS type block (one file)")
+    p.add_argument("--types", required=True, help="TS-like pseudocode of the types and API (one file)")
     p.add_argument("--spec", help="viz spec JSON (overview / db / api); optional")
+    p.add_argument("--doc", help="Design Doc Markdown with a <!-- domain-model --> line; optional")
     p.add_argument("--out", help="output HTML path")
     p.add_argument("--template", default=str(TEMPLATE), help="HTML template")
     p.add_argument("--dump", action="store_true", help="print parsed data JSON instead of HTML")
     a = p.parse_args(argv)
     try:
         spec = json.loads(Path(a.spec).read_text()) if a.spec else {}
-        data = build(Path(a.types).read_text(), spec)
+        doc = Path(a.doc).read_text() if a.doc else None
+        data = build(Path(a.types).read_text(), spec, doc)
         if a.dump:
             print(json.dumps(data, ensure_ascii=False, indent=2))
             return 0

@@ -8,7 +8,7 @@ EX=$SKILL/assets/domain-viz-example
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-python3 "$TOOL" --types "$EX/model.ts" --spec "$EX/viz.json" --dump >"$tmp/data.json"
+python3 "$TOOL" --types "$EX/model.txt" --spec "$EX/viz.json" --dump >"$tmp/data.json"
 python3 - "$tmp/data.json" <<'EOF'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -48,25 +48,25 @@ assert ret["proposed"] and ret["aggregate"] == "返品"
 assert ret["endpoints"][0]["reads"] == ["注文"] and ret["endpoints"][0]["writes"] == ["返品"]
 EOF
 
-python3 "$TOOL" --types "$EX/model.ts" --spec "$EX/viz.json" --out "$tmp/out.html" >/dev/null
+python3 "$TOOL" --types "$EX/model.txt" --spec "$EX/viz.json" --out "$tmp/out.html" >/dev/null
 grep -q '"title": "通販のドメイン（例）"' "$tmp/out.html"
 if grep -q '__DATA__\|__ICONS__\|__TITLE__' "$tmp/out.html"; then echo "placeholder left in output" >&2; exit 1; fi
 
 # bad references fail with a message instead of drawing a broken page
 sed 's/"ref": "product"/"ref": "nope"/' "$EX/viz.json" >"$tmp/bad.json"
-if python3 "$TOOL" --types "$EX/model.ts" --spec "$tmp/bad.json" --out "$tmp/bad.html" 2>"$tmp/err"; then
+if python3 "$TOOL" --types "$EX/model.txt" --spec "$tmp/bad.json" --out "$tmp/bad.html" 2>"$tmp/err"; then
   echo "expected failure for unknown ref" >&2; exit 1
 fi
 grep -q "unknown table 'nope'" "$tmp/err"
 grep -q 'API 設計' "$tmp/out.html"
 
 # API endpoints must name types and aggregates that exist
-sed "s/method: 'GET'; path: '\/orders\/{注文ID}'/method: 'GOT'; path: '\/orders\/{注文ID}'/" "$EX/model.ts" >"$tmp/badapi.ts"
+sed "s/method: 'GET'; path: '\/orders\/{注文ID}'/method: 'GOT'; path: '\/orders\/{注文ID}'/" "$EX/model.txt" >"$tmp/badapi.ts"
 if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
   echo "expected failure for unknown method" >&2; exit 1
 fi
 grep -q "注文を見る: method must be" "$tmp/err"
-sed 's/  reads: 顧客/  reads: 明細/' "$EX/model.ts" >"$tmp/badapi.ts"
+sed 's/  reads: 顧客/  reads: 明細/' "$EX/model.txt" >"$tmp/badapi.ts"
 if python3 "$TOOL" --types "$tmp/badapi.ts" --dump >/dev/null 2>"$tmp/err"; then
   echo "expected failure for reads naming a non-root" >&2; exit 1
 fi
@@ -149,5 +149,33 @@ if python3 "$TOOL" --types "$tmp/edge.ts" --spec "$tmp/nullov.json" --dump >/dev
   echo "expected failure for null children" >&2; exit 1
 fi
 grep -q '^domain_viz: ' "$tmp/err"
+
+# --doc makes the page the Design Doc itself: the model goes where the marker line is
+python3 "$TOOL" --types "$EX/model.txt" --doc "$EX/design-doc.md" --dump >"$tmp/doc.json"
+python3 - "$tmp/doc.json" "$EX/model.txt" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+doc = d["doc"]
+assert d["title"] == doc["title"] == "通販の注文を返品できるようにする（例）"   # no spec title: the doc's h1
+assert "<h2>Design</h2>" in doc["before"] and '<pre class="mermaid">' in doc["before"]
+assert doc["after"].startswith("<h2>Alternatives Considered</h2>") and "<table" in doc["after"]
+assert "<!--" not in doc["before"] + doc["after"]
+assert d["source"] == open(sys.argv[2]).read()                    # the pseudocode itself rides along
+EOF
+python3 "$TOOL" --types "$EX/model.txt" --doc "$EX/design-doc.md" --out "$tmp/doc.html" >/dev/null
+grep -q '型と API の擬似コード' "$tmp/doc.html"
+printf '# T\n\n本文\n' >"$tmp/nomarker.md"
+if python3 "$TOOL" --types "$EX/model.txt" --doc "$tmp/nomarker.md" --dump >/dev/null 2>"$tmp/err"; then
+  echo "expected failure for a doc without the marker" >&2; exit 1
+fi
+grep -q 'doc needs exactly one <!-- domain-model --> line' "$tmp/err"
+printf '# T\n\n<b>x</b> [a](javascript:alert(1)) [b](https://example.com)\n\n<!-- domain-model -->\n' >"$tmp/esc.md"
+python3 "$TOOL" --types "$EX/model.txt" --doc "$tmp/esc.md" --dump >"$tmp/esc.json"
+python3 - "$tmp/esc.json" <<'EOF'
+import json, sys
+before = json.load(open(sys.argv[1]))["doc"]["before"]
+assert "&lt;b&gt;x&lt;/b&gt;" in before and "javascript:" not in before, before   # raw HTML and odd links stay text
+assert '<a href="https://example.com">b</a>' in before
+EOF
 
 echo "domain-viz: ok"

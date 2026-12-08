@@ -33,7 +33,11 @@ nav a{margin-right:14px;color:#2f7d4f;font-size:14px}
 .m{display:inline-block;min-width:52px;text-align:center;border-radius:4px;padding:1px 6px;margin-right:8px;font-size:11px;font-weight:700;color:#fff;vertical-align:1px}
 .m.GET{background:#2f6fb0}.m.POST{background:#2f7d4f}.m.PUT,.m.PATCH{background:#b07a1f}.m.DELETE{background:#b03a2f}
 .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
-ul{font-size:14px;line-height:1.7}
+ul,ol{font-size:14px;line-height:1.7}
+h4{font-size:14px;margin:0 0 4px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:#f1f5f2;border-radius:3px;padding:0 3px}
+pre:not(.mermaid){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.5;background:#f6faf7;border:1px solid #e3e8e4;border-radius:8px;padding:12px;overflow-x:auto}
+details>summary{cursor:pointer;font-weight:600;font-size:14px}
 </style></head><body><main id="app"></main>
 <script>
 const DATA=/*__DATA__*/null;
@@ -45,14 +49,18 @@ const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const mq=s=>String(s??'').replace(/"/g,'#quot;');
 const app=document.getElementById('app');
 const add=html=>app.insertAdjacentHTML('beforeend',html);
+// In a Design Doc (--doc) the model's parts sit one heading level down, inside the doc's own section.
+const DOC=DATA.doc,H2=DOC?'h3':'h2',H3=DOC?'h4':'h3';
+const hd=(tag,attrs,html)=>'<'+tag+attrs+'>'+html+'</'+tag+'>';
 
 // ---------- header
-add('<h1>'+esc(DATA.title)+'</h1>'+(DATA.lead?'<p class="lead">'+esc(DATA.lead)+'</p>':''));
+if(DOC)add(DOC.before);else add('<h1>'+esc(DATA.title)+'</h1>');
+if(DATA.lead)add('<p class="lead">'+esc(DATA.lead)+'</p>');
 add('<nav><a href="#overview">1. 集約の概要</a><a href="#model">2. model の詳細</a>'+(DATA.db?'<a href="#db">3. table 設計</a>':'')+(DATA.api?'<a href="#api">'+(DATA.db?4:3)+'. API 設計</a>':'')+'</nav>');
 
 // ---------- 1. overview
 const OV=DATA.overview;
-add('<h2 id="overview">1. 集約の概要</h2>');
+add(hd(H2,' id="overview"','1. 集約の概要'));
 add('<p>'+(OV.intro?esc(OV.intro)+' ':'')+'<span class="chip">緑</span>が root。枠が集約で、白い箱は root の中に持つもの（外からは root を通してしか触らない）。実線は「中に持つ」、点線は別の集約を ID で指す参照。★は案。</p>');
 add('<table class="resp"><thead><tr><th>root</th><th>責務（何を守る集約か）</th><th>守ること</th></tr></thead><tbody>'+
   OV.aggregates.map(a=>'<tr><td><b>'+esc(a.name)+(a.proposed?' ★案':'')+'</b></td><td>'+esc(a.responsibility)+'</td><td>'+esc(a.invariant)+'</td></tr>').join('')+'</tbody></table>');
@@ -74,7 +82,7 @@ add('<table class="resp"><thead><tr><th>root</th><th>責務（何を守る集約
 if(OV.notes&&OV.notes.length)add('<ul>'+OV.notes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>');
 
 // ---------- 2. model
-add('<h2 id="model">2. model の詳細（type）</h2>');
+add(hd(H2,' id="model"','2. model の詳細（type）'));
 add('<p>各集約の root だけを表示する。<span class="ref">下線の型</span>を押すと、その型がその場で開く（もう一度押すと閉じる）。<span class="chip">緑の見出し</span>が root、白い見出しは root の中に持つもの。</p>');
 add('<div class="legend"><span><span class="key">PK</span>1件を決める項目（複数あれば組み合わせ）</span><span><span class="key">FK</span>別の集約・マスタを指す項目</span></div>');
 add('<div class="legend">'+Object.keys(KINDS).map(k=>'<span>'+ICONS[KINDS[k][0]]+KINDS[k][1]+'</span>').join('')+'</div>');
@@ -107,7 +115,7 @@ function box(agg,b,isRoot,head){
 }
 for(const agg of DATA.aggregates){
   const card=document.createElement('div');card.className='card agg';
-  card.innerHTML='<h3>'+esc(agg.title)+'</h3>';
+  card.innerHTML=hd(H3,'',esc(agg.title));
   const wrap=document.createElement('div');wrap.className='tboxes';
   wrap.appendChild(box(agg,agg.boxes[0],true));card.appendChild(wrap);
   if(agg.rule){const r=document.createElement('p');r.className='rule';r.textContent='守ること：'+agg.rule;card.appendChild(r)}
@@ -120,7 +128,7 @@ if(DATA.db){
   const DB=DATA.db,T=new Map();
   DB.domains.forEach(d=>d.tables.forEach(t=>{T.set(t.name,t);if(t.root)ROOT_TABLES.add(t.name)}));
   const current=DB.domains.filter(d=>!d.proposed).reduce((s,d)=>s+d.tables.length,0);
-  add('<h2 id="db">3. table 設計（'+current+' 表）</h2>');
+  add(hd(H2,' id="db"','3. table 設計（'+current+' 表）'));
   add('<p>'+(DB.intro?esc(DB.intro)+' ':'')+'<span class="chip">緑</span>の表が root に当たる表。<span class="key">PK</span><span class="key">FK</span>は主キー・参照の列、「判断」と書いた参照はプロダクト側の判断で紐付けたもの。別の領域の表は主キーだけ載せる。</p>');
   const col=c=>{const keys=String(c.key||'').split(/[・,\s]+/).filter(Boolean).join(', ');const cm=[c.note,c.judgment?'判断':''].filter(Boolean).join(' ');return '    '+(c.type||'string')+' '+c.name+(keys?' '+keys:'')+(cm?' "'+cm.replace(/"/g,"'")+'"':'')};
   for(const d of DB.domains){
@@ -134,7 +142,7 @@ if(DATA.db){
     for(const t of d.tables)m+='  '+t.name+' {\n'+(t.columns||[]).map(col).join('\n')+'\n  }\n';
     for(const t of stubs)m+='  '+t.name+' {\n'+(t.columns||[]).filter(c=>/PK/.test(c.key||'')).map(c=>col({name:c.name,type:c.type,key:'PK'})).join('\n')+'\n  }\n';
     for(const [a,card,b,l] of rels)m+='  '+a+' '+card+' '+b+' : "'+String(l).replace(/"/g,"'")+'"\n';
-    add('<h3 style="margin-top:24px">'+(d.proposed?'★ ':'')+esc(d.name)+(d.proposed?'（案）':'')+'</h3>'+(d.intro?'<p>'+esc(d.intro)+'</p>':''));
+    add(hd(H3,' style="margin-top:24px"',(d.proposed?'★ ':'')+esc(d.name)+(d.proposed?'（案）':''))+(d.intro?'<p>'+esc(d.intro)+'</p>':''));
     add('<div class="card"><pre class="mermaid">'+esc(m)+'</pre></div>');
   }
 }
@@ -143,7 +151,7 @@ if(DATA.db){
 if(DATA.api){
   const API=DATA.api,G=API.groups;
   const total=G.reduce((s,g)=>s+g.endpoints.length,0);
-  add('<h2 id="api">'+(DATA.db?4:3)+'. API 設計（'+total+' 本）</h2>');
+  add(hd(H2,' id="api"',(DATA.db?4:3)+'. API 設計（'+total+' 本）'));
   add('<p>'+(API.intro?esc(API.intro)+' ':'')+'図は各 API がどの集約を読む（点線）・変える（実線）か。<span class="chip">緑</span>が集約の root。下の箱は API ごとの入出力で、<span class="ref">下線の型</span>を押すとその場で開く。数字の行は返すエラー。★は案。</p>');
   {
     const ids=new Map();let n=0;const id=k=>{if(!ids.has(k))ids.set(k,'a'+(n++));return ids.get(k)};
@@ -165,7 +173,7 @@ if(DATA.api){
   }
   for(const g of G){
     const card=document.createElement('div');card.className='card';
-    card.innerHTML='<h3>'+(g.proposed?'★ ':'')+esc(g.name)+(g.proposed?'（案）':'')+'</h3>'+(g.intro?'<p>'+esc(g.intro)+'</p>':'');
+    card.innerHTML=hd(H3,'',(g.proposed?'★ ':'')+esc(g.name)+(g.proposed?'（案）':''))+(g.intro?'<p>'+esc(g.intro)+'</p>':'');
     const wrap=document.createElement('div');wrap.className='tboxes';
     const scope={name:null,boxes:g.boxes};
     for(const e of g.endpoints){
@@ -175,6 +183,12 @@ if(DATA.api){
     }
     card.appendChild(wrap);app.appendChild(card);
   }
+}
+
+// ---------- the doc's own pseudocode, then the rest of the doc
+if(DOC){
+  add('<details class="card"><summary>型と API の擬似コード</summary><pre>'+esc(DATA.source)+'</pre></details>');
+  add(DOC.after);
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
