@@ -28,7 +28,7 @@ wiki が持つのは、repo をまたぐ理解・判断・PJ の位置づけ。�
 
 | 書かないもの | 正本 |
 | --- | --- |
-| repo の意思決定・採用理由・却下案 | 対象 repo の ADR |
+| repo の意思決定・採用理由・却下案 | 対象 repo の commit と PR |
 | 再利用する手順 | 対象 repo の skill / reference |
 | repo の構造・制約 | 対象 repo の AGENTS.md |
 | repo・本番で確かめられる現状（件数・実装状態・PR の進捗） | repo・本番そのもの。wiki には正本の場所だけを置く |

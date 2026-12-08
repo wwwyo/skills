@@ -13,19 +13,19 @@
     "cloudflare": "61742afaff21df9692bbac9a5d96bf6e72f5ef61",
     "create-formal-verification-skill": "47933cce812c80ba3715d45523c106de33bff467",
     "create-verification-skill": "8ccd25a46eb2c1f0e0fc353cc4d416fb676f78a4",
-    "domain-modeling": "9fdb16e4c263fdc97d97998dffc6e0849004089f",
+    "domain-modeling": "dbde8737c30f5d94c79d9335bff5b4efa21f67b6",
     "e2e": "b48af63718a6ba5e83673ade6473342dc70ee460",
     "emil-design-eng": "520e8a0c28c2f063191ab777106af8146b9a1978",
     "figure-it-out": "99bbf9564b1e563ad9cdf9226ffd1a06120ca89c",
     "find-animation-opportunities": "73d73199cdaf49bc991518f4c0bf88104685f334",
     "gestures": "bdf1ed00751f748c76b74dbe0d51d6bbafafd653",
-    "grill-with-docs": "246bf89252bae8764d76d1b2b8a9ab8121156a6f",
+    "grill-with-docs": "c09a9ee94f7699cf0619bb4204f62b01a9c6dbf7",
     "improve-animations": "8016fc935ef753041a1dbfbe3ab5bbf446af65ce",
     "interrogate": "0a87d986f90e43f5274cb379b45e65cedd5b0a3b",
-    "learn": "fa4223297dcd74a6fb6f218297d59608826df752",
+    "learn": "5bcb56087f33f339baa5f96c094981afabb21704",
     "maintain-verification-skill": "98314b90313c13daab2b0ef090145ab94d176e04",
     "mobile-native": "e8c91e3ffb0475e37f7a60c8afe5a3bc1f5a3552",
-    "mode": "6fd12af0b78613a797a47b8ff3f5b1e7d9c5bde6",
+    "mode": "39b62d7a699136487c28b54082ecb6847d4a025c",
     "no-comments": "c60d05861c42f8321c3bc5e3d4865ad62f270e7e",
     "principle-build-the-lever": "a6cd8e457dc42717f300a6115aa8d8100ec3c803",
     "remove-animations": "30b23894f6b0aaaa88e89761a1e7b8a5e498445b",
@@ -176,22 +176,22 @@
       "updatedAt": "2026-11-27T11:07:59.583Z"
     },
     "board": {
-      "computedHash": "8ce5b84e299491c20a900ca2f14fc5de5c73628710444d7fc67c6cd7ff569cb3",
+      "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
       "installedAt": "2026-12-07T02:52:35.553Z",
       "native": {
-        "computedHash": "8ce5b84e299491c20a900ca2f14fc5de5c73628710444d7fc67c6cd7ff569cb3",
+        "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
         "skillPath": "skills/board/SKILL.md",
         "source": "vercel/board",
         "sourceType": "github",
         "sourceUrl": "https://github.com/vercel/board.git"
       },
-      "skillFolderHash": "1fa751b5c660a52574eec8302805ae101d46f1c1",
+      "skillFolderHash": "b6ce420286d6c7382f621449b18bd26ba5ba3b49",
       "skillPath": "skills/board/SKILL.md",
       "source": "vercel/board",
-      "sourceCommit": "4722881413bf992aa5ccd2e77deae5f6334f7d7f",
+      "sourceCommit": "a4236f451eb368a0b04a10367ad6c4a37c0d63e7",
       "sourceType": "github",
       "sourceUrl": "https://github.com/vercel/board.git",
-      "updatedAt": "2026-12-08T03:26:27.433Z"
+      "updatedAt": "2026-12-07T02:53:22.251Z"
     },
     "break-ui": {
       "computedHash": "ab458c0ede6bf4bec5335b8c609cde26206597748db3bfb8c86d99d43837d89a",
@@ -243,22 +243,22 @@
       "updatedAt": "2026-11-15T05:22:50.678Z"
     },
     "cloudflare": {
-      "computedHash": "2be65b5d8fae0d09dd28eb4b6cf5dd5fd87f3c52eed0a5bb70f312c6daa703be",
+      "computedHash": "1cce94a0fea413a5d5f9dd18d2a72cd90e925017c791eb6554be14f5bb777576",
       "installedAt": "2026-10-02T04:54:12.554Z",
       "native": {
-        "computedHash": "2be65b5d8fae0d09dd28eb4b6cf5dd5fd87f3c52eed0a5bb70f312c6daa703be",
+        "computedHash": "1cce94a0fea413a5d5f9dd18d2a72cd90e925017c791eb6554be14f5bb777576",
         "skillPath": "skills/cloudflare/SKILL.md",
         "source": "cloudflare/skills",
         "sourceType": "github",
         "sourceUrl": "https://github.com/cloudflare/skills.git"
       },
-      "skillFolderHash": "4b5c0f2626911f5f97bacfaec57832337941ad54",
+      "skillFolderHash": "600913aa4edcffe1cc389b8757b586979a13bc47",
       "skillPath": "skills/cloudflare/SKILL.md",
       "source": "cloudflare/skills",
-      "sourceCommit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
+      "sourceCommit": "6eb6c781aa9b6438e0c7307bd102788a75fe1a6d",
       "sourceType": "github",
       "sourceUrl": "https://github.com/cloudflare/skills.git",
-      "updatedAt": "2026-12-08T03:26:27.772Z"
+      "updatedAt": "2026-11-10T03:45:26.059Z"
     },
     "correct": {
       "computedHash": "b7e0850f6e5370007dd560aca2a728b49891208b8782da67212b49638105827e",
@@ -315,10 +315,10 @@
       "updatedAt": "2026-11-27T11:07:59.604Z"
     },
     "domain-modeling": {
-      "computedHash": "5eee729e76933b1d8c6d6fcab9a9fd5f9a78b7187c5e29adb7787a0ce38f03a4",
+      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369",
       "installedAt": "2026-09-12T07:00:14.861Z",
       "native": {
-        "computedHash": "5eee729e76933b1d8c6d6fcab9a9fd5f9a78b7187c5e29adb7787a0ce38f03a4",
+        "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369",
         "pluginName": "mattpocock-skills",
         "skillPath": "skills/engineering/domain-modeling/SKILL.md",
         "source": "mattpocock/skills",
@@ -326,31 +326,31 @@
         "sourceUrl": "https://github.com/mattpocock/skills.git"
       },
       "pluginName": "mattpocock-skills",
-      "skillFolderHash": "6e2e1a485c9806f700102f7da1a5b0fa8a851dda",
+      "skillFolderHash": "ea30ee454ba264543dbe40737973b1a5afb9f0e6",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
       "source": "mattpocock/skills",
-      "sourceCommit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "sourceCommit": "5beb35b040e3de97e54fa9e386d7e42d15c295c2",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "updatedAt": "2026-12-08T03:26:28.730Z"
+      "updatedAt": "2026-10-25T04:02:57.630Z"
     },
     "e2e": {
-      "computedHash": "6cbd3aeb72fc1c8341394bf23d1939ee2428d96acaf458e71f223604d05490cf",
+      "computedHash": "4cbbe1f5f781fb15561248f67b116efe21f81e352f3f357e4a40f93153a1548c",
       "installedAt": "2026-10-03T04:52:03.957Z",
       "native": {
-        "computedHash": "6cbd3aeb72fc1c8341394bf23d1939ee2428d96acaf458e71f223604d05490cf",
+        "computedHash": "4cbbe1f5f781fb15561248f67b116efe21f81e352f3f357e4a40f93153a1548c",
         "skillPath": "skills/e2e/SKILL.md",
         "source": "tester-army/e2e",
         "sourceType": "github",
         "sourceUrl": "https://github.com/tester-army/e2e.git"
       },
-      "skillFolderHash": "d13c6c6aa1c80f2601bccd7a566b04e2d214c0ac",
+      "skillFolderHash": "6331c2389ac53ec56db1bd35b109038256e0d6c8",
       "skillPath": "skills/e2e/SKILL.md",
       "source": "tester-army/e2e",
-      "sourceCommit": "b68e74d4eda2076f82f2bba12694a08268630510",
+      "sourceCommit": "51cbd2ed5aaaa8cab9f6e99a99b3b138df7cbacd",
       "sourceType": "github",
       "sourceUrl": "https://github.com/tester-army/e2e.git",
-      "updatedAt": "2026-12-08T03:26:31.780Z"
+      "updatedAt": "2026-11-24T02:40:38.323Z"
     },
     "emil-design-eng": {
       "computedHash": "479c09fe9e574178112bbbcd8473c60064539b9687a3c1a6ebd36e1c2370898e",
@@ -407,22 +407,22 @@
       "updatedAt": "2026-11-15T05:31:21.619Z"
     },
     "gestures": {
-      "computedHash": "c06b015e3c4f6cae615ec1d73c017404584cb6f4f14c1c35afb8eccc06df7f9f",
+      "computedHash": "ae5942f635cf231c0be31025eb8b568da362c9704e9a1cf85350ea5f2be499d8",
       "installedAt": "2026-11-15T05:22:19.020Z",
       "native": {
-        "computedHash": "c06b015e3c4f6cae615ec1d73c017404584cb6f4f14c1c35afb8eccc06df7f9f",
+        "computedHash": "ae5942f635cf231c0be31025eb8b568da362c9704e9a1cf85350ea5f2be499d8",
         "skillPath": "skills/gestures/SKILL.md",
         "source": "emilkowalski/skills",
         "sourceType": "github",
         "sourceUrl": "https://github.com/emilkowalski/skills.git"
       },
-      "skillFolderHash": "5ba4049881b07f9781e2156ef311637f4b4b6daf",
+      "skillFolderHash": "759639ab6e4ad2a8578dbf3a4d8cae7a43ecc64f",
       "skillPath": "skills/gestures/SKILL.md",
       "source": "emilkowalski/skills",
-      "sourceCommit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "sourceCommit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git",
-      "updatedAt": "2026-12-08T03:26:32.822Z"
+      "updatedAt": "2026-11-15T05:22:19.020Z"
     },
     "grill-with-docs": {
       "installedAt": "2026-09-12T06:59:34.897Z",
@@ -442,10 +442,10 @@
       "updatedAt": "2026-09-12T06:59:34.897Z"
     },
     "grilling": {
-      "computedHash": "d6b584d4998a7590aca198ba97076fc2a196743625c522c67b5155fff64e4173",
+      "computedHash": "e40cc1d348f6d935e28f1e24474302d7368f0a400429271a43b35fe154891dc5",
       "installedAt": "2026-09-12T07:00:14.871Z",
       "native": {
-        "computedHash": "d6b584d4998a7590aca198ba97076fc2a196743625c522c67b5155fff64e4173",
+        "computedHash": "e40cc1d348f6d935e28f1e24474302d7368f0a400429271a43b35fe154891dc5",
         "pluginName": "mattpocock-skills",
         "skillPath": "skills/productivity/grilling/SKILL.md",
         "source": "mattpocock/skills",
@@ -453,13 +453,13 @@
         "sourceUrl": "https://github.com/mattpocock/skills.git"
       },
       "pluginName": "mattpocock-skills",
-      "skillFolderHash": "cc8ff87b358cf0330007c7538574bc274154869a",
+      "skillFolderHash": "f551b6e0d219fdda0b6abf277f8f915b3127d1e9",
       "skillPath": "skills/productivity/grilling/SKILL.md",
       "source": "mattpocock/skills",
-      "sourceCommit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "sourceCommit": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "updatedAt": "2026-12-08T03:26:32.838Z"
+      "updatedAt": "2026-11-10T03:45:29.817Z"
     },
     "improve-animations": {
       "computedHash": "0ceb25784b6660c280a59dea039d9b5d56eb7dc54804dc1b6a908e47a9923f16",
@@ -498,17 +498,17 @@
       "updatedAt": "2026-11-27T11:07:59.615Z"
     },
     "learn": {
-      "computedHash": "a492575208469dd07f2c635769b557dfd1996d3da8c8ae455b3f811699d4e328",
+      "computedHash": "a43372e887a501936a2c4c4210e821f9de768df8f268f1fc9b9c00ab47a6ca54",
       "installedAt": "2026-10-05T08:51:53.784Z",
       "nativeName": "answer-me-with-html",
       "skill": "answer-me-with-html",
-      "skillFolderHash": "020eda7def0d3550aa0df095f63c03c22cf8a571",
+      "skillFolderHash": "87cd687d19d78c5e6486cd9ed4931873b5660138",
       "skillPath": "skills/answer-me-with-html/SKILL.md",
       "source": "QingYunA/answer-me-with-html",
-      "sourceCommit": "dd02b7a5bdb11f8a4fdcb611b20f81f85fb15697",
+      "sourceCommit": "8411df37a9aecb62a6048f18ba63bd27bb74abec",
       "sourceType": "github",
       "sourceUrl": "https://github.com/QingYunA/answer-me-with-html.git",
-      "updatedAt": "2026-12-08T03:26:33.507Z"
+      "updatedAt": "2026-11-24T02:40:39.807Z"
     },
     "maintain-formal-verification-skill": {
       "computedHash": "a41b8cffadbd598e4e06dbe57e0ee5c4307f3252814257ccaef198363b359d6c",
@@ -565,17 +565,17 @@
       "updatedAt": "2026-11-15T05:22:18.510Z"
     },
     "mode": {
-      "computedHash": "8e45462c13c2e7db47ac00e93042e0d85c82cd3a09b331df3670d7b7639bca20",
+      "computedHash": "85a1c7b4b6d5c33ead09d071fa5a0cc4560a8ef8f0e85b54cc2814a0b5ac02c7",
       "installedAt": "2026-11-27T11:07:59.634Z",
       "nativeName": "poteto-mode",
       "skill": "poteto-mode",
-      "skillFolderHash": "810981124b3a2f296ec4de56e4cae1d3dc92116a",
+      "skillFolderHash": "959f29ba207dac9e9f733499a9cd88a9aa4dbae1",
       "skillPath": "pstack/skills/poteto-mode/SKILL.md",
       "source": "cursor/plugins",
-      "sourceCommit": "ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8",
+      "sourceCommit": "b7b93c36be9bcc36a74db438e0fd385d660bc559",
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git",
-      "updatedAt": "2026-12-08T03:26:34.186Z"
+      "updatedAt": "2026-11-27T11:07:59.634Z"
     },
     "no-comments": {
       "computedHash": "990102b5f8433d3cffd4626ad90736ad543e77b8165e69e47082544b7df84c77",
@@ -596,22 +596,22 @@
       "updatedAt": "2026-11-27T11:07:59.642Z"
     },
     "pick-ui-library": {
-      "computedHash": "5eecaed89d37e883748f95ae675f4728652810d9d743be10ab39f97e42bb6bb8",
+      "computedHash": "c678a31d4b61cba9c8cda8e897bb7f1b0348011a59b67fc9fd0d431a2a0501aa",
       "installedAt": "2026-11-15T05:22:51.178Z",
       "native": {
-        "computedHash": "5eecaed89d37e883748f95ae675f4728652810d9d743be10ab39f97e42bb6bb8",
+        "computedHash": "c678a31d4b61cba9c8cda8e897bb7f1b0348011a59b67fc9fd0d431a2a0501aa",
         "skillPath": "skills/pick-ui-library/SKILL.md",
         "source": "emilkowalski/skills",
         "sourceType": "github",
         "sourceUrl": "https://github.com/emilkowalski/skills.git"
       },
-      "skillFolderHash": "334d4ea8c0e85462389925d88ffd513b8de7ae62",
+      "skillFolderHash": "0fec768a94dee684dcbd0b8da8a438ca214443d0",
       "skillPath": "skills/pick-ui-library/SKILL.md",
       "source": "emilkowalski/skills",
-      "sourceCommit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "sourceCommit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git",
-      "updatedAt": "2026-12-08T03:26:34.850Z"
+      "updatedAt": "2026-11-15T05:22:51.178Z"
     },
     "principle-attack-the-premise": {
       "computedHash": "b27584275c626f74c0dfdb8e9e901e14c3e831f79365a821525fac7d1c437113",
@@ -1424,22 +1424,22 @@
       "updatedAt": "2026-11-27T11:07:59.877Z"
     },
     "unslop": {
-      "computedHash": "2fc399b7306943b82875984025326d3c02130588fab7ee1c3e3997ccc98c1e14",
+      "computedHash": "9a185defd7c852782c0c8d9b5445e8c62742a1c8148b0aae6e06c57c84547bed",
       "installedAt": "2026-11-11T07:09:55.561Z",
       "native": {
-        "computedHash": "2fc399b7306943b82875984025326d3c02130588fab7ee1c3e3997ccc98c1e14",
+        "computedHash": "9a185defd7c852782c0c8d9b5445e8c62742a1c8148b0aae6e06c57c84547bed",
         "skillPath": "skills/unslop/SKILL.md",
         "source": "heydamir/unslop",
         "sourceType": "github",
         "sourceUrl": "https://github.com/heydamir/unslop.git"
       },
-      "skillFolderHash": "caa4a8f64b538616a2e1cf37505f419195efc27e",
+      "skillFolderHash": "4cdf499cc970935529847a374846b3cb336e4c63",
       "skillPath": "skills/unslop/SKILL.md",
       "source": "heydamir/unslop",
-      "sourceCommit": "8091f22aaf303843caf45528541f746b4767e3de",
+      "sourceCommit": "620163eedb3529d9cd23a3994ed8d287d06f760d",
       "sourceType": "github",
       "sourceUrl": "https://github.com/heydamir/unslop.git",
-      "updatedAt": "2026-12-08T03:26:36.461Z"
+      "updatedAt": "2026-11-22T00:03:54.344Z"
     },
     "unslop-writing": {
       "computedHash": "9bace43ba8cc2c76bfd18ce3f508381f490013cac2116d747553cfcd5cb44c88",

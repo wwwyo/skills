@@ -14,8 +14,7 @@ Core actions:
 ```
 <repo>/
 └── {docs|.agent}/
-    ├── prd/    機能ごとの要件・設計書（構造は prd/README.md）
-    └── adr/    戻すのが難しい判断（構造は adr/README.md）
+    └── prd/    機能ごとの要件・設計書（構造は prd/README.md）
 ```
 
 <docs/ は共有文書として Git で管理する。.agent/ は個人メモとして Git の管理対象から外す。選んだ方を描く>
