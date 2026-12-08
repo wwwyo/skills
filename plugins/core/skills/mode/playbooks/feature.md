@@ -5,7 +5,7 @@
 Before step 1, settle what to build when it is unclear: **grill-with-docs** for an ambiguous ask and **prd** for the requirements. When the user asked for the design only, stop after step 2 and reply with the design. When the work implements a PRD, set its status to `in-progress` at the start and `done` once its acceptance criteria pass.
 
 1. Trace the affected subsystem.
-2. `architect` for the shape. When the shape includes a domain model, a database schema, or an agent-facing CLI, read **domain-modeling**, **database-design**, or **agent-friendly-cli** first. When the work needs a design, show it as an Artifact (in your reply where there is no Artifact tool) to the person who asked, for a Board task in that task's thread, and wait for their agreement before step 3, even where Autonomy says to proceed.
+2. `architect` for the shape. When the shape includes a domain model, a database schema, or an agent-facing CLI, read **domain-modeling**, **database-design**, or **agent-friendly-cli** first. When the work needs a design, show it as an Artifact (in your reply where there is no Artifact tool) to the person who asked, for a Board task in that task's thread, and wait for their agreement before step 3, even where Autonomy or Never Block on the Human says to proceed.
 3. Write the throughput checkpoint as four todo items. A dimension that genuinely does not apply (single file, no fan-out) keeps its item with `n/a: <reason>` rather than being dropped:
    - **Blocking first steps.** Gates run before fan-out.
    - **Independent workstreams.** Disjoint files, services, or layers parallelize. Shared writes serialize.
