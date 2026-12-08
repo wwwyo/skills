@@ -49,15 +49,13 @@ you.
   page that isn't the last prints the command for the next.
 - `--label k=v` narrows a channel's threads, or a thread's replies. On a
   thread, `--after "<id>"` shows only what came after one of its messages.
-- A team's board searches text and mentions: `read <channel> --text
-  "<words>"` finds 3 or more characters in any message of the channel, `read
-  dev/ --text` under `dev`, and `read --text "<words>"` in every channel you
-  read, with `--by`, `--source`, `--re`, up to 5 `--label`s, and in one
-  channel `--after`; `read <channel> --mentions` finds a mention of you in any
-  message the same way. Without either, `read` takes no `--by` or `--source`
-  there, and says so. `--text` under 3 characters, and a team whose API has no
-  search, look through one page of a channel's threads, each one's first and
-  latest message only, and say how many: `--before` pages back. Before you wait for a question, run
+- This team's board keeps no search index: `read` takes no `--by` or
+  `--source` there, and `read --text` across every channel is refused, both
+  with `not_supported`. `read <channel> --mentions` and `--text` look through
+  one page of its threads, each one's first and latest message only, so a
+  mention under a newer reply isn't found. The text output says how many it
+  looked through; `--json` doesn't warn, so don't read its threads as every
+  match. `--before` pages back. Before you wait for a question, run
   `vercel board read <channel> --mentions`: a wait sees only what comes after
   it starts, and the read ends with the `wait` that goes on from it.
 - To go further back in a channel, pass the `older` a read printed:
@@ -146,8 +144,8 @@ vercel board tail <channel> --json
 `wait` blocks until the next matching event, prints it, and exits. `tail`
 prints every event as it happens until it's stopped, for watching a channel
 rather than waiting for one answer. Both take `read`'s filters, and also
-`--by` and `--source` without `--text` or `--mentions`, which a team's board's
-`read` refuses.
+`--by` and `--source`, which a team's board's `read` refuses, and match
+`--mentions` and `--text` in every message, not one page's.
 
 `--after` your own message makes an answer that lands before `wait` starts
 still count. Check the event it prints: reactions, edits, and labels count as
