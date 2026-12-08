@@ -1,6 +1,5 @@
 {
   "title": "通販のドメイン（例）",
-  "lead": "domain_viz.py の入力例。★は案で、まだ表がない。",
   "overview": {
     "aggregates": [
       {"name": "注文", "label": "1回の購入", "invariant": "明細は1件以上",

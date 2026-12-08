@@ -122,8 +122,14 @@ def md_to_html(text):
     return "\n".join(out)
 
 
+# 担当者・更新日・状態 under the title are the doc's bookkeeping, which the Artifact's own
+# history already shows, so the page leaves out that paragraph. Only those three keys.
+DOC_META = re.compile(r"^(#\s+.+\n)\s*\n((?:(?:担当者|更新日|状態)[:：].*\n)+)(?=\s*\n|\Z)", re.M)
+
+
 def build_doc(doc_text):
     """Split the doc at the marker line. The first `# ` heading is the page title."""
+    doc_text = DOC_META.sub(r"\1", doc_text, count=1)
     parts = re.split(r"^\s*" + re.escape(DOC_MARKER) + r"\s*$", doc_text, flags=re.M)
     if len(parts) != 2:
         raise ParseError(f"doc needs exactly one {DOC_MARKER} line where the model goes (found {len(parts) - 1})")
