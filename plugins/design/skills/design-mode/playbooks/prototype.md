@@ -10,7 +10,7 @@
 | --- | --- |
 | 見た目・layout・密度・画面の流れ・触ったときの感じ・動き | Artifact（HTML/CSS/JS の page） |
 | 挙動・タイミング・どちらの方式が動くか | scratch dir の小さな script |
-| 既にある .pen を直す、オーナーが .pen で頼んだ | Pen の canvas（`pencil` MCP。今は止めている） |
+| 既にある .pen を直す、オーナーが .pen で頼んだ | Pen の canvas（`pencil` MCP。使う前に `claude mcp list` で接続を確かめる） |
 
 Artifact は Claude Code では `claude-artifacts` MCP（claude.ai にログインした Claude Code が持つ組み込みの server）、claude.ai では Artifact の機能で作る。Claude Code では publish の前に `claude-artifacts` の `guide` で pages・design の topic を読み、その制約（外部依存の扱いなど）に合わせる。publish した Artifact は private で、URL をオーナーに渡す。
 
@@ -21,11 +21,12 @@ scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla �
 ## Artifact の扱い
 
 - 直すときは同じ Artifact に新しい version を publish し、URL を変えない
+- publish した Artifact は private で、agent 側からブラウザで開いて撮る経路が無い。見た目の確認は publish の前に、手元に書いた HTML をブラウザで開いて撮る
 - オーナーが Artifact に comment を残したら、Claude Code では `claude-artifacts` の `read_comments` で読む。返信・resolve はオーナーに頼まれたときだけ
 
 ## pencil の扱い
 
-`pencil` の MCP は今は手元の設定で止めていて、.pen を扱うときにオーナーに頼んで再開する。それ以外の画面案には使わない。`pencil` は手元の Pen.app につなぐ MCP で、Claude Code の手元でだけ動く。Pen.app が起動していないと全 tool が接続失敗になるので、オーナーに起動を頼む。手順の正本は pencil 自身の案内。
+`pencil` は .pen を扱うときだけ使う。止めている環境もあるので、使う前に `claude mcp list` で `plugin:design:pencil` が Connected か確かめ、繋がらなければオーナーに再開を頼む。それ以外の画面案には使わない。`pencil` は手元の Pen.app につなぐ MCP で、Claude Code の手元でだけ動く。Pen.app が起動していないと全 tool が接続失敗になるので、オーナーに起動を頼む。手順の正本は pencil 自身の案内。
 
 - .pen は暗号化されている。Read・Grep で開かず、pencil の tool だけで読み書きする
 - 描く前に `read_skill()` で pen-dev skill の SKILL.md を、`read_skill({ path: "execute.md" })` で execute の書き方を読む。SKILL.md が案内する guide（例: `guide/web-app.md`）も場面に合うものを読む
@@ -41,8 +42,8 @@ scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla �
 2. **参考を集める。** 方向が開いているときは先行例を探し、テーマ・配色・layout を短い moodboard にまとめ、オーナーに方向を選んでもらってから作る。方向が決まっていれば飛ばす。実サイトを素材にするときはスクリーンショットを撮って moodboard に入れる
 3. **token を読む。** 見た目の案は repo root の `design.md` の色・文字・余白・角丸で作る。無ければ **design-md** で作る。token が無い段階で方向の当たりをつけるだけなら仮の値で作り、その値を design.md に写さない
 4. **案の方向を決める。** 案は既定 3 つ（多くても 5）。作る前に、各案の名前（「Quiet」「Dense」など方向を表す語。「案 A」にしない）と、何の軸で違うかを 1 句で書く。色や文言だけが違う 2 案は 1 案にまとめ、別の方向に差し替える。実在しそうな文言・名前・数字を入れ、lorem ipsum を使わない
-5. **作る。** 全案を 1 つの Artifact（無ければ scratch dir の HTML）の切り替え（ボタンかキー）の後ろに置き、各案に名前を出して publish する。.pen なら案ごとに frame を分けて描き、`save` する。**unslop** の「プロダクトから方向を見つける」で、紫のグラデーション・glow・絵文字ラベルなどの AI っぽい定番に寄っていないかを見る
-6. **作った場所で確かめる。** 見た目は各案を目で見る（Artifact・HTML はブラウザで開いたスクリーンショット、.pen は pen-dev skill の手順）。動きや操作を比べるときは、方向で選べるよう各案の動きを雑さが目立たない程度に整え、実際に操作する。挙動・タイミングは、決めたいもの自体をログ・出力・描画で観察する。ここでは観察が test の代わりで、読んだだけで「できた」としない
+5. **作る。** 全案を 1 つの Artifact（無ければ scratch dir の HTML）の切り替え（ボタンかキー）の後ろに置き、各案に名前を出す。.pen なら案ごとに frame を分けて描き、`save` する。**unslop** の「プロダクトから方向を見つける」で、紫のグラデーション・glow・絵文字ラベルなどの AI っぽい定番に寄っていないかを見る
+6. **作った場所で確かめる。** 見た目は各案を目で見る（Artifact は手元の HTML をブラウザで開いて撮ったスクリーンショット、.pen は pen-dev skill の手順）。見た目が決まってから Artifact を publish する。動きや操作を比べるときは、方向で選べるよう各案の動きを雑さが目立たない程度に整え、実際に操作する。挙動・タイミングは、決めたいもの自体をログ・出力・描画で観察する。ここでは観察が test の代わりで、読んだだけで「できた」としない
 7. **推奨を添えて選んでもらう。** 案ごとに名前・軸・良い点・弱い点を 1〜2 行で並べ、証拠（スクリーンショット、観察した出力やタイミング）と、推す案とその理由を添える。決めるのはオーナー。Artifact の URL（無ければ HTML の path）か .pen の uri を渡す
 8. **実装へ渡す。** 選ばれた案の名前・軸と、他の案から借りる要素を書き残す。見た目の案は `new-surface.md`（既存 UI の作り直しなら `polish.md`）の「方向を決める」の入力にする。案のコードや .pen は production に写さない
 
