@@ -63,12 +63,13 @@ Once the aggregates hold, write the API as TS-like pseudocode in the same file a
 ```
 // >>>>> 注文（/orders）
 type 取り消す = {
-  method: 'POST'; path: '/orders/{注文ID}/cancel'
+  method: 'POST'; path: '/orders/{注文ID}:cancel'
   response: 注文
-  errors: { 409: '発送済み' }
+  errors: { 400: '発送済み' }
 }
 ```
 
+- Follow [AIP](https://google.aip.dev/) for the API's shape: resource names with plural collection IDs (AIP-122), the standard methods Get, List, Create, Update and Delete (AIP-131 to 135), custom methods as `POST /<resource>:<verb>` (AIP-136), paging with `pageToken` and `nextPageToken` (AIP-158), and error statuses from the canonical codes (AIP-193). A broken invariant is `FAILED_PRECONDITION`, HTTP 400.
 - Readability over completeness. Show the main endpoints and the shapes a reader needs to follow the design; leave out headers, paging details, and rare errors. A response may be a root type as is, or a short inline object.
 - One resource per aggregate root. Reach what the root owns through the root's path; another aggregate is referenced by its ID. Nest a root under another root's path only when its key includes that root's ID (返品 is keyed by 注文, so `/orders/{注文ID}/returns`).
-- Each state change is one endpoint that keeps the aggregate's invariants (`.../cancel`, not a free-form `PATCH` of the status). Map each broken invariant to an error status.
+- Each state change is one endpoint that keeps the aggregate's invariants (the custom method `:cancel`, not a free-form `PATCH` of the status). Map each broken invariant to an error status.

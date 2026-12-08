@@ -48,7 +48,7 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
 | `method` | one literal: `'GET'`, `'POST'`, `'PUT'`, `'PATCH'`, `'DELETE'` | coloured badge |
 | `path` | one string literal starting with `/`, params as `{注文ID}` | header |
 | `request` / `response` | any type expression: a type name, `X[]`, or a short inline object | a row whose types open in place |
-| `errors` | `{ 409: '発送済み'; 404: '…' }` on one line | one row per status |
+| `errors` | `{ 400: '発送済み'; 404: '…' }` on one line | one row per status |
 | `reads` / `writes` | root types, `顧客 \| 注文` | dotted / solid line to the aggregate |
 
 - Without `reads` / `writes`, a GET reads the group's aggregate and any other method changes it. A method and path pair appears once.
