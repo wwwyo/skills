@@ -1,6 +1,6 @@
 # domain-modeling の適応意図
 
-ADR を書かせない（2026-12-08、ユーザー判断）。判断の理由は commit と PR から辿れ、ADR は形骸化を助長していた。upstream の「Offer ADRs sparingly」と `docs/adr/` の構成は外し、戻しにくい判断の理由は PR 本文と commit message に残すと書く。
+ADR を書かせない（2026-12-08、ユーザー判断）。判断の理由は commit と PR から辿れ、ADR は形骸化を助長していた。upstream の「Offer ADRs sparingly」と `docs/adr/` の構成は外し、戻しにくい判断の理由は最初の実装 PR の本文と commit message に書くと書く。
 用語を詰める役割は domain-modeling に残す。
 
 ドメインモデルは tsc --strict を通る厳密な TS の型で書き、1枚の HTML で「集約の概要・model の詳細・table 設計」を可視化できるようにする。
