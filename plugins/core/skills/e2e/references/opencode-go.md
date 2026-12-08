@@ -20,9 +20,8 @@ worktree から chezmoi apply して常用設定を反映しない。
 も含めて package manager の cooldown 7 日を適用する。pnpm では
 `pnpm-workspace.yaml` の `minimumReleaseAge: 10080` を使う。
 
-2026-10-03 の初回導入では、ユーザーがこのセットアップに限り cooldown の
-例外を明示したため、以下の exact version を導入した。global の cooldown は
-7 日のまま保持し、通常の更新にもこの例外を適用しない。
+このセットアップに限り cooldown の例外として、以下の exact version を
+入れている。global の cooldown は 7 日のまま保持し、通常の更新にもこの例外を適用しない。
 
 | Package | Version | 7 日経過（UTC） |
 | --- | --- | --- |
