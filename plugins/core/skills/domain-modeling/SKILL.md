@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing the Glossary section of AGENTS.md, or writing the model as strict TS types and visualizing aggregates, types, tables, and the API as one HTML page.
+description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing the Glossary section of AGENTS.md, or writing the model as TS-like pseudocode and drawing aggregates, types, tables, and the API inside the Design Doc's one HTML page.
 disable-model-invocation: true
 ---
 
@@ -48,19 +48,19 @@ When a hard-to-reverse decision is made, carry its reason and the rejected alter
 
 ## Visualize the model
 
-When aggregates, their types, the table design, or the API are being decided (or reviewed with someone), write the model as TS types and render it as one HTML page, published as an Artifact next to the Design Doc ([document](../document/references/design-doc.md), [placement](../document/SKILL.md#置き場)): 1. aggregate overview, 2. types per aggregate, 3. table design, 4. API design (see below).
+When aggregates, their types, the table design, or the API are being decided (or reviewed with someone), write the model as TS-like pseudocode and draw it inside the Design Doc, so the doc, the pseudocode, and the diagrams are one HTML Artifact ([document](../document/references/design-doc.md), [placement](../document/SKILL.md#置き場)): 1. aggregate overview, 2. types per aggregate, 3. table design, 4. API design (see below).
 
-- Keep the types in one TS block in the Design Doc; work on it as a scratch file (e.g. `.agent/design/domain-model.ts`). Mark aggregates with `// ===== Title` (first type = root), shared types with `// -----`, invariants with `// 守ること:`, and key columns with a leading `PK` / `FK` / `PK・FK` in the field comment.
-- Make the types precise: one alias per ID or value, unions of object types wherever the shape changes, literal unions for fixed values. Check with `tsc --strict --noEmit --lib es2022`.
-- Put what types cannot say (responsibilities, inner nodes of the overview, DB tables, proposals) in a JSON spec, then run `python3 tools/domain_viz.py --types <ts> --spec <json> --out <html>` from this skill's directory and open the result.
+- The pseudocode borrows TS's `type` syntax because readers know it, but it is not TypeScript: nothing compiles it, so write what a reader needs to follow the design, not what a compiler would demand. Work on it as one scratch file (e.g. `.agent/design/domain-model.txt`). Mark aggregates with `// ===== Title` (first type = root), shared types with `// -----`, invariants with `// 守ること:`, and key columns with a leading `PK` / `FK` / `PK・FK` in the field comment.
+- Make the types precise: one alias per ID or value, unions of object types wherever the shape changes, literal unions for fixed values.
+- Put what the pseudocode cannot say (responsibilities, inner nodes of the overview, DB tables, proposals) in a JSON spec. Write the Design Doc in Markdown with a `<!-- domain-model -->` line where the model goes (usually in Design), then run `python3 tools/domain_viz.py --types <pseudocode> --spec <json> --doc <md> --out <html>` from this skill's directory, open the result, and publish that one page as the Design Doc's Artifact. The page carries the pseudocode itself, so do not paste it into the doc again.
 
 Formats and conventions: [references/domain-viz.md](references/domain-viz.md).
 
 ## Design the API
 
-Once the aggregates hold, write the API in TS syntax in the same type block and draw it as part 4 of the page, not as prose: which endpoint reads or changes which aggregate, and each endpoint's request, response, and errors.
+Once the aggregates hold, write the API as TS-like pseudocode in the same file and draw it as part 4 of the page, not as prose: which endpoint reads or changes which aggregate, and each endpoint's request, response, and errors.
 
-```ts
+```
 // >>>>> 注文（/orders）
 type 取り消す = {
   method: 'POST'; path: '/orders/{注文ID}/cancel'
