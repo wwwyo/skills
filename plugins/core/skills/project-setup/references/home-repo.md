@@ -1,6 +1,6 @@
 # Home repo のセットアップ
 
-home repo は、agent を起動する起点にする 1 つの git repo。repo をまたぐ skill・tool・AGENTS.md・共有 doc を持ち、AGENTS.md の pointer から他の repo を開く・無ければ clone する（出典: [The Home Repo Pattern](https://www.aihero.dev/the-home-repo-pattern)）。
+home repo は、agent を起動する起点にする 1 つの git repo。repo をまたぐ skill・tool・AGENTS.md・wiki を持ち、AGENTS.md の pointer から他の repo を開く・無ければ clone する（出典: [The Home Repo Pattern](https://www.aihero.dev/the-home-repo-pattern)）。
 
 1 repo で起動した agent はその repo しか見えず、skill や agent の設定が repo ごとに重複し、repo をまたぐ計画も立てにくい。home に集めると、steering file と tooling の置き場・agent の起動場所が 1 つになり、複数 repo への一括変更を 1 session で扱える。monorepo にできるならそちらを選ぶ。public と private が混ざる、チームが monorepo を採らないときの代替が home repo。
 
@@ -8,10 +8,9 @@ home repo は、agent を起動する起点にする 1 つの git repo。repo �
 
 | home に置く | 各 repo に残す |
 | --- | --- |
-| repo をまたいで使う skill・tool（外部サービスへ繋ぐ CLI と、その環境変数など） | その repo だけの AGENTS.md・build/test コマンド・docs |
+| repo をまたいで使う skill・tool（外部サービスへ繋ぐ CLI と、その環境変数など） | その repo だけの AGENTS.md・build/test コマンド |
 | AGENTS.md（導入と他 repo への pointer） | コード・履歴・remote・issue tracker |
-| 共有 doc（コーディング規約・Glossary・全体に効く決定。最初に共有するならコーディング規約） | |
-| wiki（下の節） | |
+| wiki（コーディング規約・Glossary・全体に効く決定。下の節） | |
 
 ## pointer の書式
 

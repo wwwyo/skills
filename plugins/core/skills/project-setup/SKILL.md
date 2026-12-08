@@ -45,11 +45,10 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 以降の `mise.toml` / `.gitignore` / `AGENTS.md` を整合させるため、最初にユーザーへ技術スタックを確認する。
 
 - 言語・ランタイム（例: Bun（JS/TS）, Go, Python, Rust）
-- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない（ユーザー判断）。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
+- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
 - 主要FW・ライブラリ（任意）
 - **対象オーディエンス・言語**（海外向け・英語圏も対象にするなら README・AGENTS.md などの公開向けドキュメントは英語で書く。日本国内向け・個人用途なら日本語でよい。ステップ 7・8 の生成言語をここで決める）
 - **Langfuse に agent session の trace を収集するか**（yes ならステップ 4 で全 agent 分を opt-in。プロンプトと tool 入出力 = コード内容が外部 SaaS に送られるため、機密を扱う repo では no のままにする）
-- **プロジェクト固有のドキュメントを置く dir**（`docs/` = チーム共有で tracked、`.agent/` = gitignore される個人メモ。ステップ 7 のディレクトリ構造に最初から描く）
 
 あわせて repo の種別を決める。依頼や repo 名から読み取れるなら聞かない。
 
@@ -85,7 +84,7 @@ minimumReleaseAge = 604800 # 7 日（秒）
 
 #### 5.1. lint と format（JS/TS の場合）
 
-format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（ユーザー判断。`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
+format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
 
 - oxlint は `bun add -d oxlint` で devDependency に入れる（`bunfig.toml` の exact pin と cooldown がそのまま効く）。`package.json` の script に `"lint": "oxlint"` を置き、`bun run lint` で回す
 - 設定は既定で始める。変えるときは `bun x oxlint --init` で `.oxlintrc.json` を作って書く
@@ -100,16 +99,17 @@ format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定
 
 ### 7. AGENTS.md 生成
 
-プロジェクトの概要と構造を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `prd` skill の `references/story-format.md`）。ステップ 2 で確認したスタックと、選んだ `docs/` or `.agent/` をツリーに反映する。
+プロジェクトの概要と構造を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックをツリーに反映する。
+
+コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。重要な要件だけ `document` skill で PRD を Artifact に書く。
 
 #### playground の場合
 
-Story 節は省き、冒頭に「何を試す場所か」と「何が分かれば採否を決められるか」を 1〜2 文で書く。ディレクトリ構造には、PoC ごとにコードと docs を同名の dir で切る規約を書く。
+Story 節は省き、冒頭に「何を試す場所か」と「何が分かれば採否を決められるか」を 1〜2 文で書く。ディレクトリ構造には、PoC ごとに dir を切る規約を書く。PoC で何を確かめ、どう判断したかは PR 本文と home の wiki に残す。
 
 ```
 <repo>/
-├── <poc>/           PoC ごとのコード
-└── docs/<poc>/      その PoC で何を作り何を確かめるか
+└── <poc>/           PoC ごとのコード
 ```
 
 repo を public にするなら、手元のデータ（他 repo の中身・個人データ）は tracked なファイルに入れず、実行時に path を env で受けて読む。そのデータを含む生成物は gitignore する。
@@ -192,10 +192,10 @@ JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile �
 
 ### 12. 最初の PRD へ handoff
 
-setup 完了後、作成した repo を作業ディレクトリとする agent session へ handoff し、最初の `prd` skill を実行する。
+setup 完了後、作成した repo を作業ディレクトリとする agent session へ handoff し、`document` skill で最初の PRD を書く。
 
-- 引き継ぎ prompt に、対象 repo の絶対パス・GitHub URL・合意済みの目的と tech stack・選んだ `docs/` or `.agent/`・setup の完了状況を含める。wiki の PJ ページを作成した場合はその参照先も渡す
-- 対象 repo の `AGENTS.md` と `prd` skill を読み、最初の機能のヒアリングから PRD 作成を進めるよう依頼する。最初に扱う機能が未定なら、その確認から始める。playground の場合は最初に取り組む PoC を対象にする
+- 引き継ぎ prompt に、対象 repo の絶対パス・GitHub URL・合意済みの目的と tech stack・setup の完了状況を含める。wiki の PJ ページを作成した場合はその参照先も渡す
+- 対象 repo の `AGENTS.md` と `document` skill の PRD ガイドラインを読み、最初の機能のヒアリングから PRD 作成を進めるよう依頼する。最初に扱う機能が未定なら、その確認から始める。playground の場合は最初に取り組む PoC を対象にする
 - handoff の送信と引き継ぎ先のターン開始を確認し、repo・session の参照先をユーザーへ報告する。todo list の最終項目は、この開始確認で完了にする
 
 ## 完了報告の表現

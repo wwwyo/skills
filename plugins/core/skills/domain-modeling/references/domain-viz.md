@@ -1,24 +1,30 @@
 # Domain model visualization
 
-One HTML page in four parts, generated from two inputs:
+Four parts, generated from the pseudocode and an optional spec. With `--doc`, they are drawn inside the Design Doc, so the doc, the pseudocode, and the diagrams are one page and one Artifact.
 
 | Part | Shows | Input |
 | --- | --- | --- |
-| 1. 集約の概要 | roots, what each aggregate owns, ID references between aggregates | type block (+ `overview` in spec) |
-| 2. model の詳細 | each aggregate's types as boxes: PK/FK, optional, union, enum; click a type to expand it in place | type block |
+| 1. 集約の概要 | roots, what each aggregate owns, ID references between aggregates | pseudocode (+ `overview` in spec) |
+| 2. model の詳細 | each aggregate's types as boxes: PK/FK, optional, union, enum; click a type to expand it in place | pseudocode |
 | 3. table 設計 | DB tables per area as ER boxes: PK/FK/判断 columns, proposed tables | `db` in spec |
-| 4. API 設計 | which endpoint reads (dotted) or changes (solid) which aggregate; per endpoint a box of request, response and error statuses, whose types open in place | type block (`// >>>>>` sections) |
+| 4. API 設計 | which endpoint reads (dotted, Read) or changes (solid) which aggregate; the solid label comes from the endpoint, not the aggregate: `DELETE` is Delete, `POST` without `:` is Create, any other write (custom method, `PUT`, `PATCH`) is Update, so a custom method that creates and a second aggregate that a Create only changes both read wrong; per endpoint a box of request, response and error statuses, whose types open in place | pseudocode (`// >>>>>` sections) |
 
 ```sh
-python3 tools/domain_viz.py --types model.ts [--spec viz.json] --out domain.html
-python3 tools/domain_viz.py --types model.ts --dump   # parsed data, for debugging
+python3 tools/domain_viz.py --types model.txt [--spec viz.json] --doc design-doc.md --out design.html
+python3 tools/domain_viz.py --types model.txt --dump   # parsed data, for debugging
 ```
 
 Python 3 standard library only. The page loads mermaid (pinned, SRI) from jsDelivr for the diagrams. Example inputs: [assets/domain-viz-example/](../assets/domain-viz-example/).
 
-## Type block (`--types`)
+## Design Doc (`--doc`, Markdown)
 
-A plain TS file of `type` declarations. It must pass `tsc --strict --noEmit --lib es2022 model.ts` (`--lib es2022` keeps DOM globals such as `URL` from colliding).
+The Design Doc in the [document](../../document/references/design-doc.md) format. Put one `<!-- domain-model -->` line where the four parts go, usually in Design; the tool fails without it. The doc's headings move the model's parts one level down, and the pseudocode itself follows them in a folded block, so the doc does not repeat it. The first `# ` heading is the page title unless the spec sets `title`. The 担当者・更新日・状態 lines right under it stay in the Markdown but not on the page, because the Artifact's history already shows who changed it and when; the rest of the doc is rendered as written.
+
+It renders the Markdown a Design Doc needs: `#`–`####` headings, paragraphs (line breaks kept), `-` and `1.` lists, tables, code fences (a `mermaid` fence becomes a diagram), and inline code, bold, and `http(s)` / `#` links. Raw HTML stays text, and `<!-- -->` comments (the template's guidance) are dropped. Without `--doc` the page is the model alone, for a quick look while the model settles.
+
+## Pseudocode (`--types`)
+
+`type` declarations in TS-like syntax. It is pseudocode: nothing compiles it, and only this tool reads it, so write for the reader. The tool fails on what it cannot draw (an unknown method, an endpoint naming a non-root, an unknown table).
 
 - `// ===== <Title>` starts an aggregate. The first `type` after it is the root and must be an object type. Title convention: `Name（root）: what one instance is`; the text after `:` becomes the default responsibility, and `★` in the title marks a proposal.
 - `// ----- <label>` starts shared types (value types, IDs, masters) that belong to no aggregate.
@@ -42,7 +48,7 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
 | `method` | one literal: `'GET'`, `'POST'`, `'PUT'`, `'PATCH'`, `'DELETE'` | coloured badge |
 | `path` | one string literal starting with `/`, params as `{注文ID}` | header |
 | `request` / `response` | any type expression: a type name, `X[]`, or a short inline object | a row whose types open in place |
-| `errors` | `{ 409: '発送済み'; 404: '…' }` on one line | one row per status |
+| `errors` | `{ 400: '発送済み'; 404: '…' }` on one line | one row per status |
 | `reads` / `writes` | root types, `顧客 \| 注文` | dotted / solid line to the aggregate |
 
 - Without `reads` / `writes`, a GET reads the group's aggregate and any other method changes it. A method and path pair appears once.
@@ -56,7 +62,7 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
   "title": "…", "lead": "…",
   "overview": {
     "intro": "…",
-    "aggregates": [            // by root type name; omitted fields fall back to the type block
+    "aggregates": [            // by root type name; omitted fields fall back to the pseudocode
       {"name": "注文", "label": "1回の購入", "responsibility": "…", "invariant": "…", "proposed": false,
        "children": [{"name": "明細"}, {"name": "支払い", "parent": "注文", "label": "…"}]}  // parent defaults to the previous child
     ],
@@ -75,7 +81,7 @@ Part 2 draws every object/union type reachable from the root, so shared types ap
        "relations": [{"from": "a", "card": "||--|{", "to": "b", "label": ""}]}
     ]
   },
-  "api": {"intro": "…"}     // endpoints themselves live in the type block
+  "api": {"intro": "…"}     // endpoints themselves live in the pseudocode
 }
 ```
 

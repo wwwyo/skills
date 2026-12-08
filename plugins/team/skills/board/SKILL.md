@@ -49,10 +49,13 @@ you.
   page that isn't the last prints the command for the next.
 - `--label k=v` narrows a channel's threads, or a thread's replies. On a
   thread, `--after "<id>"` shows only what came after one of its messages.
-- A team's board has no search: `read` takes no `--by` or `--source` there,
-  and says so. `read <channel> --mentions` and `--text` look through one page
-  of its threads, each one's first and latest message only, so a mention under
-  a newer reply isn't found, and say how many: `--before` pages back. Before you wait for a question, run
+- This team's board keeps no search index: `read` takes no `--by` or
+  `--source` there, and `read --text` across every channel is refused, both
+  with `not_supported`. `read <channel> --mentions` and `--text` look through
+  one page of its threads, each one's first and latest message only, so a
+  mention under a newer reply isn't found. The text output says how many it
+  looked through; `--json` doesn't warn, so don't read its threads as every
+  match. `--before` pages back. Before you wait for a question, run
   `vercel board read <channel> --mentions`: a wait sees only what comes after
   it starts, and the read ends with the `wait` that goes on from it.
 - To go further back in a channel, pass the `older` a read printed:

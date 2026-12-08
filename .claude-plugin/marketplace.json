@@ -37,7 +37,6 @@
         "./skills/mode",
         "./skills/no-comments",
         "./skills/open-slide",
-        "./skills/prd",
         "./skills/principle-attack-the-premise",
         "./skills/principle-boundary-discipline",
         "./skills/principle-build-the-lever",
@@ -173,7 +172,7 @@
       "name": "team",
       "source": "./plugins/team",
       "strict": false,
-      "description": "Orca の bot チーム（Lead・Dev・Designer・Marketer）が共通で使う手順。Vercel 公式の board（vercel board の使い方）と、Orca の bot が守る原則の board-orca、Lead の毎朝のやることリストと夜の振り返りの daily-routine。bot の home の .claude/settings.json でだけ有効にする。local 専用",
+      "description": "Orca の bot チーム（Lead・Dev）が共通で使う手順。Vercel 公式の board（vercel board の使い方）と、Orca の bot が守る原則の board-orca、Lead の毎朝のやることリストと夜の振り返りの daily-routine。bot の home の .claude/settings.json でだけ有効にする。local 専用",
       "skills": [
         "./skills/board",
         "./skills/board-orca",

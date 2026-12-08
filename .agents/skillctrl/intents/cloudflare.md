@@ -12,4 +12,4 @@ Cloudflare の API 操作は `cf` に揃えつつ、既存の Wrangler プロジ
 
 手元の Cloudflare AI 実験では、長期の gateway key を agent 全体へ配らず、ユーザー認証と有効期限を持つ Access 経由に揃える。接続先は暗号化した環境設定を参照し、skill に平文で埋め込まない。一般の製品ガイドを残しつつ、この環境の実験時に旧 token 経路へ戻らないことを保つ。PoC のプロダクトからの AI 呼び出し方針とは適用範囲を分ける。
 
-core plugin に移し claude.ai にも届くようにした（2026-12-06、ユーザー判断）。mise と Access の手順は手元にしかないので、mise は「環境の tool manager（あれば mise）」と書き、Access の節は `CF_AI_ACCESS_URL` がある手元だけに適用すると明記する。
+core plugin に置き、claude.ai にも届くようにする。mise と Access の手順は手元にしかないので、mise は「環境の tool manager（あれば mise）」と書き、Access の節は `CF_AI_ACCESS_URL` がある手元だけに適用すると明記する。

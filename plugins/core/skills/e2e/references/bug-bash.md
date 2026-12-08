@@ -207,28 +207,67 @@ verify one area after another.
    bucket first: a "dead" link's destination must actually open (a valid
    href with a prevented default is still dead), a copy claim must show in
    the rendered screenshot.
-2. Write a repro test that follows the reproduction and asserts the
-   expected behavior, so it fails today and passes once the bug is fixed.
-   Put it under `bugbash/` inside the directory the config's `tests` glob
-   covers (`tests/bugbash/<slug>.e2e.ts` for the default): a file the glob
-   does not match is never selected, whatever path you pass to `e2e run`.
-   Build on the project's fixtures (a `test.extend` fixture, a setup test's
-   session). Prefer `screen` actions and `expect` with exact values;
-   `agent.act` for a step that varies, `agent.assert` for an outcome only
-   judgment can check (topic `writing-tests`). Tag it `{ tags: ['bugbash'] }`.
-3. Get exact locators from the live app: with the `e2e mcp` server
-   registered, `open_session` with the bug-bash config, pass its session id
-   to every call, walk the reproduction, and `locate` each locator before
-   writing it (topic `mcp`). Close your session when done.
-4. Run the file alone: `E2E_TELEMETRY_DISABLED=1 mise x -- e2e run
-   tests/bugbash/<slug>.e2e.ts --config e2e.bugbash.config.ts --output
-   .e2e/bugbash/verify-<area>`. Confirmed only when it fails with
-   `ASSERTION_FAILED` on the assertion that encodes the bug. Any other
-   failure (`LOCATOR_NOT_FOUND`, a timeout, a setup error) means the test is
-   wrong: fix it and rerun. A passing test means the bug did not reproduce:
-   reject the finding, say so, and move the test out of `tests/bugbash/` (to
-   `.e2e/bugbash/extra-tests/`, or offer it as a regression test). Only
-   failing repro tests stay there.
+2. Write a repro test from the finding: its reproduction as `agent.act`
+   steps and its expected behavior as the closing `agent.assert`, so it
+   fails today and passes once the bug is fixed. It needs no locators. Sign
+   in as the charter did, with its credential as step parameters or a setup
+   test's session. Assert only the defect: a count or a record another repro
+   changes makes it fail for the wrong reason. Put it under `bugbash/`
+   inside the directory the config's `tests` glob covers
+   (`tests/bugbash/<slug>.e2e.ts` for the default): a file the glob does not
+   match is never selected, whatever path you pass to `e2e run`. Tag it
+   `{ tags: ['bugbash'] }`.
+
+   ```ts
+   // tests/bugbash/cart-line-quantity.e2e.ts
+   import { describe, test } from '@e2e-dev/web';
+   import { credentials, expect } from 'e2e';
+
+   describe('cart', { tags: ['bugbash'] }, () => {
+     test('a cart line totals its quantity times the unit price', async ({ app, agent, screen }) => {
+       const shopper = credentials.user('bb-cart');
+       const dune = screen.getByRole('row').filter({ hasText: 'Dune' });
+       await app.open('/');
+       await agent.act('sign in with the given credentials', {
+         params: { username: shopper.username, password: shopper.password },
+       });
+       await agent.act('add "Neuromancer" to the cart');
+       await agent.act('add "Dune" to the cart');
+       await agent.waitFor('you are signed in and the cart holds "Neuromancer" and "Dune"');
+
+       await agent.act('set the quantity of "Dune" in the cart to 2'); // the second line shown (lines stay in the order added), not the first
+
+       await agent.assert('the cart line for "Dune" totals twice its unit price, and "Neuromancer" still has quantity 1');
+       await expect(dune).toContainText('$25.00'); // Dune is $12.50 a copy
+     });
+   });
+   ```
+
+   Write it in the shape topic `writing-tests` describes: arrange, closed by
+   a wait for the starting state, then the one action that shows the defect,
+   then the assertions. The wait keeps a broken setup from passing as the
+   defect, and keeps the setup goals cached across the failing runs.
+3. Run your repros with the bug-bash config and an output directory of your
+   own, `E2E_TELEMETRY_DISABLED=1 mise x -- e2e run tests/bugbash/<slug>.e2e.ts --config
+   e2e.bugbash.config.ts --output .e2e/bugbash/verify-<area>` (a run clears
+   its output's results, and another subagent may be reading them), then one
+   file alone while you fix it. Confirmed when it fails on the
+   reported defect: `ASSERTION_FAILED` from the closing `assert`, or a
+   failed `act` whose message names the defect. A failed `act` carries the
+   code the model chose, so only its message and screenshot tell the defect
+   apart from a failure short of it. A blocked `act`, a timeout, a setup
+   error, a failed arrange wait, or a failure that names something else means the repro is wrong:
+   sharpen the step and rerun. A passing test means the bug did not
+   reproduce: reject the finding, say so, and move the test out of
+   `tests/bugbash/` (to `.e2e/bugbash/extra-tests/`, or offer it as a
+   regression test). Only failing repro tests stay there.
+4. When the user wants a scripted regression test, harden a confirmed repro
+   with `screen` actions and exact `expect` values (topic `writing-tests`):
+   with the `e2e mcp` server registered, `open_session` with the bug-bash
+   config, pass its session id to every call, walk the reproduction, and
+   `locate` each locator before writing it (topic `mcp`). Close your session
+   when done. A scripted step that opens a native dialog needs
+   `browser.onDialog` first.
 
 ## 7. Report
 
