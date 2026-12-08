@@ -52,7 +52,7 @@ claude plugin validate .
 skill の検索・追加・作成・改善・更新・削除は `skillctrl` に統一し、手順は [skillctrl skill](plugins/local/skills/skillctrl/SKILL.md) と [.agents/skillctrl/README.md](.agents/skillctrl/README.md) に従う。CLI は cwd の Git repo を対象にするので、この repo の worktree で実行する。skill の追加・削除・移動をしたら `scripts/sync-plugin-manifests.py` の生成物も同じ変更に含める。
 
 - upstream 管理 skill を意図的に変えるときは、保ちたい振る舞いの理由を `.agents/skillctrl/intents/<name>.md` に書き、検証後に `skillctrl record <name>` で受理する。意図ファイルを差分や patch の正本にしない
-- skill・reference・intent には今の規則と、それを守る理由だけを書く。誰がいつ決めたか（「ユーザー判断」・日付）や、前はどうだったか・何をやめたかは書かず、commit と PR に残す（`tests/no-decision-memos.test.sh` が「ユーザー判断」や日付つきの決定の括弧書きを検出する）
+- skill・reference・intent には今の規則と、それを守る理由だけを書く。誰がいつ決めたか（「ユーザー判断」・日付）や、前はどうだったか・何をやめたかは書かず、commit と PR に残す（`tests/no-decision-memos.test.sh` が「ユーザー判断」や日付に決定の語が続く書き方を検出する）
 - 手書き skill（`memo` `project-setup` 等）は upstream lock に載らず、受理 hash の対象外
 - PR では [skillctrl](.github/workflows/skillctrl.md) が hash drift のときだけ AI に intent 適合を審査させる。土曜 09:00 JST の [skillctrl-update](.github/workflows/skillctrl-update.md) が upstream 更新を取り込み draft PR を作る。AI engine は pi / OpenCode Go を固定し、repo secret `OPENCODE_API_KEY` を使う
 - 自動で読まれる skill（`disable-model-invocation` を付けない）は入口と、コード・デザイン作業の外で話題が出たときに使う skill だけにする。作業の一手順になる skill は command only にし、入口（core は mode、design は design-mode）の playbook から `../<name>/SKILL.md` で辿る。command only の skill は名前を書いても起動できないので、他の skill から参照するときは同じ plugin 内の相対 path のリンクにする
