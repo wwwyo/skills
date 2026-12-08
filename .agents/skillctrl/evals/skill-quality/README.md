@@ -52,9 +52,7 @@ CLIの `schema rename` は生成コードの文字列整形で例外終了する
 再試行でもsnapshot外のskillを読んだため、81組の比較から除外した。
 current単体の82依頼では、この依頼の誤発火も含めて上表を集計している。
 
-比較の成果物・採点・再試行記録は
-[記録済みcommit e07b6d5](https://github.com/wwwyo/dotfiles/tree/e07b6d5005387f54db01fa0cda5384d1a252a262/.agents/skillctrl/evals/skill-quality/results)
-を参照する。現在のtreeにはcurrentのrunだけを残す。
+比較の成果物・採点・再試行記録は残っていない。記録していた dotfiles の commit `e07b6d5` は、履歴から消えている。
 
 ## 方法と限界
 
@@ -98,7 +96,7 @@ mise exec -- python3 .agents/skillctrl/evals/skill-quality/tasks.py \
 bash .agents/skillctrl/eval.test.sh
 ```
 
-現在のケースは、検索・作成の依頼を統合済みの `skillctrl` skill に向ける。`learn` のケースも Karpathy の方法で説明を作る新しい skill に合わせている。保存結果は旧 skill を評価した記録なので書き換えない。保存結果と同じケース・snapshotを再実行する場合は、[当時の評価ケースとrunner](https://github.com/wwwyo/dotfiles/tree/db1fa8c3be8f29278ba6a9f1f35ad6f2d0e39abf/.agents/skillctrl/evals/skill-quality) を使い、`--ref db1fa8c3be8f29278ba6a9f1f35ad6f2d0e39abf` を指定する。現在のケースを旧 snapshot に適用しない。
+現在のケースは、検索・作成の依頼を統合済みの `skillctrl` skill に向ける。`learn` のケースも Karpathy の方法で説明を作る新しい skill に合わせている。保存結果は旧 skill を評価した記録なので書き換えない。保存結果と同じケース・snapshotでは再実行できない。当時の評価ケース・runner・snapshot を持つ dotfiles の commit `db1fa8c` が、履歴から消えているため。現在のケースを旧 snapshot に適用しない。
 一時的な前後比較はfresh workspaceに `--ref <current-commit> --before <baseline-commit>` を指定する。
 baseline は現行ケースの target skill を含む commit を選ぶ。`image-generation` → `media-generation` の rename より前の commit は target 検証で拒否される（設計どおり。現行ケースを旧 snapshot に適用しない方針と同じ）。rename 前後を比較したい場合は、上記のように当時の評価ケースと runner を当時の tree から使う。
 通常実行ではoldのsnapshot・runを作らず、tasksも同じmanifestの対象だけを実行する。
