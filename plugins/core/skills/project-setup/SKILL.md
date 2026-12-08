@@ -45,7 +45,7 @@ CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `
 以降の `mise.toml` / `.gitignore` / `AGENTS.md` を整合させるため、最初にユーザーへ技術スタックを確認する。
 
 - 言語・ランタイム（例: Bun（JS/TS）, Go, Python, Rust）
-- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない（ユーザー判断）。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
+- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
 - 主要FW・ライブラリ（任意）
 - **対象オーディエンス・言語**（海外向け・英語圏も対象にするなら README・AGENTS.md などの公開向けドキュメントは英語で書く。日本国内向け・個人用途なら日本語でよい。ステップ 7・8 の生成言語をここで決める）
 - **Langfuse に agent session の trace を収集するか**（yes ならステップ 4 で全 agent 分を opt-in。プロンプトと tool 入出力 = コード内容が外部 SaaS に送られるため、機密を扱う repo では no のままにする）
@@ -84,7 +84,7 @@ minimumReleaseAge = 604800 # 7 日（秒）
 
 #### 5.1. lint と format（JS/TS の場合）
 
-format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（ユーザー判断。`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
+format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定にする（`bun lint` はまだリリースビルドに入っておらず canary にだけあるため）。ESLint・Prettier・Biome・oxfmt は入れず、それらの設定ファイル（`eslint.config.js`・`.prettierrc`・`biome.json` 等）も新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
 
 - oxlint は `bun add -d oxlint` で devDependency に入れる（`bunfig.toml` の exact pin と cooldown がそのまま効く）。`package.json` の script に `"lint": "oxlint"` を置き、`bun run lint` で回す
 - 設定は既定で始める。変えるときは `bun x oxlint --init` で `.oxlintrc.json` を作って書く

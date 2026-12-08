@@ -14,4 +14,5 @@ MP4書き出しは利用環境にあるH.264エンコーダーを使い、libx26
 
 仕組みや経緯の説明では、書く前に実装と commit・PR の記録を調べ、確かめた記録を添えて推測を区別する（pstack の how・why・teach を取り込まない代わり、2026-11-27）。
 
-委譲時のモデル選択（delegate）・skill の取得更新（skillctrl）は local plugin なので名指ししない（2026-11-28、ユーザー判断: 別 plugin の skill は名前でも参照しない）。
+委譲時のモデル選択（delegate）・skill の取得更新（skillctrl）は local plugin なので名指ししない（別 plugin の skill は名前でも参照しない）。
+- skill にテストを持たせない。原本の `scripts/am.test.mjs` は外す
