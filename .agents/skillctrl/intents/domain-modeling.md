@@ -10,4 +10,6 @@ SKILL.md には「いつ可視化するか・型の書き方の要点・生成�
 
 API 設計も同じ skill で書く（2026-11-30、ユーザー判断）。集約から API を起こし（集約 root ごとに1リソース、状態の変更は不変条件を守る1操作ごとに1つ）、型ブロックに TS の構文（`// >>>>>` の節に method・path・request・response・errors を持つ object type）で書き、文章ではなく同じ HTML の4部目「API 設計」に図で出す。どの API がどの集約を読む・変えるかの図と、API ごとのリクエスト・レスポンス・エラーの箱で見せる。完全に書くことより読みやすさを優先し、主要な API と読み手に要る形だけを書く。
 
-- 自動で読まれる skill を減らすため（2026-11-28、ユーザー判断）、`disable-model-invocation: true` を付けて command only にする。mode の Feature playbook と prd・document からリンクで辿られる
+- 自動で読まれる skill を減らすため（2026-11-28、ユーザー判断）、`disable-model-invocation: true` を付けて command only にする。mode の Feature playbook と document からリンクで辿られる
+
+- repo に `docs/` を作らない（2026-12-08、ユーザー判断）。可視化した HTML は Design Doc と並べて Artifact に出し、型ブロックは Design Doc に入れる。形式と置き場は document の design-doc と置き場の節へリンクする

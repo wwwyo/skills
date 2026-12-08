@@ -48,9 +48,9 @@ When a hard-to-reverse decision is made, carry its reason and the rejected alter
 
 ## Visualize the model
 
-When aggregates, their types, the table design, or the API are being decided (or reviewed with someone), write the model as TS types and render it as one HTML page: 1. aggregate overview, 2. types per aggregate, 3. table design, 4. API design (see below).
+When aggregates, their types, the table design, or the API are being decided (or reviewed with someone), write the model as TS types and render it as one HTML page, published as an Artifact next to the Design Doc ([document](../document/references/design-doc.md), [placement](../document/SKILL.md#置き場)): 1. aggregate overview, 2. types per aggregate, 3. table design, 4. API design (see below).
 
-- Keep the types in one TS block next to the design docs (e.g. `docs/domain-model.ts`). Mark aggregates with `// ===== Title` (first type = root), shared types with `// -----`, invariants with `// 守ること:`, and key columns with a leading `PK` / `FK` / `PK・FK` in the field comment.
+- Keep the types in one TS block in the Design Doc, not in a repo `docs/` dir; work on it as a scratch file (e.g. `.agent/design/domain-model.ts`). Mark aggregates with `// ===== Title` (first type = root), shared types with `// -----`, invariants with `// 守ること:`, and key columns with a leading `PK` / `FK` / `PK・FK` in the field comment.
 - Make the types precise: one alias per ID or value, unions of object types wherever the shape changes, literal unions for fixed values. Check with `tsc --strict --noEmit --lib es2022`.
 - Put what types cannot say (responsibilities, inner nodes of the overview, DB tables, proposals) in a JSON spec, then run `python3 tools/domain_viz.py --types <ts> --spec <json> --out <html>` from this skill's directory and open the result.
 

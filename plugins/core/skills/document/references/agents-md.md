@@ -8,19 +8,17 @@ AGENTS.md は、agent が起動時に読む repo の案内である。
 
 テンプレートは `assets/agents-md.md`。
 
-- Story — 書き方と要否の判定は `prd` skill の `references/story-format.md` に従う。プロダクトの story が無い段階（ライブラリ・ツール・PoC 等）なら節ごと省いてよい
-- ディレクトリ構造 — repo と文書の配置を示す。置き場は `prd` skill に従う。
+- Story — 書き方と要否の判定は [story-format](story-format.md) に従う。プロダクトの story が無い段階（ライブラリ・ツール・PoC 等）なら節ごと省いてよい
+- ディレクトリ構造 — repo の配置を示す。
 - セットアップ — mise + 起動・ビルド・テスト・lint コマンド
 - 技術スタック — 言語・フレームワーク・主要ライブラリ
-- Skills — `.agents/skills/` や `docs/` への参照を「いつ load するか」の trigger として 1 行ずつ
+- Skills — `.agents/skills/` への参照を「いつ load するか」の trigger として 1 行ずつ
 
-文書の配置は `{docs|.agent}/prd/` までを示す。
-`docs/` は共有文書として Git で管理する。`.agent/` は個人メモとして Git の管理対象から外す。
-選んだ方を描く。dir 内の構造（topic・連番などの命名）は各 dir の `README.md` に書き、AGENTS.md には重複させない。
+repo に `docs/` は作らない。PRD・設計書は Artifact に書く（[SKILL.md の置き場](../SKILL.md#置き場)）。
 
 ## index としての規約
 
-- 詳細（知見・ハマりどころ・手順書）を本文に溜めない。置き場は `.agents/skills/<topic>/` または `docs/` に作り、AGENTS.md には load trigger の 1 行だけ書く
+- 詳細（知見・ハマりどころ・手順書）を本文に溜めない。手順・ハマりどころは `.agents/skills/<topic>/`、repo の外にも効く前提は home の wiki に置き、AGENTS.md には load trigger の 1 行だけ書く
 - skill を新設・追記して自動発火しないものは、ここに trigger を足す。description の発火語で自動発火する skill には index 不要
 - ディレクトリ・コマンド・技術スタックが変わったら、AGENTS.md も同時に更新する。
 
