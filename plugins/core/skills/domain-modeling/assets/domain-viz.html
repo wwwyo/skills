@@ -29,7 +29,7 @@ b,strong{font-weight:600}
 .tbox.root>.th{background:var(--accent-tint);color:var(--accent-ink)}
 .badge{display:inline-block;vertical-align:1px;background:var(--accent);color:#fff;border-radius:4px;font-size:12px;font-weight:600;line-height:20px;padding:0 6px}
 .bn{font-weight:400;font-size:13px;color:var(--muted)}
-.tbox.root>.th .bn{color:var(--accent-ink);opacity:.8}
+.tbox.root>.th .bn{color:var(--accent-ink)}
 .tbox table{border-collapse:collapse;width:100%;font-size:14px}
 .tbox tr+tr>td{border-top:1px solid var(--line)}
 .tbox td{padding:8px 12px;vertical-align:top;line-height:1.6}
@@ -70,7 +70,7 @@ h3[id]{margin-top:48px}
   main{padding:16px 16px 64px} nav{margin:16px -16px 0;padding:8px 16px}
   .card{padding:16px} .tbox{flex-basis:100%}
   .tbox tr{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;padding:8px 12px}
-  .tbox td{padding:0;border:0!important}.tbox td.f{max-width:none;min-width:0}.tbox tr+tr{border-top:1px solid var(--line)}.tbox td.t{min-width:0;width:auto}.tbox td.n{grid-column:1/-1}
+  .tbox td{padding:0;border:0!important}.tbox td.f{max-width:none;min-width:0;width:auto}.tbox tr+tr{border-top:1px solid var(--line)}.tbox td.t{min-width:0;width:auto}.tbox td.n{grid-column:1/-1}
   tr.nest{display:block!important}tr.nest>td{display:block;padding:4px 0 8px 12px}
 }
 </style></head><body><main id="app"></main>
@@ -228,9 +228,10 @@ if(DOC){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" integrity="sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr" crossorigin="anonymous"></script>
 <script>
+const narrow=innerWidth<=600;
 mermaid.initialize({startOnLoad:false,theme:"base",
   themeVariables:{fontFamily:getComputedStyle(document.body).fontFamily,fontSize:"14px",primaryColor:"#ffffff",primaryBorderColor:"#8a958f",primaryTextColor:"#1c2420",lineColor:"#8a958f",secondaryColor:"#f2f5f3",tertiaryColor:"#f7f8f7",clusterBkg:"#f7f8f7",clusterBorder:"#cdd5d0",edgeLabelBackground:"#ffffff",attributeBackgroundColorOdd:"#ffffff",attributeBackgroundColorEven:"#f7f8f7"},
-  flowchart:{useMaxWidth:false,padding:12,nodeSpacing:40,rankSpacing:48,htmlLabels:true},er:{useMaxWidth:false,fontSize:13,entityPadding:12}});
+  flowchart:{useMaxWidth:narrow,padding:12,nodeSpacing:40,rankSpacing:48,htmlLabels:true},er:{useMaxWidth:narrow,fontSize:13,entityPadding:12}});
 mermaid.run().then(()=>{
   document.querySelectorAll('pre.mermaid svg g.node.rootnode').forEach(g=>{g.querySelectorAll('rect,polygon,path').forEach(r=>{r.style.fill='#2f7d4f';r.style.stroke='#23613c'});g.querySelectorAll('span,div,p,text,tspan').forEach(t=>{t.style.color='#fff';t.style.fill='#fff'})});
   document.querySelectorAll('pre.mermaid svg g[id^="entity-"]').forEach(g=>{
