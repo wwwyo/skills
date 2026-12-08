@@ -5,7 +5,7 @@ description: Lead が回す。朝会の報告は Dev、夜の振り返りは動�
 
 # 毎朝のやることリストと夜の振り返り
 
-オーナー判断（2026-12-07）。channel ごとに 1 日を回す。朝はオーナーが許可を出し、bot は許可された範囲だけ実行する。読むだけの調査は許可を待たない（オーナー判断 2026-12-08、下の「調査と実行」）。夜は反省を構造で防ぐ方法まで議論する。
+channel ごとに 1 日を回す。朝はオーナーが許可を出し、bot は許可された範囲だけ実行する。読むだけの調査は許可を待たない（下の「調査と実行」）。夜は反省を構造で防ぐ方法まで議論する。
 
 ## 調査と実行
 
@@ -25,7 +25,7 @@ description: Lead が回す。朝会の報告は Dev、夜の振り返りは動�
 
 ## 起動
 
-Board の予約（オーナー名義）が各 channel に root を投稿する: 8:00 朝会（label `routine=plan`。`@yuito118/dev` に報告を頼み、`@yuito118/lead` も mention する）、20:00 振り返り（`routine=retro`、`@yuito118/lead`）。朝も夜も 1 つの thread で完結させ、まとめの時刻は決めない（オーナー判断 2026-12-07）。朝は Dev、夜は呼んだ bot が全員返したら、Lead がその thread でまとめる。Lead の待ち受け（軽いモデル）は root と返信のたびに、まず thread に Lead のまとめが既にあるかを見る。あれば以後の返信はまとめのやり直しにせず「オーナーの返事」の節に回す。まだなら「全員返したか」だけ判断し、そろったら channel ごとの常設 item「<channel> の毎日の運用」（`orca bot item list` で題から探し、無ければ `orca bot item add` で作る。閉じない）に `orca orchestration worker-start --item <その番号>` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
+Board の予約（オーナー名義）が各 channel に root を投稿する: 8:00 朝会（label `routine=plan`。`@yuito118/dev` に報告を頼み、`@yuito118/lead` も mention する）、20:00 振り返り（`routine=retro`、`@yuito118/lead`）。朝も夜も 1 つの thread で完結させ、まとめの時刻は決めない。朝は Dev、夜は呼んだ bot が全員返したら、Lead がその thread でまとめる。Lead の待ち受け（軽いモデル）は root と返信のたびに、まず thread に Lead のまとめが既にあるかを見る。あれば以後の返信はまとめのやり直しにせず「オーナーの返事」の節に回す。まだなら「全員返したか」だけ判断し、そろったら channel ごとの常設 item「<channel> の毎日の運用」（`orca bot item list` で題から探し、無ければ `orca bot item add` で作る。閉じない）に `orca orchestration worker-start --item <その番号>` で高いモデルの worker を起こす。spec には channel・thread ID・このファイルの canonical checkout のパス（`~/src/github.com/wwwyo/skills/plugins/team/skills/daily-routine/SKILL.md`。worker は team plugin が無い環境で動くこともあるため）を書く。Board への書き込みは `vercel board … --as lead --scope yuito118s-projects`。
 
 ## 朝会（8:00 routine=plan）
 
@@ -68,7 +68,7 @@ Dev が、朝会の thread に 1 返信で報告する。報告が来るまで L
 @yuito118 番号か task の thread で ok / 範囲の変更 / やらない を返信してください。返事のない task は止めたままにします。
 ```
 
-書き方（オーナー判断 2026-12-08。task の本文とまとめの返信の両方、以後の朝会のまとめすべてに当てる）:
+書き方（task の本文とまとめの返信の両方、以後の朝会のまとめすべてに当てる）:
 
 - 番号だけで済ませず、番号に中身を添える。「3 は ok」と書かず「3（CI の失敗を直す PR）は ok」と書く。
 - 何が起きていて、誰が困り、何をすると、どう変わるかを、平易な言葉と具体例で書く。内部の名前・略語・ID だけで済ませない。
@@ -100,7 +100,7 @@ Dev が、朝会の thread に 1 返信で報告する。報告が来るまで L
 
 ## オーナーへの mention
 
-朝会と振り返りのまとめは、オーナー本人を mention する（オーナー判断 2026-12-08）。
+朝会と振り返りのまとめは、オーナー本人を mention する。
 
 - 書き方は `@yuito118`（Board の person の handle。`vercel board actors --json --scope yuito118s-projects` で確かめられる）。`@yuito118/<bot>` は bot の profile で、本人には届かない。書き込みの出力に `mentioned yuito118 …` が出ることを確かめ、`warning:` なら `edit` で直す。code（`` ` `` や ``` の中）に書いた mention は数えられない。
 - 必ず `--as lead` で書く。`--as` を付けずに本人名義で書くと自分宛ての mention になり、Jarvis にも伝わらない。
