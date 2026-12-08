@@ -40,4 +40,4 @@ Core actions:
 
 ## 変えるとき
 
-story は最も変わりにくい artifact。機能は story の周りで動き、story は機能に合わせて曲げない。変えるのは pivot で、一方通行の決定として ADR に残す。
+story は最も変わりにくい artifact。機能は story の周りで動き、story は機能に合わせて曲げない。変えるのは pivot で、一方通行の決定として理由を PR 本文と commit message に残す。

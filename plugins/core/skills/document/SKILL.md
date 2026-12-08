@@ -1,11 +1,11 @@
 ---
 name: document
-description: ドキュメント作成を支援する簡潔な共同執筆ワークフロー。README・設計書・ADR（Architecture Decision Record）・提案書・技術仕様・事後分析などの作成、既存ドキュメントの改善・要約・再構成時に使う。「READMEを書く」「READMEを改善」「ドキュメントを書く」「提案書を作る」「仕様書を書く」「設計書を書く」「ADRを書く」「ADRを更新」「設計判断を記録」などの依頼で起動。
+description: ドキュメント作成を支援する簡潔な共同執筆ワークフロー。README・設計書・提案書・技術仕様・事後分析などの作成、既存ドキュメントの改善・要約・再構成時に使う。「READMEを書く」「READMEを改善」「ドキュメントを書く」「提案書を作る」「仕様書を書く」「設計書を書く」などの依頼で起動。
 ---
 
 # ドキュメント共同作成
 
-README、設計書、ADR、提案書、技術仕様、意思決定文書などを作るときに使う。
+README、設計書、提案書、技術仕様などを作るときに使う。判断の理由は PR 本文と commit message に残す。
 
 ## 基本方針
 
@@ -64,11 +64,10 @@ README、設計書、ADR、提案書、技術仕様、意思決定文書など�
 ### 2. フォーマットを選ぶ
 
 定義済みの形式が合うなら使う。着手前に、対応するテンプレートとガイドラインを読む。
-ADR は `references/adr-format.md` に両方を含む。他の形式は `assets/` と `references/` の両方を読む。
+`assets/` と `references/` の両方を読む。
 記憶や既存文書だけを基に構成を決めない。
 
 - DesignDoc: テンプレート `assets/design-doc.md` ／ ガイドライン `references/design-doc.md`
-- ADR（設計判断の記録）: [references/adr-format.md](references/adr-format.md)（テンプレートを含む）
 - README: テンプレート `assets/readme.md` ／ ガイドライン `references/readme.md`
 - PRD: `prd` スキルを参照
 - AGENTS.md（repo 起動時 index）: テンプレート `assets/agents-md.md` ／ ガイドライン `references/agents-md.md`
