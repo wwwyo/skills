@@ -19,6 +19,7 @@ README、PRD、設計書、提案書、技術仕様などを作るときに使�
 
 PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai の Artifact に書く。文章と表だけなら編集できる Claude Doc、図や試作品を含むなら HTML の Artifact にする。Artifact は作った人だけに見える状態で始まる。
 
+- オーナーに見せる前に、新しい subagent に元の依頼と文書だけを渡してレビューさせ、妥当な指摘を直す。見せるときは、レビューで直した点を 1 行添える
 - 直すときは同じ Artifact に新しい版を出し、リンクを変えない
 - リンクは、関係する PR 本文と home の wiki の PJ ページに残す
 - Artifact を作る tool が無い環境では、gitignore された `.agent/<種類>/<topic>/`（PRD なら `.agent/prd/<topic>/prd.md`）に Markdown で書き、Artifact に移す必要があることを報告に書く
