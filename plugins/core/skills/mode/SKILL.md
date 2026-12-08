@@ -24,6 +24,7 @@ The remaining triggers live only here:
 - A number you measured → **benchmark-checklist**.
 - Reviewing a PR → the **Review** playbook. PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
+- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document, not your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
 
 ## Principles
 

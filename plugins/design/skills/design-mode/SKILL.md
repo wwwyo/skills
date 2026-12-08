@@ -14,6 +14,7 @@ design plugin の入口。design 系の skill（unslop・design-md・emil 系・
 - 動きは「そもそも動かすべきか」から決める。`prefers-reduced-motion` を必ず扱う
 - ライブラリを足す前に **pick-ui-library** を見る
 - オーナーとすり合わせる画面案・試作は Artifact で出す（作り方と Artifact の tool が無いときは `prototype.md`）。pencil は .pen を扱うときだけ使い、使う前に `claude mcp list` で `plugin:design:pencil` の接続を確かめる（繋がらなければオーナーに再開を頼む）
+- オーナーに見せる案と計画（試作の案、動きの改善計画）は、見せる前に新しい subagent にレビューさせる。元の依頼と成果物（Artifact の URL かスクリーンショット、計画）だけを渡し、自分の推しと理由は渡さない。妥当な指摘を直してから、直した点を 1 行添えて見せる
 
 ## playbook
 

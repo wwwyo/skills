@@ -22,3 +22,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Lead の pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込んだ（2026-12-07、ユーザー判断）。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
 - Review playbook の repository rules で読むのは AGENTS.md と CLAUDE.md だけにする（2026-12-08、ユーザー判断: 判断の理由は commit と PR から辿る）
 - 設計だけを頼まれたら、設計は document の Design Doc の形式で Artifact に出す（2026-12-08、ユーザー判断）。形式は document へのリンクで渡し、mode に書き写さない
+- 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる（2026-12-08、ユーザー判断）。Non-negotiables に置き、Feature の設計だけの流れと Multi-phase plan からそこを指す
