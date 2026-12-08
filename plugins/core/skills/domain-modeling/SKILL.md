@@ -44,7 +44,7 @@ The Glossary should be totally devoid of implementation details. Do not treat it
 
 ### Leave decisions in the PR
 
-Do not write ADRs or other decision files. When a hard-to-reverse decision is made, carry its reason and the rejected alternatives into the description and the commit message of the first PR that implements it.
+When a hard-to-reverse decision is made, carry its reason and the rejected alternatives into the description and the commit message of the first PR that implements it.
 
 ## Visualize the model
 

@@ -109,7 +109,7 @@ result.jsonだけの削除は途中成果物が残るため拒否する。
 UIはpreviewをOrcaで開き、viewport.js全文を `orca eval --expression` に渡す。
 採点は [grader](vendor/skill-creator/grader.md) に沿い、grading.jsonを各runへ置く。
 実行時の元データは [evaluated-tasks.json](results/evaluated-tasks.json) に固定している。
-現在のtasks.jsonは未使用の発火案を削除したもので、prompt・fixture・assertionsは同じ。
+現在のtasks.jsonは未使用の発火案を削除し、prd のケースで既存の判断の置き場を既存 PRD に替えたもの。それ以外の prompt・fixture・assertions は同じ。保存結果は旧 fixture で評価した記録なので書き換えない。
 
 ## この harness への変更をレビューするとき
 
