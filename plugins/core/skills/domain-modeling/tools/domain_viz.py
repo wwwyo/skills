@@ -122,9 +122,9 @@ def md_to_html(text):
     return "\n".join(out)
 
 
-# The paragraph of `label: value` lines right under the title (担当者, 更新日, 状態) is the doc's
-# bookkeeping. The Artifact keeps its own history, so the page leaves it out.
-DOC_META = re.compile(r"^(#\s+.+\n)\s*\n((?:[^\s#:：|-][^:：\n]{0,15}[:：][ \t]*[^\s。][^。\n]{0,40}\n){2,})(?=\s*\n|\Z)", re.M)
+# 担当者・更新日・状態 under the title are the doc's bookkeeping, which the Artifact's own
+# history already shows, so the page leaves out that paragraph. Only those three keys.
+DOC_META = re.compile(r"^(#\s+.+\n)\s*\n((?:(?:担当者|更新日|状態)[:：].*\n)+)(?=\s*\n|\Z)", re.M)
 
 
 def build_doc(doc_text):

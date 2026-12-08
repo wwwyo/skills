@@ -13,3 +13,4 @@ API 設計も同じ skill で書く。集約から API を起こし（集約 roo
 - 自動で読まれる skill を減らすため、`disable-model-invocation: true` を付けて command only にする。mode の Feature playbook と document からリンクで辿られる
 
 - Design Doc・擬似コード・図は 1 つの Artifact にまとめる（別の Artifact に分けると読む人が行き来し、版もずれる）。生成器は `--doc` で Design Doc の Markdown を受け、目印の行に4部を入れ、擬似コードそのものも同じページに載せる。形式と置き場は document の design-doc と置き場の節へリンクする
+- ページは Design Doc をそのまま描くが、タイトル直下の担当者・更新日・状態だけは出さない（Artifact の履歴が誰がいつ変えたかを持つので、ページの冒頭で読む人の目を取るだけになる）。Markdown には document の形式どおり残す
