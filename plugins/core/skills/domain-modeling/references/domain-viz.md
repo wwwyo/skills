@@ -7,7 +7,7 @@ Four parts, generated from the pseudocode and an optional spec. With `--doc`, th
 | 1. 集約の概要 | roots, what each aggregate owns, ID references between aggregates | pseudocode (+ `overview` in spec) |
 | 2. model の詳細 | each aggregate's types as boxes: PK/FK, optional, union, enum; click a type to expand it in place | pseudocode |
 | 3. table 設計 | DB tables per area as ER boxes: PK/FK/判断 columns, proposed tables | `db` in spec |
-| 4. API 設計 | which endpoint reads (dotted) or changes (solid) which aggregate; per endpoint a box of request, response and error statuses, whose types open in place | pseudocode (`// >>>>>` sections) |
+| 4. API 設計 | which endpoint reads (dotted, Read) or changes (solid, Create / Update / Delete) which aggregate; per endpoint a box of request, response and error statuses, whose types open in place | pseudocode (`// >>>>>` sections) |
 
 ```sh
 python3 tools/domain_viz.py --types model.txt [--spec viz.json] --doc design-doc.md --out design.html

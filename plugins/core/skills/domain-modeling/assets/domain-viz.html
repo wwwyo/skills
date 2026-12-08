@@ -187,7 +187,7 @@ if(DATA.api){
   const API=DATA.api,G=API.groups;
   const total=G.reduce((s,g)=>s+g.endpoints.length,0);
   add(hd(H2,' id="api"',(DATA.db?4:3)+'. API 設計（'+total+' 本）'));
-  add('<p>'+(API.intro?esc(API.intro)+' ':'')+'図は各 API がどの集約を読む（点線）・変える（実線）か。<span class="chip">緑</span>が集約の root。下の箱は API ごとの入出力で、<span class="ref">下線の型</span>を押すとその場で開く。数字の行は返すエラー。★は案。</p>');
+  add('<p>'+(API.intro?esc(API.intro)+' ':'')+'図は各 API がどの集約を Read（点線）・Create / Update / Delete（実線）するか。<span class="chip">緑</span>が集約の root。下の箱は API ごとの入出力で、<span class="ref">下線の型</span>を押すとその場で開く。数字の行は返すエラー。★は案。</p>');
   {
     const ids=new Map();let n=0;const id=k=>{if(!ids.has(k))ids.set(k,'a'+(n++));return ids.get(k)};
     const roots=new Set();let m='flowchart LR\n';
@@ -200,8 +200,9 @@ if(DATA.api){
     for(const r of roots)m+='  '+id('root:'+r)+'["'+mq(r)+'"]:::rootnode\n';
     for(const g of G)for(const e of g.endpoints){
       const k=id(e.method+' '+e.path);
-      for(const r of e.writes)m+='  '+k+' -->|変える| '+id('root:'+r)+'\n';
-      for(const r of e.reads)m+='  '+k+' -.->|読む| '+id('root:'+r)+'\n';
+      const w=e.method==='DELETE'?'Delete':e.method==='POST'&&!e.path.includes(':')?'Create':'Update';
+      for(const r of e.writes)m+='  '+k+' -->|'+w+'| '+id('root:'+r)+'\n';
+      for(const r of e.reads)m+='  '+k+' -.->|Read| '+id('root:'+r)+'\n';
     }
     m+='  classDef rootnode fill:#2f7d4f,color:#fff,stroke:#23613c,stroke-width:1.5px,font-weight:600\n';
     add('<div class="card"><pre class="mermaid">'+esc(m)+'</pre></div>');
