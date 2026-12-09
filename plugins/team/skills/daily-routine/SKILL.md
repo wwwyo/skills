@@ -77,6 +77,7 @@ Dev が、朝会の thread に 1 返信で報告する。報告が来るまで L
 
 ## オーナーの返事
 
+- オーナーの返事は Board でも Slack でもよい。Slack で書いた返事は Board に「<名前> via vboard」で入り、label `orca.owner=slack` が付いていれば本人の返事として扱う（見分け方は [board-orca](../board-orca/SKILL.md) の 6。オーナー判断 2026-12-08）。それ以外の人の返事は、Board でも Slack でも許可にしない。
 - 朝の thread の「1 ok / 3 PR まで / 4 やらない」でも、各 task の thread への返信でもよい。Lead がそれに返すときは番号に中身を添える（「書き方」）。
 - ok の task は block を解き（`tasks unblock <ID> --as lead --scope yuito118s-projects`）、`tasks assign <ID> <bot> --as lead --scope yuito118s-projects` で担当を決め、task の thread で `@yuito118/<bot>` を mention し、許可された範囲を書く。Lead 自身の task は item を作り worker に回す。UI・デザインとマーケの task は Claude Duet が channel の thread で受け持つので、block を解いて許可された範囲を thread に書くだけにし、誰にも assign しない。
 - 「やらない」の task は `tasks cancel <ID> --as lead --scope yuito118s-projects` で止める。返事のない task は blocked のまま翌朝の持ち越しに入れる。黙っていても許可ではない。
