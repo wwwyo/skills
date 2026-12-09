@@ -46,5 +46,5 @@ jobs:
 - **ガード**: `actor == 'dependabot[bot]'` かつ head が同一 repo（fork PR を除外）かつ bun の更新 PR（branch が `dependabot/bun/`）。`pull_request` は PR head の workflow 定義で動くので、github_actions の更新 PR ではこの job の action 自体が差し替わった版で write token を持つ。lockfile の再生成が要るのは bun の PR だけなので、ほかの ecosystem では動かさない
 - **PR の manifest 由来の lifecycle script は実行しない**: write token を持ったまま PR head のコードを checkout するので、install 時に `postinstall` 等を走らせない。`bun install --ignore-scripts` で入れる
 - **lockfile に差分があるときだけ commit & push**: dependabot が lockfile を正しく含めた PR では no-op になる
-- **厳密には防止ではなく自動修復**: PR 直後の `--frozen-lockfile` CI が一度落ちてから、push（synchronize）で再実行されて治る。その一拍の失敗は残る
+- **厳密には防止ではなく自動修復**: PR 直後の `--frozen-lockfile` CI が一度落ちる。`GITHUB_TOKEN` での push は workflow を起動しないので、修復 commit の後に CI は自動では走り直さず、人が re-run する
 - `mise-action` の `version` や不要な tool の除外（参考実装では `env.MISE_DISABLE_TOOLS` で重い tool を省いている）は repo の実情に合わせる
