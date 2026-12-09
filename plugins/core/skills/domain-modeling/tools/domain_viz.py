@@ -50,6 +50,9 @@ def esc(text):
 
 
 INLINE = re.compile(r"`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)")
+# Lines that end a paragraph and are drawn by their own branch. A line that reaches the
+# paragraph branch still starts one, so the branch always consumes at least one line.
+PARA_STOP = re.compile(r"^(#{1,4}\s|```|\||\s*([-*]|\d+\.)\s|\s*<!--)")
 
 
 def md_inline(text):
@@ -71,7 +74,19 @@ def md_inline(text):
 
 
 def md_cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """Split a table row on `|`, except inside inline code (`a | b` is one cell)."""
+    cells, buf, in_code = [], [], False
+    for ch in line.strip().strip("|"):
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+        elif ch == "|" and not in_code:
+            cells.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    cells.append("".join(buf).strip())
+    return cells
 
 
 def md_to_html(text):
@@ -114,8 +129,10 @@ def md_to_html(text):
         elif not line.strip():
             i += 1
         else:
-            para = []
-            while i < len(lines) and lines[i].strip() and not re.match(r"^(#{1,4}\s|```|\||\s*([-*]|\d+\.)\s|\s*<!--)", lines[i]):
+            # A line that is not a table row (no `| ---` separator under it, or an indented `|`)
+            # still belongs to the body, so it starts the paragraph instead of stopping it.
+            para, i = [lines[i].strip()], i + 1
+            while i < len(lines) and lines[i].strip() and not PARA_STOP.match(lines[i]):
                 para.append(lines[i].strip())
                 i += 1
             out.append(f"<p>{'<br>'.join(md_inline(x) for x in para)}</p>")

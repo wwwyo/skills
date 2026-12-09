@@ -20,7 +20,7 @@ Python 3 standard library only. The page loads mermaid (pinned, SRI) from jsDeli
 
 The Design Doc in the [document](../../document/references/design-doc.md) format. Put one `<!-- domain-model -->` line where the four parts go, usually in Design; the tool fails without it. The doc's headings move the model's parts one level down, and the pseudocode itself follows them in a folded block, so the doc does not repeat it. The first `# ` heading is the page title unless the spec sets `title`. The 担当者・更新日・状態 lines right under it stay in the Markdown but not on the page, because the Artifact's history already shows who changed it and when; the rest of the doc is rendered as written.
 
-It renders the Markdown a Design Doc needs: `#`–`####` headings, paragraphs (line breaks kept), `-` and `1.` lists, tables, code fences (a `mermaid` fence becomes a diagram), and inline code, bold, and `http(s)` / `#` links. Raw HTML stays text, and `<!-- -->` comments (the template's guidance) are dropped. Without `--doc` the page is the model alone, for a quick look while the model settles.
+It renders the Markdown a Design Doc needs: `#`–`####` headings, paragraphs (line breaks kept), `-` and `1.` lists, tables, code fences (a `mermaid` fence becomes a diagram), and inline code, bold, and `http(s)` / `#` links. Raw HTML stays text, and `<!-- -->` comments (the template's guidance) are dropped. A `|` line that is not a table row (a table row needs the `| ---` separator under it) is drawn as body text, not as an error. Without `--doc` the page is the model alone, for a quick look while the model settles.
 
 ## Pseudocode (`--types`)
 
