@@ -29,7 +29,7 @@ Board の予約（オーナー名義）が各 channel に root を投稿する: 
 
 ## 朝会（8:00 routine=plan）
 
-Lead の worker が、その channel の repo のインフラ費用と SRE の指標を確かめ、同じ thread に今日の task をまとめる。マーケ施策の状況は扱わない（マーケは Claude Duet が channel の thread で受け持つ）。提案は Lead が全部まとめ、**目的ごとに Board の task として**出す（bot 単位でも、リストの行でもない。Board は 1 thread = 1 task）。
+Lead の worker が、同じ thread に今日の task をまとめる。マーケ施策の状況は扱わない（マーケは Claude Duet が channel の thread で受け持つ）。提案は Lead が全部まとめ、**目的ごとに Board の task として**出す（bot 単位でも、リストの行でもない。Board は 1 thread = 1 task）。
 
 0. **数字を確かめる**: その channel の repo で使っているインフラ（Cloudflare・Vercel・AI の API・GitHub Actions など）の費用（前日・今月の累計・前月比）と、SRE の指標（エラー率・失敗した deploy や CI・遅延・障害）。費用や指標の異常は task の候補にし、まとめを出す前に読むだけで原因を調べ、見立てと対策の提案を出す（「調査と実行」）。調べきれなかったら、何を調べて何が分からないかを書く。確かめられなかった項目は「データなし（理由）」と書く。
 1. **目的** を決める: その channel の home の wiki（project-focus・PJ ページ）にある今の目的・フォーカスから、今日進めるものを 1〜3 個選ぶ。wiki に無ければ repo の状態から推した目的を書き、「wiki に無い」と添える。

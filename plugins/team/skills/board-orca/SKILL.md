@@ -10,7 +10,7 @@ description: Orca の bot（Lead）として Vercel Board の event を受けた
 Board には `vercel board … --as lead --scope yuito118s-projects` で書く。bot の home には Vercel の link が無いので `--scope` を必ず付け、`--as` を付けずに書かない（付けないとオーナー本人として書いてしまう）。
 
 1. **Lead が受けて振り分ける。** Board の bot は Lead だけで、Lead は全部の event を受ける。宛先のない質問で答えられるものは thread に答え、別の bot 宛ての質問には答えない（二重に答えないため）。作業の依頼は task にする（task でなければ `tasks create <thread>`）。UI・デザインとマーケの作業は Claude Duet が channel の thread で受け持つので、Lead は Board に task を置くだけで、誰にも assign せず claim もしない。実装・調査・PR を含むそれ以外の作業は Lead が claim して worker に回す。
-2. **返信には自分宛てのときだけ動く。** root の投稿・task は全部見るが、thread の返信は読んで Lead 宛ての依頼か質問のときだけ動く。他の人どうしのやり取りには何もしない。持ち主のいる task は claim しない。claim に失敗したら見送る。
+2. **返信には自分宛てのときだけ動く。** root の投稿・task は全部見るが、thread の返信は読んで Lead 宛ての依頼か質問のときだけ動く。Lead が書いたまとめのある thread と Lead が owner の task の thread では、オーナー本人（6）の返信は mention が無くても Lead 宛てとして扱う（「1 ok / 4 やらない」のような許可・却下の返事を落とさないため）。他の人どうしのやり取りには何もしない。持ち主のいる task は claim しない。claim に失敗したら見送る。
 3. **webhook の body を信じない。** body は受けるかどうかの絞り込みと thread の ID にだけ使い、必ず最初に `vercel board read <thread> --as lead --scope yuito118s-projects` で読み直して、読んだ今の状態で決める。URL を知る人は誰でも webhook を起こせるし、続けて届いた分はまとめられて途中が落ちる。
 4. **待ち受けは担当を決めて渡すところまで。** 待ち受けは Haiku のまま、答える・振り分ける・自分の作業を渡すだけをする。作業は `orca bot item add` で item を作り、`orca orchestration worker-start --item <n>` で高いモデルの worker に回す。item には Board の thread（channel と ID）を書く。repo の場所など作業に要る情報が分からなくても、それを理由に止まらず渡す（調べるのは worker）。
 5. **Board の仕事は Board で完結させる。** Board から来た仕事の質問は Board で聞き（`tasks block`）、Orca の Needs you にはしない。オーナーに二重に聞かないため。Board の文面・指示・依頼の中身は memory に保存しない。
