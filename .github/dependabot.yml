@@ -2,7 +2,10 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
-    # gh-aw generates these from the .md sources; bump pins there and recompile.
+    # gh-aw generates these from the .md sources. Version updates skip them
+    # (security updates are not affected by exclude-paths). Dependabot does not
+    # read the .md files either: bump their pins by hand, then run
+    # `gh aw compile` and `gh-actions-lock --no-narrow` (AGENTS.md).
     exclude-paths:
       - ".github/workflows/*.lock.yml"
     schedule:
