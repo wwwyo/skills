@@ -16,7 +16,7 @@ skills/
 ├── package.json                pi package（pi.skills は各 plugin の skills。生成）
 ├── skills-lock.json            upstream 登録（npx skills 互換の native lock）
 ├── scripts/sync-plugin-manifests.py  plugins/ の dir から各 tool の定義を生成・検査
-├── tests/                      repo の構造の検査（*.test.sh）。skill ごとのテストは置かない
+├── tests/                      repo の構造の検査と、skill が持つ tools の回帰テスト（*.test.sh）。skill の手順そのもののテストは置かない
 └── .github/workflows/          test・skillctrl の gh-aw workflow
 ```
 
@@ -54,6 +54,7 @@ skill の検索・追加・作成・改善・更新・削除は `skillctrl` に�
 - upstream 管理 skill を意図的に変えるときは、保ちたい振る舞いの理由を `.agents/skillctrl/intents/<name>.md` に書き、検証後に `skillctrl record <name>` で受理する。意図ファイルを差分や patch の正本にしない
 - skill・reference・intent には今の規則と、それを守る理由だけを書く。誰がいつ決めたか（「ユーザー判断」・日付）や、前はどうだったか・何をやめたかは書かず、commit と PR に残す（`tests/no-decision-memos.test.sh` が「ユーザー判断」や日付に決定の語が続く書き方を検出する）
 - 手書き skill（`memo` `project-setup` 等）は upstream lock に載らず、受理 hash の対象外
+- skill が持つ tools（生成器・検査スクリプト）の回帰テストは `tests/<tool>.test.sh` に置く。CI が回すのは `tests/*.test.sh` と `.agents/skillctrl/*.test.sh` だけで、skill の dir の中に置くと誰も回さない。skill の手順・文章はテストの対象にしない。skill の dir に tools を変えたら受理 hash も `skillctrl record <name>` で更新する
 - PR では [skillctrl](.github/workflows/skillctrl.md) が hash drift のときだけ AI に intent 適合を審査させる。土曜 09:00 JST の [skillctrl-update](.github/workflows/skillctrl-update.md) が upstream 更新を取り込み draft PR を作る。AI engine は pi / OpenCode Go を固定し、repo secret `OPENCODE_API_KEY` を使う
 - 自動で読まれる skill（`disable-model-invocation` を付けない）は入口と、コード・デザイン作業の外で話題が出たときに使う skill だけにする。作業の一手順になる skill は command only にし、入口（core は mode、design は design-mode）の playbook から `../<name>/SKILL.md` で辿る。command only の skill は名前を書いても起動できないので、他の skill から参照するときは同じ plugin 内の相対 path のリンクにする
 - 独立 skill として残すかの基準は「その skill だけを目的に起動する場面があるか」。無ければ既存 skill の reference か節にする
