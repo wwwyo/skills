@@ -173,7 +173,7 @@ package ごとに PR を分けると、同じ lockfile の更新が merge のた
 
 生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記するようステップ 12 の handoff に含める。
 
-JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request_target` が必要な理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
+JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request` で動かす理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
 
 #### 10.2. home への登録
 
