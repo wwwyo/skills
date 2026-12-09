@@ -46,6 +46,12 @@ cases = [
      '# T\n\n| 状態 | `注文 | 返品` |\n| --- | --- |\n| 済 | `a | b` |\n\n<!-- domain-model -->\n',
      '<h1>T</h1>\n<table class="resp"><thead><tr><th>状態</th><th><code>注文 | 返品</code></th></tr></thead>'
      '<tbody><tr><td>済</td><td><code>a | b</code></td></tr></tbody></table>'),
+    # A code span nothing closes is not a cell boundary either: fall back to splitting every `|`
+    # instead of swallowing the rest of the row into one cell.
+    ('unclosed inline code',
+     '# T\n\n| 見出し |\n| --- |\n| a` | b |\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<table class="resp"><thead><tr><th>見出し</th></tr></thead>'
+     '<tbody><tr><td>a`</td><td>b</td></tr></tbody></table>'),
 ]
 
 errors = []

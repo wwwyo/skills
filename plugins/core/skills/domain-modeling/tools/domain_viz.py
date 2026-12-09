@@ -76,7 +76,8 @@ def md_inline(text):
 def md_cells(line):
     """Split a table row on `|`, except inside inline code (`a | b` is one cell)."""
     cells, buf, in_code = [], [], False
-    for ch in line.strip().strip("|"):
+    body = line.strip().strip("|")
+    for ch in body:
         if ch == "`":
             in_code = not in_code
             buf.append(ch)
@@ -85,6 +86,8 @@ def md_cells(line):
             buf = []
         else:
             buf.append(ch)
+    if in_code:  # an unclosed code span: split every `|` rather than swallowing the row
+        return [c.strip() for c in body.split("|")]
     cells.append("".join(buf).strip())
     return cells
 
