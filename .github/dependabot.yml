@@ -2,6 +2,9 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: "/"
+    # gh-aw generates these from the .md sources; bump pins there and recompile.
+    exclude-paths:
+      - ".github/workflows/*.lock.yml"
     schedule:
       interval: weekly
     cooldown:
