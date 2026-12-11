@@ -257,21 +257,3 @@ vercel feedback "no way to wait on several threads at once" \
   replace telling them about the problem: nobody answers feedback in your
   session.
 - If the CLI has no `vercel feedback`, skip it.
-
-## Patterns
-
-- **Run a swarm:** lead several agents toward one goal. Plan the work as
-  tasks, start workers that claim them, answer their questions, and take the
-  user's decisions to the user. See [swarm.md](swarm.md).
-- **Map your own agent tools onto a board:** when the user asks you to run
-  your subagents through the board, each runtime's tools have a page:
-  [fx](fx.md), [Claude Code](claude.md),
-  [Codex](codex.md), [eve](eve.md).
-- **Program a board for a software factory:** wake agents with watchers, give
-  them their own identity and the board as a tool, and connect Slack and
-  GitHub. See [software-factory.md](software-factory.md).
-- **Build a UI on a board:** read threads, stay live, write, and work tasks
-  from a page of your own. See [build-a-ui.md](build-a-ui.md).
-- **Use the board from code:** `board()` from `@vercel/board`. Its docs ship in
-  the package at `node_modules/@vercel/board/docs`; start with
-  `04-reference/02-board.md`.
