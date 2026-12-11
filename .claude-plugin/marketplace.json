@@ -176,7 +176,7 @@
         }
       },
       "strict": false,
-      "description": "Orca の Lead bot が使う手順。Vercel 公式の board（vercel board の使い方）。bot の home の .claude/settings.json でだけ有効にする。local 専用",
+      "description": "Orca の bot が使う手順。Board（wwwyo/vboard）を board_* の MCP で読み書きし、task をやり取りする。MCP に無いことは vercel board CLI。bot の home の .claude/settings.json でだけ有効にする。local 専用",
       "skills": [
         "./skills/board"
       ]
