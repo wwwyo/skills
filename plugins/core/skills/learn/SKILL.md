@@ -252,7 +252,7 @@ A reply starts with `# Re: <page title>` and lists `Decisions`, `Comments` and `
 ## 7. Explainer videos (am video, 3Blue1Brown style)
 
 ユーザーが動画を明示的に依頼した場合だけ、この動画生成を使う。形式未指定の通常の解説は第2節のHTML図解シートを使う。
-音声を作る前に [media-generation の音声生成手順](../media-generation/references/audio-generation.md) を読む。モデル・話者・認証・日本語の読み分け・失敗時の扱いはその手順を正本とし、このskillに複製しない。
+音声を作る前に [references/narration.md](references/narration.md) を読む。話者・認証・感情タグ・日本語の読み分け・失敗時の扱いはその手順に従う。
 各ナレーションをWAVで生成し、実際の音声長で図の段階表示と字幕を同期する。
 HTMLだけ、文章だけ、無音の指定があれば、その指定を優先する。音声が生成できなければ理由を報告し、音声付きとして完成扱いしない。
 
@@ -285,7 +285,7 @@ AM_EOF
 - 3–6 scenes per video, one or two sentences per narration line.
 - ナレーションは相手に話しかける言葉で書く。「ここを見てください」「では、どうなるでしょう」「別の例で考えてみましょう」のように話をつなぎ、登場人物の台詞にはかぎ括弧を付ける。「クライアントは接続を要求するためにSYNパケットを送信する」のような手順書調を避け、「まず、クライアントが接続したいと伝えます」のように話す。文の長さはSTE検査の対象になる。
 - The look follows the theme in the settings by default (usually the blueprint drawing style). When the user wants "that dark 3b1b style", write `theme: 3b1b` in the frontmatter.
-- 音声の呼び出しは上の `--voice fish` を使う。無音指定は `--voice off`。設定の詳細は [media-generation の音声生成手順](../media-generation/references/audio-generation.md)、CLIの引数は `am help video` で確認する。
+- 音声の呼び出しは上の `--voice fish` を使う。無音指定は `--voice off`。設定の詳細は [references/narration.md](references/narration.md)、CLIの引数は `am help video` で確認する。
 - The output is a single-file player page under `~/.answer-me-with-html/videos/` (audio embedded). When the user wants a video file, add `--mp4`; this needs Chrome, ffmpeg and Node.js 22+ on the machine. The CLI uses libx264 when available, otherwise h264_videotoolbox on macOS (8 Mbps), without installing extra libraries. `--webm` encodes VP9 + Opus in the page without ffmpeg. Export speed depends on the machine.
 - Full syntax: `am help video`. In the terminal, reply with one sentence plus the player page path (and the MP4 path).
 

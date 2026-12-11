@@ -11,6 +11,7 @@
     "./skills/animate",
     "./skills/animation-performance",
     "./skills/apple-design",
+    "./skills/audio-generation",
     "./skills/break-ui",
     "./skills/choreograph",
     "./skills/design-md",
@@ -18,6 +19,7 @@
     "./skills/emil-design-eng",
     "./skills/find-animation-opportunities",
     "./skills/gestures",
+    "./skills/image-generation",
     "./skills/improve-animations",
     "./skills/mobile-native",
     "./skills/pick-ui-library",
@@ -36,6 +38,7 @@
     "./skills/threejs-react-three-fiber",
     "./skills/threejs-shaders",
     "./skills/threejs-textures",
-    "./skills/unslop"
+    "./skills/unslop",
+    "./skills/video-generation"
   ]
 }

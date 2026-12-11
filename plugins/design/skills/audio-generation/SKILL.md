@@ -1,6 +1,12 @@
+---
+name: audio-generation
+description: "読み上げ音声・ナレーションを Fish Audio で生成する。モデル・話者・認証・感情や話し方のタグ・日本語の読み分け・失敗時の扱いの正本。"
+disable-model-invocation: true
+---
+
 # Audio generation — 読み上げ・ナレーション
 
-入口は [SKILL.md](../SKILL.md) の Audio 節。音声生成の運用仕様はこのファイルを正本とし、`learn` などの呼び出し側は参照する。
+実課金・素材アップロード・実生成は、オーナーが明示的に許可するまで行わない。それまでの検証は `--help`・dry-run・公開 schema の読解で行う。
 
 ## モデルと話者
 
@@ -66,23 +72,3 @@ ElevenLabs:
 ## 日本語の読み分けと確認
 
 日本語では表示用の原稿とTTS用の読みを分ける。字幕には漢字・正式な識別子を残し、読みは文脈に合わせたかな表記にする。読みを直したら音声を再生成し、試聴で発音・数字・間を確認する。
-
-## learn の動画から使う
-
-教材の構成・動画生成コマンド・図と字幕の同期は [learn の動画生成](../../learn/SKILL.md#6-explainer-videos-am-video-3blue1brown-style) に従う。`am` CLIのパスは `learn/SKILL.md` と同じdirの `scripts/am.mjs` を解決し、呼び出し元skillの `CLAUDE_SKILL_DIR` を流用しない。
-
-- `am video` は `--voice fish` を明示する。既定もFish Audioで、`auto` はその別名。無音指定は `--voice off`。
-- モデル名はCLIが固定ヘッダーで指定する。CLIの引数は `am help video` で確認する。
-- 各ナレーションはWAVで生成する。動画側は実際の音声長を使って同期する。
-
-`FISH_TTS_READINGS_FILE` にJSONファイルのパスを渡すと、字幕を保ったまま読みだけをFish Audioへ送る。JSONは各ナレーションの表示テキストをキー、読み上げテキストを値にする:
-
-```json
-{"冪等キーで重複を防ぐ。":"[calm] べきとうキーで、[emphasis] ちょうふくをふせぐ。"}
-```
-
-全ナレーション分を用意し、フォーカス指定の `[名前]` は角括弧を外してキーにする。読みを直したら音声を再生成し、試聴で発音・間を確認する。
-
-**Fishの感情タグはJSONの値（読み上げ専用テキスト）に入れる。** `> [happy] ...` のように動画の表示原稿へ直接書くと、`am` は角括弧をカメラのフォーカス指定として解釈する。TTS用テキストでは角括弧だけが外れて `happy` が残り、字幕にもタグ名が表示される。表示原稿とJSONのキーには感情タグを入れない。読み上げ専用テキストならタグが保持され、字幕にも出ない。タグを変更すると音声キャッシュも更新される。
-
-ElevenLabsを明示的に使う場合、`am video --voice elevenlabs` は `ELEVENLABS_MODEL_ID` でモデルを指定できる（現行CLIの既定は `eleven_v4_turbo`）、話者は `ELEVENLABS_VOICE_ID`。ただし現行CLIの `FISH_TTS_READINGS_FILE` はFish専用で、ElevenLabsにはタグを保った読み上げ専用テキストを渡す経路がない。`am video` にタグを直接書けば有効になると案内しない。ElevenLabs APIへ直接渡す音声原稿では上のタグを使えるが、`learn` の動画で字幕と分けて使うにはCLI側の対応が必要。

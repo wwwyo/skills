@@ -21,13 +21,15 @@ from openai import OpenAI
 # Configuration
 MAX_INPUT_IMAGES = 3
 DEFAULT_MODEL = "google/gemini-3.1-flash-lite-image"
-QUALITY_MODEL = "google/gemini-3.1-flash-image"
+QUALITY_MODEL = "google/gemini-nano-banana-3"
 
 # Resolution support is per-model and the API only reports it as a 400 at
 # request time, so mirror it here to fail fast with an actionable message.
 # Unlisted models skip validation and let the API decide.
 MODEL_RESOLUTIONS = {
     "google/gemini-3.1-flash-lite-image": {"1K"},
+    "google/gemini-nano-banana-3": {"1K", "2K", "4K"},
+    "google/gemini-nano-banana-2.1": {"1K", "2K", "4K"},
     "google/gemini-3.1-flash-image": {"1K", "2K"},
     "google/gemini-3.1-flash-image-preview": {"1K", "2K", "4K"},
     "google/gemini-3-pro-image": {"1K", "2K", "4K"},

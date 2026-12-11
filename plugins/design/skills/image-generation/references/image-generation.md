@@ -67,12 +67,12 @@ uv run {baseDir}/scripts/generate_image.py \
 
 Default to the cheapest model. Only step up when the user asks for quality or the default result is not good enough.
 
-| `--model`                            | Price (prompt / completion per 1M) | Resolutions | When            |
-| ------------------------------------ | ---------------------------------- | ----------- | --------------- |
-| `google/gemini-3.1-flash-lite-image` | $0.25 / $1.5                       | 1K          | Default         |
-| `google/gemini-3.1-flash-image`      | $0.50 / $3.0                       | 1K, 2K      | Quality matters |
+| `--model`                            | Price (input / image output per 1M) | Resolutions  | When            |
+| ------------------------------------ | ----------------------------------- | ------------ | --------------- |
+| `google/gemini-3.1-flash-lite-image` | $0.25 / $30                         | 1K           | Default         |
+| `google/gemini-nano-banana-3`        | $1.50 / $30                         | 1K, 2K, 4K   | Quality matters, or 2K/4K |
 
-Other OpenRouter image models can be passed to `--model` as-is. `google/gemini-3-pro-image` is the only one that reaches 4K, at $2.0 / $12.0.
+Other OpenRouter image models can be passed to `--model` as-is. `google/gemini-3.1-flash-image`（Nano Banana 2）は image output が $60、`google/gemini-3-pro-image`（Nano Banana Pro）は $120 と高く、どちらも Nano Banana 3 が後継にあたる。
 
 価格は変動する。実行前に [OpenRouter の model ページ](https://openrouter.ai/models) で単価を確認する（確認日を添える）。この経路は価格優先 — 既定は最安モデル。
 
