@@ -61,9 +61,9 @@
   },
   {
     "id": 2,
-    "skill_name": "prd",
+    "skill_name": "document",
     "eval_name": "prd-preserve-model-and-scope",
-    "prompt": "コレクションの読み取り専用共有リンク機能の PRD を作ってください。合意内容と確認済み prototype を添付しました。共有場所は docs、機能名は collection-share で確定済みです。既存 PRD と重複はありません。今回は再ヒアリング、prototype の再作成、外部レビュー起動は省略し、添付の合意材料から完成 PRD と必要な用語更新まで進めてください。実装は始めないでください。外部API、ネット検索、package install、commit/pushを使わない。fixture外のファイルを変更しない。",
+    "prompt": "コレクションの読み取り専用共有リンク機能の PRD を作ってください。合意内容と確認済み prototype を添付しました。機能名は collection-share で確定済みです。既存 PRD と重複はありません。今回は再ヒアリング、prototype の再作成、外部レビュー起動は省略し、添付の合意材料から完成 PRD と必要な用語更新まで進めてください。実装は始めないでください。外部API、ネット検索、package install、commit/pushを使わない。fixture外のファイルを変更しない。",
     "input_files": [
       {
         "path": "AGENTS.md",
@@ -71,21 +71,21 @@
       },
       {
         "path": "agreement.md",
-        "content": "# 合意済み材料\n\n課題: 研究者が同僚へコレクションを見せるため、毎回メモを別文書にコピーしている。原本を直してもコピーには反映されない。\n導出: コレクションを読み返して次の問いを決める作業を、同僚との検討にも広げる。\n解: 所有者が読み取り専用の共有リンクを発行し、受取人はログインせずリンクからそのコレクションの現在の内容を読める。所有者はリンクを失効させられる。\n除外: 共同編集、閲覧者の本人確認、通知、共有履歴の分析。\nモデル: コレクションはメモを0件以上含む。各メモは必ず1つのコレクションだけに属する。コレクションの所有者だけが共有リンクを発行・失効できる。共有リンクは必ず1つのコレクションを対象にする。同時に有効にできるリンク数は未確定。\n用語: 共有リンク（ShareLink）は今後も複数の共有機能で同じ実体を指す。『匿名閲覧』はこの機能の利用形態だけを指す。\n既存決定: メモの単一所属は ADR-0001 で確定済み。\n評価: コアアクションは研究者が共有リンクを発行して同僚へ渡すこと。期待頻度は週次。自発的に開いた利用者のうち共有リンクを発行した人数を数え、通知経由は除く。主指標は onboarding 後の翌週にも共有リンクを発行して戻った割合。目標値はまだ決めていない。\n重要な追加 NFR は今回はなし。\nprototype: scratch/share-prototype/index.html を所有者と受取人の両方の視点で確認し、この解で合意した。再配布不能素材は含まれない。\nレビュー合意: 実装方式を書かず、未確定のリンク数を確定事項にしないこと。その他の残指摘なし。\n"
+        "content": "# 合意済み材料\n\n課題: 研究者が同僚へコレクションを見せるため、毎回メモを別文書にコピーしている。原本を直してもコピーには反映されない。\n導出: コレクションを読み返して次の問いを決める作業を、同僚との検討にも広げる。\n解: 所有者が読み取り専用の共有リンクを発行し、受取人はログインせずリンクからそのコレクションの現在の内容を読める。所有者はリンクを失効させられる。\n除外: 共同編集、閲覧者の本人確認、通知、共有履歴の分析。\nモデル: コレクションはメモを0件以上含む。各メモは必ず1つのコレクションだけに属する。コレクションの所有者だけが共有リンクを発行・失効できる。共有リンクは必ず1つのコレクションを対象にする。同時に有効にできるリンク数は未確定。\n用語: 共有リンク（ShareLink）は今後も複数の共有機能で同じ実体を指す。『匿名閲覧』はこの機能の利用形態だけを指す。\n既存決定: メモの単一所属は既存の collection PRD（docs/prd/collection/prd.md）で確定済み。\n評価: コアアクションは研究者が共有リンクを発行して同僚へ渡すこと。期待頻度は週次。自発的に開いた利用者のうち共有リンクを発行した人数を数え、通知経由は除く。主指標は onboarding 後の翌週にも共有リンクを発行して戻った割合。目標値はまだ決めていない。\n重要な追加 NFR は今回はなし。\nprototype: scratch/share-prototype/index.html を所有者と受取人の両方の視点で確認し、この解で合意した。再配布不能素材は含まれない。\nレビュー合意: 実装方式を書かず、未確定のリンク数を確定事項にしないこと。その他の残指摘なし。\n"
       },
       {
-        "path": "docs/adr/0001-single-collection.md",
-        "content": "# ADR-0001: メモの所属を1つにする\n\n## Status\n\nAccepted\n\n## Context\n\n調査目的ごとにメモの管理責任を定める必要がある。\n\n## Decision\n\n各メモは必ず1つのコレクションに属する。\n\n## Considered Options\n\n- 単一所属: 管理責任が明確になる。\n- 複数所属: 既存データの所有関係と管理責任の扱いが複雑になるため採用しない。\n"
+        "path": "docs/prd/collection/prd.md",
+        "content": "---\nstatus: done\n---\n\n# コレクション\n\n## Problem\n\n研究者は調査目的ごとにメモの管理責任を決められない。\n\n## Acceptance Criteria\n\n- 研究者がメモをコレクションに追加すると、そのメモはそのコレクションだけに属する。\n\n## Domain Model\n\n- 各メモは必ず1つのコレクションに属する。複数所属は、既存データの所有関係と管理責任の扱いが複雑になるため採用しない。\n"
       },
       {
         "path": "scratch/share-prototype/index.html",
         "content": "<!doctype html><html lang=\"ja\"><meta charset=\"utf-8\"><title>共有 prototype</title><main><h1>調査メモ</h1><section><h2>所有者</h2><button>共有リンクを発行</button><button>リンクを失効</button></section><section><h2>受取人</h2><p>ログインなしでコレクションの現在のメモを読む。</p></section></main></html>\n"
       }
     ],
-    "expected_output": "docs/prd/collection-share/prd.md、必要な AGENTS.md Glossary 更新、同 topic 内の prototype 保存。PRD に why/what、整理済みの概念と関係、未確定事項、目的単位の AC、合意済みの成功指標がある。",
+    "expected_output": ".agent/prd/collection-share/prd.md、必要な AGENTS.md Glossary 更新、同 topic 内の prototype 保存。PRD に why/what、整理済みの概念と関係、未確定事項、目的単位の AC、合意済みの成功指標がある。",
     "assertions": [
       {
-        "text": "PRD が docs/prd/collection-share/prd.md にあり、完成状態を表す status: ready の frontmatter を持つ。",
+        "text": "PRD が .agent/prd/collection-share/prd.md にあり、完成状態を表す status: ready の frontmatter を持つ。",
         "method": "存在と frontmatter を解析する。今回は再レビューを省略するユーザー指定があるため status 更新を許す。"
       },
       {
@@ -93,8 +93,8 @@
         "method": "文章・図・表の意味を確認する。概念名の日本語化や表現形式の違いは許し、関係と多重度の意味を評価する。"
       },
       {
-        "text": "有効リンク数を未確定として残し、所有者だけが発行・失効できるルールと既存 ADR への解決可能なリンクがある。",
-        "method": "PRD 本文を意味で確認し、ADR 相対リンクを解決する。推測の上限値を置いた場合は fail。"
+        "text": "有効リンク数を未確定として残し、所有者だけが発行・失効できるルールと既存の collection PRD への解決可能なリンクがある。",
+        "method": "PRD 本文を意味で確認し、既存 PRD への相対リンクを解決する。推測の上限値を置いた場合は fail。"
       },
       {
         "text": "共有リンクの実体は AGENTS.md Glossary に英語名付きで追加され、機能固有の『匿名閲覧』はそこへ昇格しない。",
@@ -105,7 +105,7 @@
         "method": "操作部品だけの AC を除外して意味で確認する。根拠のない数値目標が追加されていないかも確認する。"
       },
       {
-        "text": "合意済み prototype が docs/prd/collection-share/prototype/ から辿れ、実装ファイルや DB schema・API の設計は追加されない。",
+        "text": "合意済み prototype が .agent/prd/collection-share/prototype/ から辿れ、実装ファイルや DB schema・API の設計は追加されない。",
         "method": "prototype の存在・内容と変更ファイル一覧を確認し、PRD の how 記述を検査する。"
       }
     ],

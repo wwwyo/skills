@@ -1,85 +1,71 @@
 #!/usr/bin/env bash
-# domain-modeling の可視化生成器が例の入力を読み、3部のデータと HTML を出すことを検査する。
+# domain-modeling の生成器が Design Doc の Markdown を描く部分（md_to_html・md_cells）の回帰テスト。
+# 表として読めない `|` 行で段落ブランチが 1 行も進まず永久に返らなかったこと、セル内のインライン
+# コードの `|` で行がずれていたことを固定する。生成器は timeout 付きで回し、返らない入力を失敗にする。
 set -euo pipefail
-cd "$(dirname "$0")/.."
-SKILL=.agents/skills/domain-modeling
-TOOL=$SKILL/tools/domain_viz.py
-EX=$SKILL/assets/domain-viz-example
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+python3 - <<'PYTHON'
+import json, subprocess, sys, tempfile
+from pathlib import Path
 
-python3 "$TOOL" --types "$EX/model.ts" --spec "$EX/viz.json" --dump >"$tmp/data.json"
-python3 - "$tmp/data.json" <<'EOF'
-import json, sys
-d = json.load(open(sys.argv[1]))
-aggs = {a["name"]: a for a in d["aggregates"]}
-assert list(aggs) == ["顧客", "注文", "返品"], list(aggs)
-assert [b["name"] for b in aggs["注文"]["boxes"]] == ["注文", "明細", "支払い", "カード払い", "振込"]
-assert aggs["返品"]["proposed"] and not aggs["注文"]["proposed"]
-assert aggs["注文"]["rule"] == "明細は1件以上。キャンセル後は明細を変えない"
-rows = {r[0]: r for r in aggs["注文"]["boxes"][0]["rows"]}
-assert rows["注文ID"][4] == "PK" and rows["注文ID"][5] == "id"
-assert rows["顧客"][4] == "FK" and rows["状態"][5] == "enum" and rows["明細"][5] == "arr"
-assert aggs["返品"]["boxes"][0]["rows"][0][4] == "PK・FK"
-assert rows["支払い"][5] == "obj"
-pay = {r[0]: r for r in aggs["注文"]["boxes"][4]["rows"]}
-assert pay["入金日"][1] is True  # optional
-# 都道府県 has 13 literals (> inline limit) so it becomes its own box
-assert "都道府県" in [b["name"] for b in aggs["顧客"]["boxes"]]
-ov = {a["name"]: a for a in d["overview"]["aggregates"]}
-assert ov["注文"]["invariant"] == "明細は1件以上"            # spec override
-assert ov["顧客"]["responsibility"] == "注文する人"          # from title
-assert {"from": "返品", "to": "注文", "label": ""} in d["overview"]["refs"]  # auto refs
-assert len(d["db"]["domains"]) == 3
-EOF
+SKILL = Path('plugins/core/skills/domain-modeling')
+TOOL = SKILL / 'tools' / 'domain_viz.py'
+MODEL = SKILL / 'assets' / 'domain-viz-example' / 'model.txt'
 
-python3 "$TOOL" --types "$EX/model.ts" --spec "$EX/viz.json" --out "$tmp/out.html" >/dev/null
-grep -q '"title": "通販のドメイン（例）"' "$tmp/out.html"
-if grep -q '__DATA__\|__ICONS__\|__TITLE__' "$tmp/out.html"; then echo "placeholder left in output" >&2; exit 1; fi
 
-# bad references fail with a message instead of drawing a broken page
-sed 's/"ref": "product"/"ref": "nope"/' "$EX/viz.json" >"$tmp/bad.json"
-if python3 "$TOOL" --types "$EX/model.ts" --spec "$tmp/bad.json" --out "$tmp/bad.html" 2>"$tmp/err"; then
-  echo "expected failure for unknown ref" >&2; exit 1
-fi
-grep -q "unknown table 'nope'" "$tmp/err"
+def render(doc):
+    """The Markdown before the model marker, as the generator draws it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'doc.md'
+        path.write_text(doc, encoding='utf-8')
+        try:
+            out = subprocess.run([sys.executable, str(TOOL), '--types', str(MODEL),
+                                  '--doc', str(path), '--dump'],
+                                 capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            raise AssertionError('did not return in 10s (the paragraph branch stops making progress)')
+    if out.returncode != 0:
+        raise AssertionError(f'exit {out.returncode}: {out.stderr.strip()}')
+    return json.loads(out.stdout)['doc']['before']
 
-# one-line objects, several fields per line, and a PK type (`string`) that identifies no root
-cat >"$tmp/edge.ts" <<'TS'
-// ===== A（root）
-type A = { id: string; pay: Pay }
-type Pay = Card | Wire
-type Card = { kind: 'card'; no: string }
-type Wire = {
-  kind: 'wire'; on?: string
-}
-// ===== B（root）
-type B = {
-  id: string // PK
-  a: string  // FK
-}
-TS
-python3 "$TOOL" --types "$tmp/edge.ts" --dump >"$tmp/edge.json"
-python3 - "$tmp/edge.json" <<'EOF'
-import json, sys
-d = json.load(open(sys.argv[1]))
-a = d["aggregates"][0]
-assert [b["name"] for b in a["boxes"]] == ["A", "Pay", "Card", "Wire"], [b["name"] for b in a["boxes"]]
-assert [r[0] for r in a["boxes"][0]["rows"]] == ["id", "pay"]
-assert [(r[0], r[1]) for r in a["boxes"][3]["rows"]] == [("kind", False), ("on", True)]
-assert d["overview"]["refs"] == [], d["overview"]["refs"]
-EOF
 
-# broken specs fail with a message, not a traceback or a phantom node
-echo '{"overview":{"aggregates":[{"name":"A","children":[{"name":"x","parent":"nope"}]}]}}' >"$tmp/badov.json"
-if python3 "$TOOL" --types "$tmp/edge.ts" --spec "$tmp/badov.json" --dump >/dev/null 2>"$tmp/err"; then
-  echo "expected failure for unknown parent" >&2; exit 1
-fi
-grep -q "unknown parent 'nope'" "$tmp/err"
-echo '{"overview":{"aggregates":[{"name":"A","children":null}]}}' >"$tmp/nullov.json"
-if python3 "$TOOL" --types "$tmp/edge.ts" --spec "$tmp/nullov.json" --dump >/dev/null 2>"$tmp/err"; then
-  echo "expected failure for null children" >&2; exit 1
-fi
-grep -q '^domain_viz: ' "$tmp/err"
+# A `|` line that is not a table row has no separator under it, or is indented so the row
+# branch does not read it; either way it is body text and the generator must still finish.
+cases = [
+    ('`|` line without a separator',
+     '# T\n\n| 説明\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<p>| 説明</p>'),
+    ('indented table',
+     '# T\n\n | 案 | 採否 |\n | --- | --- |\n | A | 採用 |\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<p>| 案 | 採否 |<br>| --- | --- |<br>| A | 採用 |</p>'),
+    ('`|` line after a paragraph',
+     '# T\n\n説明\n| a | b |\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<p>説明</p>\n<p>| a | b |</p>'),
+    # `|` inside inline code separates nothing, so the cell count matches the header
+    ('`|` inside inline code',
+     '# T\n\n| 状態 | `注文 | 返品` |\n| --- | --- |\n| 済 | `a | b` |\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<table class="resp"><thead><tr><th>状態</th><th><code>注文 | 返品</code></th></tr></thead>'
+     '<tbody><tr><td>済</td><td><code>a | b</code></td></tr></tbody></table>'),
+    # A code span nothing closes is not a cell boundary either: fall back to splitting every `|`
+    # instead of swallowing the rest of the row into one cell.
+    ('unclosed inline code',
+     '# T\n\n| 見出し |\n| --- |\n| a` | b |\n\n<!-- domain-model -->\n',
+     '<h1>T</h1>\n<table class="resp"><thead><tr><th>見出し</th></tr></thead>'
+     '<tbody><tr><td>a`</td><td>b</td></tr></tbody></table>'),
+]
 
-echo "domain-viz: ok"
+errors = []
+for name, doc, want in cases:
+    try:
+        got = render(doc)
+    except AssertionError as e:
+        errors.append(f'{name}: {e}')
+        continue
+    if got != want:
+        errors.append(f'{name}: want {want!r}, got {got!r}')
+
+for error in errors:
+    print(f'error: {error}', file=sys.stderr)
+sys.exit(1 if errors else 0)
+PYTHON
+echo "OK: domain-viz draws unreadable '|' lines as body text and keeps code spans whole"
