@@ -5,7 +5,7 @@ wwwyo が日々の開発で使う agent skill 集です。Claude Code・Codex・
 - `core`: 環境に依存しない汎用 skill（作業の入口の `mode`・PRD・設計・検証・文章・ドキュメントなど）。claude.ai でも使えます
 - `design`: UI の見た目・動き・モバイルの挙動・3D を扱う skill（入口の `design-mode`・unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills 由来）。claude.ai でも使えます
 - `local`: Orca・mise・ローカル CLI など、作者の開発環境を前提にする skill
-- `team`: 作者の Orca の Lead bot が使う手順。bot の home でだけ有効にします
+- `team`: Board を board_* の MCP で読み書きする手順。作者の Orca の bot と手元の Claude Code で使います
 
 skill は plugin ごとに [plugins/core/skills](plugins/core/skills)・[plugins/design/skills](plugins/design/skills)・[plugins/local/skills](plugins/local/skills)・[plugins/team/skills](plugins/team/skills) にあります。third-party の skill を含み、取得元は [skills-lock.json](skills-lock.json) に記録しています。
 
