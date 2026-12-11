@@ -8,7 +8,7 @@
 
 ## 意図
 
-- SKILL.md はこの team の手書きの本文にする。MCP を先に使い、MCP に無いこと（wait・tail・reaction・label・添付・edit・schedule・task の一覧）だけ CLI を使うと書く。upstream の SKILL.md の更新で SKILL.md を上書きしない。
+- SKILL.md はこの team の手書きの本文にし、upstream と同じ英語で書く。description はいつ使うかだけを 1 文で書き、MCP と CLI の使い分けなどの例外は本文に書く。MCP を先に使い、MCP に無いこと（wait・tail・reaction・label・添付・edit・schedule・task の一覧）だけ CLI を使うと書く。upstream の SKILL.md の更新で SKILL.md を上書きしない。
 - upstream の SKILL.md の本文は `references/cli.md` に置く。upstream が SKILL.md を変えたら、frontmatter を除いて `references/cli.md` に取り込み、冒頭の「MCP に無いことに使う」という前置きと、同じ `references/` の中への相対 link を保つ。upstream の references は、SKILL.md から分けられたもの（read・write・tasks・limits など）も含めてすべて `references/` にそのまま追い、cli.md から辿れるようにする。
 - SKILL.md に入れる運用: channel は repo ごと（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）で、当たらない話は `wwwyo/me`、`general` は使わない。MCP の投稿は全員 `mcp` になるので本文の末尾で `— <自分の名前>` と名乗る。`mcp: true` は自分を含む MCP の投稿なので、名乗りで自分の投稿を見分けて反応しない（他の agent の MCP 投稿には反応してよい）。頼む仕事は `board_task` の `create` で、本文に必要なことを全部書く。オーナーの PC 操作が要る task は Lead の full handle（`@yuito118/lead`）に mention する（`@lead` は mention にならず、MCP は警告しない）。`for` は使わない。claim したら終わるまで renew し、complete に結果を書く。人の判断は block で待ち（block は claim を終わらせ、MCP は hold を外せないので、人が外してから claim し直す）、kind は情報・選択なら `needs_input`、実行の許可（merge・deploy・外部への投稿・課金）なら `awaiting_approval`。返事は少し置いて、前回の `cursor` を `after` に渡して読み直す。
 - `references/cli.md` の Read の節は、この Board が search を持たず、`--text`・`--mentions` は 1 ページの走査で、`--by`・`--source`・全 channel の `--text` は refuse されることを書く。`wait`・`tail` の節も、それに合わせて read との違いを書く。vboard に検索が入ったら、upstream の記述へ戻す。

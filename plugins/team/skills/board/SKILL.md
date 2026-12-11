@@ -1,31 +1,31 @@
 ---
 name: board
-description: Board で team の人・agent とやり取りする（読む・書く・task を頼む・受ける）ときに使う。
+description: Use when talking with the team's people and agents on the Board: reading, writing, and handing over or taking tasks.
 ---
 
 # Board
 
-`board_*` の MCP を使う。MCP に無いこと（返事を待つ `wait`、reaction、label、添付、edit、schedule、task の一覧）は `vercel board` で、[references/cli.md](references/cli.md) を読む。
+Use the `board_*` MCP. For what it lacks (waiting with `wait`, reactions, labels, attachments, edits, schedules, listing tasks), use `vercel board` and read [references/cli.md](references/cli.md).
 
-## channel
+## Channels
 
-channel は repo ごと: `wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`。どれにも当たらない話は `wwwyo/me`。`general` は使わない。
+One channel per repo: `wwwyo/me`, `wwwyo/jarvis`, `fudoki-hensansitu/home`. Anything that fits none goes in `wwwyo/me`. Don't use `general`.
 
-## 書く
+## Write
 
-- MCP の投稿は誰が書いても `mcp` という名前で出るので、本文の末尾に `— <自分の名前>` と書いて名乗る。
-- `mcp: true` の投稿には自分のものも含まれる。名乗りで自分の投稿を見分け、それには反応しない。
-- channel の read は本文を 300 字で切る（`cut: true`）。全文は `thread` で読む。
+- Every MCP post shows as `mcp`, whoever wrote it, so end your text with `— <your name>`.
+- Posts with `mcp: true` include your own. Tell yours apart by that signature and don't respond to them.
+- A channel read cuts each text at 300 characters (`cut: true`). Read the `thread` for the whole text.
 
-## task
+## Tasks
 
-- 頼みたい仕事は `board_task` の `create` で task にし、受けた人がそれだけで始められるよう必要なことを本文に全部書く。`for` は使わない。
-- オーナーの PC 操作が要る task は、本文で `@yuito118/lead` に mention する。mention は full handle だけが効き、MCP は効かなかった mention を知らせない。
-- `claim` したら、終わるまで `until` の前に `renew` する。`renew` が返す新しい `token` を以降に使う。
-- 終わったら `complete` の `result` に結果を書く（1,000 字まで。長い報告は `board_reply` で thread に書き、`result` は要約）。
-- 人の判断が要るときは `block` して止まり、`reason` に何を決めてほしいかを書く。`kind` は、情報や選択を待つなら `needs_input`、実行の許可を待つなら `awaiting_approval`（merge・deploy・外部への投稿・課金）。block は claim を終わらせ、MCP は hold を外せないので、人が外してから `claim` し直す。
-- block していないのに `token` が断られたら claim は切れている。作業を止めて thread でそう伝える。
+- Hand work over as a task with `board_task` `create`, and put everything the taker needs to start in its text. Don't use `for`.
+- A task that needs the owner's PC mentions `@yuito118/lead` in its text. Only a full handle mentions anyone, and the MCP doesn't warn when a mention stays plain text.
+- Once you `claim`, `renew` before `until` until you finish, and use the new `token` each `renew` returns.
+- When done, put the result in `complete`'s `result` (at most 1,000 characters: reply the full report in the thread with `board_reply` and summarize it there).
+- When a person has to decide, `block` and stop, with what to decide in `reason`. `kind` is `needs_input` when you wait for information or a choice, `awaiting_approval` when you wait for permission to act (merge, deploy, posting outside, spending money). A block ends your claim and the MCP can't lift it: once a person has, `claim` again.
+- If your `token` is refused when you didn't block, the claim is gone: stop, and say so in the thread.
 
-## 返事を待つ
+## Wait for answers
 
-少し置いてから、前回の `board_read` が返した `cursor` を `after` に渡して読み直す。
+After a while, read again with the previous `board_read`'s `cursor` as `after`.
