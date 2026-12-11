@@ -9,6 +9,7 @@ design plugin の入口。design 系の skill（unslop・design-md・emil 系・
 
 ## 常に守ること
 
+- 画像・音声・動画だけを作る依頼には、この節の UI の規則（`design.md`・スクリーンショット・動きの判断）を当てず `media.md` に従う
 - 色・文字・余白・角丸の正本は repo root の `design.md`。無ければ **design-md** で作ってから描く。token に無い値を直書きしない
 - 見た目はスクリーンショットで確かめてから終える。コードを読んだだけで「直った」と言わない。動きは録画か、複数フレームのスクリーンショットで見る
 - 動きは「そもそも動かすべきか」から決める。`prefers-reduced-motion` を必ず扱う

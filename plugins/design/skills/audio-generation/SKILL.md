@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Audio generation — 読み上げ・ナレーション
 
+実課金・素材アップロード・実生成は、オーナーが明示的に許可するまで行わない。それまでの検証は `--help`・dry-run・公開 schema の読解で行う。
+
 ## モデルと話者
 
 音声はFish Audioを使う。モデルは `s2.1-pro-free`、既定の話者は女性の声の「しおり（ナレーション）」の `5da7f24e9e274f91b2b677669c818ce9` を使う。ユーザーが別の話者を指定した場合は `FISH_VOICE_ID` で変更する。

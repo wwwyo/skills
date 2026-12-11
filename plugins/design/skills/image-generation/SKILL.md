@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Image generation
 
+実課金・素材アップロード・実生成は、オーナーが明示的に許可するまで行わない。それまでの検証は `--help`・dry-run・公開 schema の読解で行う。
+
 **優先順位付きの2経路**（いずれも新規生成・1枚の編集・複数画像の合成に対応）。手順の詳細は [references/image-generation.md](references/image-generation.md)。
 
 1. **ブラウザ ChatGPT → 第一選択**（無料枠を優先。追加購入しない。key 不要）

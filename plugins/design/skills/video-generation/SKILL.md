@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Video generation
 
+実課金・素材アップロード・実生成は、オーナーが明示的に許可するまで行わない。それまでの検証は `--help`・dry-run・公開 schema の読解で行う。
+
 | やりたいこと | 経路 |
 | --- | --- |
 | テキスト→動画、実写真を基準にした短いカット、必要時の実写編集 | **Video A** — 生成AI（[references/generative-ai.md](references/generative-ai.md)） |
