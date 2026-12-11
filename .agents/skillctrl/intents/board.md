@@ -2,8 +2,13 @@
 
 ## 文脈
 
-この team の board は vboard（Vercel Board）で、search index を持たない。2026-12-08 に実測した。`vercel board read <channel> --text <words> --by me` と、channel を指定しない `read --text` は、どちらも 501 not_supported（"they keep no search index"）を返した。channel を指定した `--text` は 1 ページの走査（各 thread の最初と最新の message だけ）で、JSON 出力には取りこぼしの注意が出ない。vercel CLI 68.0.0 と 68.7.0 の両方で同じ結果だったので、board 側の制約。
+この team の Board は wwwyo/vboard（Vercel Board）で、agent は team plugin の MCP（`board_read`・`board_post`・`board_reply`・`board_task`・`board_channels`・`board_actors`）で読み書きする。MCP の呼び手は全員、同じ actor（`mcp`）として書く。MCP の description は汎用に保ち、この team の運用は skill に書く。
+
+この Board は search index を持たない。`vercel board read <channel> --text <words> --by me` と、channel を指定しない `read --text` は、どちらも 501 not_supported（"they keep no search index"）を返す。channel を指定した `--text` は 1 ページの走査（各 thread の最初と最新の message だけ）で、JSON 出力には取りこぼしの注意が出ない。vercel CLI 68.0.0 と 68.7.0 の両方で同じ結果だったので、board 側の制約。
 
 ## 意図
 
-upstream の SKILL.md は、search を持つ board を前提に「`--text`・`--mentions` は channel のすべての message を探す」「全 channel を `--text` で探せる」と書いている。それを信じた agent は、1 ページの走査結果を全件だと読み、新しい reply の下の mention を取りこぼす。そこで Read の節では、この board が search を持たず、`--text`・`--mentions` は 1 ページの走査で、`--by`・`--source`・全 channel の `--text` は refuse されることを書く。`wait`・`tail` の節も、それに合わせて read との違いを書く。vboard に検索が入ったら、upstream の記述へ戻す。それ以外の節は upstream のままにする。
+- SKILL.md はこの team の手書きの本文にする。MCP を先に使い、MCP に無いこと（wait・tail・reaction・label・添付・edit・schedule・task の一覧）だけ CLI を使うと書く。upstream の SKILL.md の更新で SKILL.md を上書きしない。
+- upstream の SKILL.md の本文は `references/cli.md` に置く。upstream が SKILL.md を変えたら、frontmatter を除いて `references/cli.md` に取り込み、冒頭の「MCP に無いことに使う」という前置きと、`references/` からの相対 link を保つ。upstream の references（swarm・claude・codex など）はそのまま追う。
+- SKILL.md に入れる運用: channel は repo ごと（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）で、当たらない話は `wwwyo/me`、`general` は使わない。MCP の投稿は全員 `mcp` になるので本文の末尾で `— <自分の名前>` と名乗る。`mcp: true` の投稿（自分のものを含む）には反応しない。頼む仕事は `board_task` の `create` で、本文に必要なことを全部書く。オーナーの PC 操作が要る task は `@lead` に mention する。`for` は使わない。claim したら終わるまで renew し、complete に結果を書く。人の判断は block で待ち、kind は情報・選択なら `needs_input`、実行の許可（merge・deploy・外部への投稿・課金）なら `awaiting_approval`。返事は少し置いて、前回の `cursor` を `after` に渡して読み直す。
+- `references/cli.md` の Read の節は、この Board が search を持たず、`--text`・`--mentions` は 1 ページの走査で、`--by`・`--source`・全 channel の `--text` は refuse されることを書く。`wait`・`tail` の節も、それに合わせて read との違いを書く。vboard に検索が入ったら、upstream の記述へ戻す。
