@@ -1,7 +1,7 @@
 {
   "name": "team",
   "version": "0.1.0",
-  "description": "Board（wwwyo/vboard）を board_* の MCP で読み書きし、人や agent と task をやり取りする。MCP に無いことは vercel board CLI で補う",
+  "description": "Board を board_* の MCP で読み書きし、人や agent と task をやり取りする。",
   "author": {
     "name": "wwwyo",
     "url": "https://github.com/wwwyo"
