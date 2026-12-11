@@ -169,6 +169,12 @@
     {
       "name": "team",
       "source": "./plugins/team",
+      "mcpServers": {
+        "mcp-team": {
+          "type": "http",
+          "url": "https://mcp-team.wwwyo.dev/mcp"
+        }
+      },
       "strict": false,
       "description": "Orca の Lead bot が使う手順。Vercel 公式の board（vercel board の使い方）。bot の home の .claude/settings.json でだけ有効にする。local 専用",
       "skills": [
