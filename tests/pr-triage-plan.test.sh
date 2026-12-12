@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# pr_triage.py の見回りが PR ごとに出す action（再レビュー依頼・merge・hold）と、
-# merge 直前の hard gate、request-review の依頼の重複防止を確かめる。
+# pr_triage.py の見回りが PR ごとに出す action（再レビュー依頼・dispatch・通知・merge・hold）と、
+# merge 直前の hard gate、request-review と notify の重複防止を確かめる。
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +30,15 @@ else:
 PY
 chmod +x "$work/bin/gh"
 
+# 偽の vercel: board post の引数と stdin の本文を $FAKE/board に追記する
+cat >"$work/bin/vercel" <<'PY'
+#!/usr/bin/env python3
+import json, os, sys
+open(os.path.join(os.environ["FAKE"], "board"), "a").write(
+    json.dumps({"args": sys.argv[1:], "text": sys.stdin.read()}, ensure_ascii=False) + "\n")
+PY
+chmod +x "$work/bin/vercel"
+
 python3 - "$tool" <<'PY'
 import copy, importlib.util, json, sys
 from datetime import timedelta
@@ -54,14 +63,15 @@ def lead_thread(resolved=False, reply_at=None, starter="orca-bots"):
     return {"id": "T1", "isResolved": resolved, "isOutdated": False,
             "comments": {"nodes": cs}}
 
-def facts(files=("src/a.py",), threads=(), draft=False):
+def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo",
+          updated=-120, mergeable="MERGEABLE"):
     return {"repo": REPO,
             "view": {"number": N, "state": "OPEN", "isDraft": draft,
-                     "author": {"login": "wwwyo"}, "headRefOid": H,
-                     "headRefName": "feat", "mergeable": "MERGEABLE",
+                     "author": {"login": author}, "headRefOid": H,
+                     "headRefName": "feat", "mergeable": mergeable,
                      "reviewDecision": "", "statusCheckRollup": [],
                      "reviews": [], "comments": [], "commits": [],
-                     "updatedAt": iso(-120), "createdAt": iso(-180),
+                     "updatedAt": iso(updated), "createdAt": iso(-180),
                      "url": "https://github.com/o/r/pull/7", "title": "x"},
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
@@ -98,7 +108,20 @@ check("lgtm at head", decide(facts()), "merge")
 review(verdict="changes")
 check("nit resolved by author", decide(facts(threads=[lead_thread(resolved=True)])), "merge")
 check("reply after review", decide(facts(threads=[lead_thread(reply_at=-5)])), "request-review")
-check("open thread without reply", decide(facts(threads=[lead_thread()])), "dispatch")
+# bot 以外の PR は直さない。対応待ちで 1 時間止まったら Board で知らせる
+check("open thread, quiet 1h", decide(facts(threads=[lead_thread()])), "notify")
+check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20)),
+      "hold", "実装者の対応待ち")
+check("conflict, quiet 1h", decide(facts(mergeable="CONFLICTING")), "notify")
+f = facts(threads=[lead_thread()])
+items = t.dispatch_items(REPO, N, f)
+token = t.notify_token(H, items, t.author_waits(f["view"], items, []))
+notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10)}}}
+check("already notified", decide(f, notified), "hold", "通知済み")
+check("new thread after notice",
+      decide(facts(threads=[lead_thread(), dict(lead_thread(), id="T2")]), notified), "notify")
+check("bot PR is fixed by dispatch",
+      decide(facts(threads=[lead_thread()], author="dependabot[bot]")), "dispatch")
 check("author replied to a CodeRabbit thread",
       decide(facts(threads=[lead_thread(reply_at=-5, starter="coderabbitai")])), "request-review")
 review(claim=-5)
@@ -129,6 +152,31 @@ ok, reasons = t.hard_gate(facts(threads=[lead_thread(reply_at=-5)]),
                           review=t.load_review(REPO, N))
 if ok:
     sys.exit("FAIL hard gate passed with an open Lead thread")
+# notify は Board に 1 回だけ投稿し、すぐ後の 2 回目は投稿しない
+import argparse, contextlib, io, os
+t.pr_facts = lambda repo, number, cache: facts(threads=[lead_thread()])
+def notify():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        t._cmd_notify(argparse.Namespace(repo=REPO, number=N))
+    return json.loads(out.getvalue())
+d = notify()
+if d["notified"] is not True or d["channel"] != "wwwyo/me":
+    sys.exit(f"FAIL notify: {d}")
+d = notify()
+if d["notified"] is not False or "通知済み" not in d["reason"]:
+    sys.exit(f"FAIL second notify: {d}")
+posts = open(os.path.join(os.environ["FAKE"], "board")).read().splitlines()
+if len(posts) != 1:
+    sys.exit(f"FAIL board posts: {posts}")
+post = json.loads(posts[0])
+if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
+        or not post["text"].startswith("@yuito118 ") or "未解消の thread 1 件" not in post["text"]:
+    sys.exit(f"FAIL board post: {post}")
+for repo, channel in (("fudoki-hensansitu/x", "fudoki-hensansitu/home"),
+                      ("wwwyo/jarvish", "wwwyo/jarvis"), ("wwwyo/apps", "wwwyo/me")):
+    if t.board_channel(repo) != channel:
+        sys.exit(f"FAIL board channel {repo}: {t.board_channel(repo)}")
 clear_review()
 
 # run lock: 15 分前の lock は生きている（次の tick は飛ばす）。26 分前は回収する
