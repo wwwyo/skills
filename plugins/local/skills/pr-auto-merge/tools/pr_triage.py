@@ -1900,9 +1900,9 @@ def review_request_decision(state, repo, num, head, replied, review, now=None):
 def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     """1 PR 分の action 決定（gate の中核）。戻り値は plan の1エントリ分。
 
-    順番: 対象外（draft・author・hold path）→ 再レビュー依頼（head が進んだ・
+    順番: 対象外（draft・author）→ 再レビュー依頼（head が進んだ・
     Lead の thread に返答がある）→ bot 以外は対応待ちの通知、bot は dispatch（未解消の thread・競合・依存 CI）
-    → CI・mergeable → merge。再レビューを dispatch より先に置くのは、author が
+    → CI・mergeable → merge。always-hold の path を含む PR は merge の代わりに hold を返す。再レビューを dispatch より先に置くのは、author が
     直して push した直後に、Lead がまだ見ていない thread で dispatch を送り直さないため。"""
     repo, num = pr["repo"], pr["number"]
     v = facts["view"]
@@ -1931,8 +1931,6 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["lane"] = cls["lane"]
     entry["lane_reasons"] = cls["reasons"]
     entry["bot_dep_only"] = cls["bot_dep_only"]
-    if cls["lane"] == "hold":
-        return hold("人の判断: " + "; ".join(cls["reasons"]))
 
     # --- Lead のレビュー ---
     # bot 依存更新のみの PR: 実 manifest 差分から全更新が minor/patch・
@@ -2026,6 +2024,10 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     if chk["pending"] or chk["missing"]:
         return hold("required check pending/missing: "
                     f"{','.join(chk['pending'] + chk['missing'])}")
+
+    # always-hold の PR も Lead のレビューと対応までは同じに回し、merge だけを人に残す
+    if cls["lane"] == "hold":
+        return hold("人の判断: " + "; ".join(cls["reasons"]))
 
     action = {"type": "merge", "via": "lane", "head": head,
               "bot_dep_only": cls["bot_dep_only"],

@@ -330,8 +330,9 @@ Lead がレビュー済みで残りの機械的条件（CI・mergeable 等）を
   修正依頼の送信だけではこの節に載せない。[セキュリティ修正の例外](references/repair.md#cooldown)で修正したものも `## 修正` に載せ、それ以外の cooldown 待ちは Hold に解除日時を書く
 - `orca file open` で開くのは merge があった日だけでよい（hold だけの日は開かない）
 
-file の分類は script が適用する。always-hold の path（お金・認証・agent の設定等）を含む PR は
-人の判断として hold し、それ以外は Lead のレビューに回す。依存・tool の manifest と lockfile は
+file の分類は script が適用する。always-hold の path（お金・認証・agent の設定等）を含む PR も
+Lead のレビュー・再レビュー依頼・対応（通知・dispatch）は他と同じに回し、merge だけを出さず人の判断として hold する。
+レビューを止めると、指摘に返答があっても再レビューされず、人が merge を判断する材料が揃わないため。依存・tool の manifest と lockfile は
 置き場所ではなく file 種別で分類する（GitHub Actions の `*.lock.yml` は生成物で常に hold）。
 
 ## references
