@@ -14,8 +14,10 @@ JSON を stdout に出す。
                   API 失敗 → lock 解放して exit 2（fail-closed）
   plan            現在の tick plan を返す（session はこれだけを見る）
   request-review  PR に `@orca-bots 再レビュー: <sha>` を書いて Lead を呼ぶ
-  dispatch        1 PR 分の dispatch を実行（revive / spawn の解決、
+  dispatch        bot の PR 1 件分の dispatch を実行（revive / spawn の解決、
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
+  notify          bot 以外の PR が実装者の対応待ちで 1 時間止まったら、
+                  home の Board channel でオーナーに知らせる
   escalate        上限到達 PR へ escalation コメントを投稿して打ち切る
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
   review-start    Lead のレビュー開始。claim を取り、Lead の未解消 thread を返す
@@ -42,7 +44,7 @@ mkdir の atomicity で single-runner が保たれ、stale は TTL 超の info.j
 判定して取り直す。
 
 副作用の内訳: この script が持つのは merge・再レビュー依頼コメント・
-dispatch 送信・escalate コメント・thread の resolve・state/plan/review
+dispatch 送信・Board への通知・escalate コメント・thread の resolve・state/plan/review
 記録/jsonl の書き込み。レビューの本文と行コメントは Lead の会話が
 `orca bot reply` で書く。
 """
@@ -93,8 +95,17 @@ DISPATCH_MAX_PER_HEAD = 3   # 同一 (PR, head SHA) への送信上限
 DISPATCH_MAX_ROUNDS = 3     # 往復ラウンド（dispatch を送った異なる head 数）上限
 DISPATCH_MAX_FAILURES = 3   # 同一 head・同一エラーの送信前失敗上限
 DISPATCH_STALE_TICKS = 6    # 送信後に指摘が動かないままの tick 数上限（~3h）
-PLAN_ACTION_TYPES = ("request-review", "dispatch", "escalate", "merge", "hold")
-PLAN_WORK_ACTIONS = ("request-review", "dispatch", "escalate", "merge")
+PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
+                     "merge", "hold")
+PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge")
+# 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
+NOTIFY_MENTION = "@yuito118"
+NOTIFY_AS = "lead"
+# 見回りの cwd は vercel link されていないので、team を明示しないと missing_scope で落ちる
+BOARD_SCOPE = "yuito118s-projects"
+BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
+                  "wwwyo/seahorse": "wwwyo/jarvis"}
+BOARD_DEFAULT_CHANNEL = "wwwyo/me"
 REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
 REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
@@ -1255,8 +1266,8 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
             r.append("no Lead review bound to current head" if not rv.get("sha")
                      else f"Lead review stale: {str(rv.get('sha'))[:8]} "
                           f"({rv.get('verdict')}) != head {(head or '')[:8]}")
-        elif replied_since(lead_threads(facts["threads"]), review_seen_at(rv)):
-            r.append("Lead thread has replies after the last review")
+        elif lead_recheck(facts["threads"], rv):
+            r.append("Lead thread has replies or was resolved after the last review")
         if live_claim(rv):
             r.append("Lead review in progress")
     # review bot の approval は merge 条件にしない。指摘は unaddressed reviews で止める。
@@ -1468,6 +1479,59 @@ def mark_dispatch_sent(state, repo, number, head, sig, handle=None):
     rounds = ds.setdefault("rounds", [])
     if head and head not in rounds:
         rounds.append(head)
+
+
+# ---------- 実装者の対応待ち（bot 以外の PR） ----------
+# bot 以外の PR は実装者（Duet・オーナー）が自分で判断して直すので、見回りは
+# dispatch しない。対応待ちのまま 1 時間動かない PR だけ Board でオーナーに知らせる。
+
+def author_waits(view, items, required):
+    """実装者が対応するまで merge できない理由の一覧（空なら待っていない）。"""
+    waits = []
+    threads = sum(1 for it in items if it["kind"] == "thread")
+    if threads:
+        waits.append(f"未解消の thread {threads} 件")
+    if any(it["kind"] == "conflict" for it in items):
+        waits.append("base との競合")
+    if (view.get("reviewDecision") or "").upper() == "CHANGES_REQUESTED":
+        waits.append("変更依頼のレビュー")
+    failing = required_check_state(check_rollup(view), required)["failing"]
+    if failing:
+        waits.append("required check の失敗: " + ", ".join(sorted(failing)))
+    return waits
+
+
+def notify_token(head, items, waits):
+    return (head or "") + "|" + hashlib.sha1(
+        "\n".join(waits + sorted(i["sig"] for i in items)).encode()
+    ).hexdigest()[:16]
+
+
+def board_channel(repo):
+    if repo.startswith("fudoki-hensansitu/"):
+        return "fudoki-hensansitu/home"
+    return BOARD_CHANNELS.get(repo, BOARD_DEFAULT_CHANNEL)
+
+
+def notify_decision(state, repo, num, view, token, waits):
+    """通知を出すか。戻り値は plan の action。"""
+    quiet = dispatch_quiet_reason(view)
+    if quiet:
+        return {"type": "hold", "reason": "実装者の対応待ち（" + "、".join(waits)
+                                          + f"）: {quiet}"}
+    sent = (state.get("notified") or {}).get(pr_key(repo, num)) or {}
+    if sent.get("token") == token:
+        return {"type": "hold", "reason": "実装者の対応待ち（Board で通知済み）"}
+    return {"type": "notify", "waits": waits, "token": token}
+
+
+def build_notify_message(repo, view, waits):
+    author = (view.get("author") or {}).get("login") or "?"
+    return "\n".join([
+        f"{NOTIFY_MENTION} PR が実装者の対応待ちのまま 1 時間止まっています: {view.get('url')}",
+        f"{repo}#{view.get('number')}「{view.get('title') or ''}」（作成者 {author}）",
+        "待っているもの: " + "、".join(waits),
+    ])
 
 
 # ---------- dispatch message ----------
@@ -1837,7 +1901,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     """1 PR 分の action 決定（gate の中核）。戻り値は plan の1エントリ分。
 
     順番: 対象外（draft・author・hold path）→ 再レビュー依頼（head が進んだ・
-    Lead の thread に返答がある）→ dispatch（未解消の thread・競合・依存 CI）
+    Lead の thread に返答がある）→ bot 以外は対応待ちの通知、bot は dispatch（未解消の thread・競合・依存 CI）
     → CI・mergeable → merge。再レビューを dispatch より先に置くのは、author が
     直して push した直後に、Lead がまだ見ていない thread で dispatch を送り直さないため。"""
     repo, num = pr["repo"], pr["number"]
@@ -1885,13 +1949,23 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
         # 前の head の lgtm が残っていても、読み直しの結果を待つ
         if live_claim(review):
             return hold("Lead がレビュー中")
-        replied = replied_since(lead_threads(facts["threads"]), review_seen_at(review))
+        replied = lead_recheck(facts["threads"], review)
         if not review_bound(review, head) or replied:
             entry["actions"].append(review_request_decision(
                 state, repo, num, head, replied, review))
             return entry
 
     items = dispatch_items(repo, num, facts, state)
+
+    # --- bot 以外の PR: 直さず、1 時間止まっていたら Board で知らせる ---
+    if not _is_bot(v.get("author")):
+        waits = author_waits(v, items, facts["required"])
+        if waits:
+            entry["actions"].append(notify_decision(
+                state, repo, num, v, notify_token(head, items, waits), waits))
+            return entry
+        items = []
+
     sig = unaddressed_sig(items) if items else ""
     ds = get_dispatch_state(state, repo, num)
 
@@ -2018,6 +2092,9 @@ def prune_state(st, days=30):
     for k, q in list((st.get("review_requests") or {}).items()):
         if old(q.get("at")):
             st["review_requests"].pop(k)
+    for k, q in list((st.get("notified") or {}).items()):
+        if old(q.get("at")):
+            st["notified"].pop(k)
     for k, d in list((st.get("prs") or {}).items()):
         if d.get("delivery_pending"):
             continue  # 未確認入力は日数・dispatch 実績によらず実査まで残す
@@ -2387,6 +2464,58 @@ def cmd_request_review(a):
         fail(str(e))
 
 
+def cmd_notify(a):
+    try:
+        return _cmd_notify(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_notify(a):
+    """plan の後に状態が変わっていれば知らせない（実装者が動いた・閉じた・通知済み）。"""
+    facts = pr_facts(a.repo, a.number, {})
+    v = facts["view"]
+    head = v.get("headRefOid")
+    if (v.get("state") or "").upper() != "OPEN" or v.get("isDraft"):
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
+        return
+    if _is_bot(v.get("author")):
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": "bot PR は dispatch で直す"})
+        return
+    items = dispatch_items(a.repo, a.number, facts)
+    waits = author_waits(v, items, facts["required"])
+    if not waits:
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": "実装者の対応待ちではない"})
+        return
+    st = load_state()
+    token = notify_token(head, items, waits)
+    decision = notify_decision(st, a.repo, a.number, v, token, waits)
+    if decision["type"] != "notify":
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": decision["reason"]})
+        return
+    channel = board_channel(a.repo)
+    r = subprocess.run(
+        ["vercel", "board", "post", channel, "--file", "-", "--as", NOTIFY_AS,
+         "--scope", BOARD_SCOPE,
+         "--idempotency-key", f"pr-notify:{pr_key(a.repo, a.number)}:{token}"],
+        input=build_notify_message(a.repo, v, waits), capture_output=True,
+        text=True, timeout=120)
+    if r.returncode != 0:
+        raise ApiError(f"vercel board post failed({r.returncode}): "
+                       f"{r.stderr.strip()[:400]}")
+    st.setdefault("notified", {})[pr_key(a.repo, a.number)] = {
+        "token": token, "sha": head, "at": _iso(_now())}
+    save_state(st)
+    append_event("board_notified", repo=a.repo, pr=a.number, sha=head,
+                 channel=channel, waits=waits)
+    emit({"ok": True, "notified": True, "sha": head, "channel": channel,
+          "waits": waits})
+
+
 def _cmd_request_review(a):
     """plan の後に状態が変わっていれば依頼しない（Lead が先にレビューした・閉じた）。"""
     v = pr_view(a.repo, a.number)
@@ -2396,8 +2525,7 @@ def _cmd_request_review(a):
               "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
         return
     review = load_review(a.repo, a.number)
-    replied = replied_since(lead_threads(pr_threads(a.repo, a.number)),
-                            review_seen_at(review))
+    replied = lead_recheck(pr_threads(a.repo, a.number), review)
     if review_bound(review, head) and not replied:
         emit({"ok": True, "requested": False, "sha": head,
               "reason": "Lead already reviewed this head"})
@@ -2412,7 +2540,7 @@ def _cmd_request_review(a):
     token = review_request_token(head, replied)
     prev = (st.get("review_requests") or {}).get(key) or {}
     count = int(prev.get("count") or 0) + 1 if prev.get("token") == token else 1
-    why = "Lead の thread に返答があった" if replied else "head が進んだ"
+    why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
     gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
         f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）"])
     st.setdefault("review_requests", {})[key] = {
@@ -2513,6 +2641,17 @@ def replied_since(threads, since):
     return out
 
 
+def lead_recheck(threads, rec):
+    """Lead が確かめ直す thread の id。返答のある Lead の thread と、Lead が前回の
+    レビューで残した thread のうち、その後に resolve されたもの（実装者の resolve）。
+    resolve には返答が付かないこともあるので、返答だけを見ると確かめ直されない。"""
+    mine = lead_threads(threads)
+    out = replied_since(mine, review_seen_at(rec))
+    still = {t["id"] for t in mine}
+    out += sorted(set(rec.get("open_threads") or ()) - still - set(out))
+    return out
+
+
 def review_seen_at(rec):
     """返答を見た境界。レビュー中に来た返答を次回に拾うよう、結果の時刻ではなく
     レビューを始めた時刻（claim）を使う。"""
@@ -2534,7 +2673,8 @@ def _cmd_review_start(a):
         emit({"ok": True, "start": False, "reason": f"state is {state}",
               "sha": head})
         return
-    mine = lead_threads(pr_threads(a.repo, a.number))
+    threads = pr_threads(a.repo, a.number)
+    mine = lead_threads(threads)
     now = _now()
     with review_lock(a.repo, a.number):
         rec = load_review(a.repo, a.number)
@@ -2543,7 +2683,7 @@ def _cmd_review_start(a):
             emit({"ok": True, "start": False, "sha": head,
                   "reason": f"review in progress since {held.get('at')}"})
             return
-        replied = replied_since(mine, review_seen_at(rec))
+        replied = lead_recheck(threads, rec)
         if rec.get("sha") == head and rec.get("verdict") in ("lgtm", "changes") \
                 and not replied and not a.force and not held:
             emit({"ok": True, "start": False, "sha": head,
@@ -2589,16 +2729,18 @@ def _cmd_review_result(a):
         if a.sha != claim.get("sha"):
             fail("--sha differs from the claimed head; run review-start --claim again",
                  claimed=claim.get("sha"))
+        # 残した thread を控え、後で実装者が resolve したら再レビューを頼む（lead_recheck）
+        left = lead_threads(pr_threads(a.repo, a.number))
         if a.verdict == "lgtm":
             # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
             # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
-            left = lead_threads(pr_threads(a.repo, a.number))
             if left:
                 fail("lgtm requires no unresolved Lead threads",
                      threads=[t["id"] for t in left])
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
                "verdict": a.verdict, "at": _iso(_now()),
-               "seen_at": claim.get("at"), "body": body}
+               "seen_at": claim.get("at"), "body": body,
+               "open_threads": [t["id"] for t in left]}
         save_review(a.repo, a.number, rec)
     append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
                  verdict=a.verdict)
@@ -2973,6 +3115,11 @@ SCHEMA = {
     "request-review": {"args": "--repo R --number N",
                        "out": "{requested, reason?, sha?}",
                        "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
+    "notify": {"args": "--repo R --number N",
+               "out": "{notified, reason?, sha?, channel?, waits?}",
+               "effect": "bot 以外の PR が実装者の対応待ちで 1 時間止まったら、home の "
+                         "Board channel に `--as lead` でオーナーを mention して投稿し、"
+                         "(head, 待ち理由) ごとに 1 回だけ state に記録"},
     "merge": {"args": "--repo R --number N [--via lane] [--sha S]",
               "out": "{merged, blocked?}"},
     "lock": {"args": "acquire|release [--run-id S]|status",
@@ -3032,6 +3179,11 @@ def main():
     rq.add_argument("--repo", required=True)
     rq.add_argument("--number", type=int, required=True)
     rq.set_defaults(fn=cmd_request_review)
+
+    nt = sub.add_parser("notify", help="止まった PR を Board でオーナーに知らせる")
+    nt.add_argument("--repo", required=True)
+    nt.add_argument("--number", type=int, required=True)
+    nt.set_defaults(fn=cmd_notify)
 
     rv = sub.add_parser("review-start", help="Lead のレビュー開始（claim）")
     rv.add_argument("--repo", required=True)

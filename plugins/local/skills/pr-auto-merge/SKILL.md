@@ -1,6 +1,6 @@
 ---
 name: pr-auto-merge
-description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、Lead のレビュー結果・未解消の thread・CI・hard gate を確かめて、再レビューの依頼・修正依頼・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
+description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、Lead のレビュー結果・未解消の thread・CI・hard gate を確かめて、再レビューの依頼・bot の PR の修正依頼・止まった PR の Board 通知・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
 ---
 
 # pr-auto-merge (pr-merge-lane)
@@ -20,6 +20,9 @@ Orca automation `pr-auto-merge`（15分間隔・`workspace_path` = `wwwyo/me` �
   PR が開いたときは Orca の GitHub トリガーで、それ以降は見回りの `request-review` が書く
   `@orca-bots 再レビュー: <sha>` で起きる。結果を `review-result` で head SHA に紐付けて記録し、
   返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
+- **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
+  見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まったら
+  Board でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
 
 ## レビューと thread の規則
 
@@ -29,8 +32,9 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - Lead は指摘を must・should・nit のすべて thread にする
 - 実装者は nit を含むすべての thread に返答する（直した・見送る理由）。返答の無い thread は、
   コードが直っていても未解消として merge を止める
-- Lead の nit は、実装者が「対応しない」と thread に書いて自分で resolve してよい。Lead の
-  must・should と、CodeRabbit 等の review bot が始めた thread は、実装者が resolve せず
+- 直した thread は、Lead・review bot のどちらが始めたものでも実装者が自分で resolve してよい
+- 見送る thread は、Lead の nit なら実装者が「対応しない」と書いて自分で resolve してよい。Lead の
+  must・should と CodeRabbit 等の review bot の thread を見送るときは、実装者は resolve せず
   Lead の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
 - 人が始めた thread は、その人が resolve する。Lead は人の判断を代わりに閉じない
   （`resolve-threads` も人の thread を拒む）
@@ -39,9 +43,14 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
   見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
   thread への返信は gh しか手段が無く、オーナーの名義になるため
 - 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
-  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）。同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
+  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、Lead が前回のレビューで残した thread を
+  実装者が resolve したとき（resolve には返答が付かないことがあり、Lead が changes と言った head をそのまま merge しないため）。
+  同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
   （`threads_resolved`）に残る
+- 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
+  実装者が自分で merge してよい。見回りの merge を待つと最大 15 分かかるため。条件は見回りの
+  merge と同じで、always-hold の path を含む PR は実装者も merge しない
 
 記録は `~/.local/state/pr-watch/reviews/<owner>__<repo>__<n>.json` に PR ごとに置き、書くのは
 Lead の会話（`review-start`・`review-result`）だけにする。見回りの `state.json` と書き手を分け、
@@ -86,8 +95,10 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    `locked` で飛ばされるだけで、二重には走らない。release せずに死んだ lock は、
    25 分を過ぎた次の tick が回収する。
 
-2. `plan.prs[*].actions` を順に処理する。`dispatch` は未解消の thread・`CHANGES_REQUESTED` に加え、
-   `CONFLICTING` と bot の依存 manifest・lockfile 更新に伴う CI 失敗も対象。
+2. `plan.prs[*].actions` を順に処理する。`dispatch` は bot の PR だけに出る。未解消の thread・
+   `CHANGES_REQUESTED` に加え、`CONFLICTING` と依存 manifest・lockfile 更新に伴う CI 失敗も対象。
+   bot 以外の PR が同じ理由（と required check の失敗）で対応待ちのまま 1 時間動かないときは
+   `notify` が出る。
    修正する author session は **references/repair.md** に従い、該当 PR・
    base・失敗ログだけを調べる。executor は dispatch 要否を再判断しない:
 
@@ -95,6 +106,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    |--------|---------|
    | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
+   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで 1 時間動いていないときだけ、home の Board channel（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）に `--as lead` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `hold` | 何もしない。理由は report に載せる |
@@ -165,8 +177,8 @@ path 分類・Lead のレビュー@head と記録後の返答の有無 または
 依存自動 ok・intent 永続化）を
 全件引き直すので、`gh pr merge` 直叩きはこの再検証を迂回することになる。
 
-`gh pr merge` の直接使用は禁止ではないが規約外として扱う — 緊急時だけ、
-理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
+実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
+それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した
 場合も含む）。author の ready 化後に
 通常の判定へ回る。merge は squash 固定・branch 削除付き。
@@ -214,10 +226,10 @@ script が構造化エラーで弾く。
   開かずに tick の判断を再構成するための要約。`plan` と当日の jsonl から作り、次の形を守る:
 
   ```text
-  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> escalate=<n> merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
+  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> notify=<n> escalate=<n> merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
   ```
 
-  `request_review`・`dispatch`・`escalate`・`merge`・`hold` は plan のその action 件数で、
+  `request_review`・`dispatch`・`notify`・`escalate`・`merge`・`hold` は plan のその action 件数で、
   同じ値が `plan_generated` の `actions_by_type` に残る — plan は次 tick で
   上書きされるので、事後に照合できるのはこの event になる。
   `blocked` はこの tick の `merge` が返した `blocked`（jsonl の `merge_blocked`）を理由ごとに数える
@@ -252,8 +264,8 @@ dispatch ガードの延期も Hold に載せ、恒久的な保留と区別し�
 期限であり、他のガードも含めた実際の解除時刻ではない。時刻のない理由に期限を
 推測して付けず、worktree の確認不能だけから一時的・恒久的とも断定しない。
 
-dispatch は修正依頼を送った中間状態で、PR の決着ではない。dispatch の
-見出し・件数・成果一覧は md と最終返信に載せず、送信履歴は jsonl に残す。
+dispatch と notify は修正依頼・通知を送った中間状態で、PR の決着ではない。その
+見出し・件数・成果一覧は md と最終返信に載せず、送信履歴は jsonl（`dispatch`・`board_notified`）に残す。
 修正待ちの open PR は Hold にまとめ、待っている理由を書く。Hold 表の行数が plan の hold 件数より多いのは正常（dispatch 済みで author 対応待ちの PR も Hold に載る）— tick-summary の `hold=` と突き合わせて不整合と読まない。
 
 ```markdown
