@@ -29,6 +29,8 @@ elif args[:2] == ["api", "graphql"]:
         print(json.dumps({"data": {"resolveReviewThread": {"thread": {"id": tid, "isResolved": True}}}}))
     elif "nodes(ids" in q:
         out("nodes.json")
+    elif "node(id" in q:
+        out("comments.json")
     else:
         out("threads.json")
 else:
@@ -43,14 +45,17 @@ cat >"$work/view.json" <<'JSON'
 {"number":7,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","headRefOid":"aaa111"}
 JSON
 lead_thread='{"id":"T1","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"orca-bots"},"body":"nit: x","createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}]}}'
-other_thread='{"id":"T2","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"coderabbitai"},"body":"y","createdAt":"2026-01-01T00:00:00Z","path":"b.py","line":1}]}}'
+other_thread='{"id":"T2","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"},"body":"y","createdAt":"2026-01-01T00:00:00Z","path":"b.py","line":1}]}}'
+cr_thread='{"id":"T3","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"z","createdAt":"2026-01-01T00:00:00Z","path":"c.py","line":1},{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"still open","createdAt":"2999-01-01T00:00:00Z"}]}}'
 threads() { printf '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[%s],"pageInfo":{"hasNextPage":false}}}}}}' "$1" >"$work/threads.json"; }
-threads "$lead_thread,$other_thread"
+threads "$lead_thread,$other_thread,$cr_thread"
 
-# 1. 始めると claim が付き、Lead の thread だけが返る
+# 1. 始めると claim が付き、Lead と review bot の thread が返る（人の thread は返さない）。
+#    CodeRabbit が自分の thread に書いた追記は返答に数えない
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "first start: $r"
-[ "$(field '[t["id"] for t in d["threads"]]' <<<"$r")" = "['T1']" ] || fail "lead threads: $r"
+[ "$(field '[t["id"] for t in d["threads"]]' <<<"$r")" = "['T1', 'T3']" ] || fail "lead threads: $r"
+[ "$(field 'd["replied"]' <<<"$r")" = "[]" ] || fail "bot follow-up counted as a reply: $r"
 claim="$(field 'd["claim"]' <<<"$r")"
 
 # 2. claim が生きている間は二本目を始めない
@@ -71,14 +76,15 @@ if python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lg
   fail "lgtm accepted with an open Lead thread"
 fi
 
-# 4. 他人の thread は resolve せず、Lead の thread は resolve する
-printf '{"data":{"nodes":[%s,%s]}}' \
+# 4. 人の thread は resolve せず、Lead と review bot の thread は resolve する
+printf '{"data":{"nodes":[%s,%s,%s]}}' \
   '{"id":"T1","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"login":"orca-bots"}}]}}' \
-  '{"id":"T2","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"login":"coderabbitai"}}]}}' \
+  '{"id":"T2","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"}}]}}' \
+  '{"id":"T3","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"}}]}}' \
   >"$work/nodes.json"
-r="$(python3 "$tool" resolve-threads --repo o/r --number 7 --claim "$claim" --id T1 --id T2)"
-[ "$(field 'd["resolved"]' <<<"$r")" = "['T1']" ] || fail "resolve: $r"
-[ "$(cat "$work/resolved")" = "T1" ] || fail "mutation called for: $(cat "$work/resolved")"
+r="$(python3 "$tool" resolve-threads --repo o/r --number 7 --claim "$claim" --id T1 --id T2 --id T3)"
+[ "$(field 'd["resolved"]' <<<"$r")" = "['T1', 'T3']" ] || fail "resolve: $r"
+[ "$(tr '\n' ' ' <"$work/resolved")" = "T1 T3 " ] || fail "mutation called for: $(cat "$work/resolved")"
 
 # 5. thread が消えたら lgtm を記録でき、claim が外れる
 threads "$other_thread"
@@ -110,9 +116,36 @@ sleep 1
 during="$(python3 -c 'from datetime import datetime,timezone;print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))')"
 sleep 1
 python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
-threads "$(sed "s/\"createdAt\":\"2026-01-01T00:00:00Z\",\"path\":\"a.py\",\"line\":3}]}/&,\"latest\":{\"nodes\":[{\"author\":{\"login\":\"wwwyo\"},\"createdAt\":\"$during\"}]}/" <<<"$lead_thread")"
+# 返答は 51 件目以降（2 ページ目）にあり、その後に Lead のコメントが続く。全ページを読んで拾う
+threads "$(sed 's/"line":3}]}/"line":3}],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}/' <<<"$lead_thread")"
+printf '{"data":{"node":{"comments":{"nodes":[{"author":{"__typename":"User","login":"wwwyo"},"body":"見送る: 理由","createdAt":"%s"},{"author":{"__typename":"Bot","login":"orca-bots"},"body":"ok","createdAt":"%s"}],"pageInfo":{"hasNextPage":false}}}}}' "$during" "$during" >"$work/comments.json"
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
-[ "$(field 'd["start"]' <<<"$r")" = True ] || fail "reply during review (seen via latest) was missed: $r"
+[ "$(field 'd["start"]' <<<"$r")" = True ] || fail "reply during review on page 2 was missed: $r"
+[ "$(field 'd["replied"]' <<<"$r")" = "['T1']" ] || fail "replied on page 2: $r"
+claim="$(field 'd["claim"]' <<<"$r")"
+
+# 7c. resolve の途中で claim が 30 分を越えたら、残りの thread は resolve しない
+: >"$work/resolved"
+python3 - "$tool" "$claim" <<'PY2'
+import importlib.util, sys
+from datetime import timedelta
+spec = importlib.util.spec_from_file_location("t", sys.argv[1])
+t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+real_now, real_gh, clock = t._now, t.gh, [0]
+t._now = lambda: real_now() + timedelta(minutes=clock[0])
+def gh(args, **kw):
+    out = real_gh(args, **kw)
+    if any("resolveReviewThread" in x for x in args):
+        clock[0] = 31  # 1 件目の resolve の後に期限を越える
+    return out
+t.gh = gh
+class A: repo, number, claim, id = "o/r", 7, sys.argv[2], ["T1", "T3"]
+try:
+    t._cmd_resolve_threads(A)
+except SystemExit:
+    pass
+PY2
+[ "$(tr '\n' ' ' <"$work/resolved")" = "T1 " ] || fail "resolved after the claim expired: $(cat "$work/resolved")"
 
 # 8. claim の無い resolve は拒む
 if python3 "$tool" resolve-threads --repo o/r --number 7 --claim nope --id T1 >/dev/null; then

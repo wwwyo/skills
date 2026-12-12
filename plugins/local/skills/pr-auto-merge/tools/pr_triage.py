@@ -456,9 +456,33 @@ query($owner:String!,$name:String!,$num:Int!,$cursor:String){
 repository(owner:$owner,name:$name){pullRequest(number:$num){
 reviewThreads(first:%d, after:$cursor){
 nodes{id isResolved isOutdated
-comments(first:50){nodes{author{login} body createdAt path line}}
-latest:comments(last:1){nodes{author{login} createdAt}}}
+comments(first:50){nodes{author{__typename login} body createdAt path line}
+pageInfo{hasNextPage endCursor}}}
 pageInfo{hasNextPage endCursor}}}}}""" % THREADS_PAGE
+
+THREAD_COMMENTS_QUERY = """\
+query($id:ID!,$cursor:String){node(id:$id){... on PullRequestReviewThread{
+comments(first:100, after:$cursor){nodes{author{__typename login} body createdAt path line}
+pageInfo{hasNextPage endCursor}}}}}"""
+
+
+def _thread_rest(tid, cursor):
+    """thread の 51 件目以降の comment。返答の有無は全件で決めるので、
+    先頭だけで「返答なし」としない。"""
+    out = []
+    for _ in range(MAX_PAGES):
+        d = gh_json(["api", "graphql", "-f", f"query={THREAD_COMMENTS_QUERY}",
+                     "-F", f"id={tid}", "-F", f"cursor={cursor}"])
+        c = ((((d or {}).get("data") or {}).get("node") or {})
+             .get("comments") or {})
+        out.extend(c.get("nodes") or [])
+        pi = c.get("pageInfo") or {}
+        if not pi.get("hasNextPage"):
+            return out
+        cursor = pi.get("endCursor")
+        if not cursor:
+            break
+    raise ApiError(f"thread {tid}: comments pagination incomplete")
 
 
 def pr_threads(repo, number):
@@ -475,7 +499,13 @@ def pr_threads(repo, number):
         d = gh_json(args)
         rt = (((d or {}).get("data") or {}).get("repository") or {}) \
             .get("pullRequest", {}).get("reviewThreads") or {}
-        nodes.extend(rt.get("nodes") or [])
+        for t in rt.get("nodes") or []:
+            c = t.get("comments") or {}
+            pi = c.pop("pageInfo", None) or {}
+            if pi.get("hasNextPage"):
+                c["nodes"] = (c.get("nodes") or []) + \
+                    _thread_rest(t.get("id"), pi.get("endCursor"))
+            nodes.append(t)
         pi = rt.get("pageInfo") or {}
         if not pi.get("hasNextPage"):
             return nodes
@@ -1232,7 +1262,7 @@ def unaddressed_items(pr, threads):
             "line": first.get("line"),
             "body": (first.get("body") or "")[:600],
             "sig": "t:" + hashlib.sha1(json.dumps(
-                {k: x for k, x in t.items() if k not in ("id", "latest")},
+                {k: x for k, x in t.items() if k != "id"},
                 sort_keys=True).encode()).hexdigest()[:12],
         })
     last_act = author_last_activity(pr)
@@ -2860,22 +2890,26 @@ def _comment_author(c):
     return ((c or {}).get("author") or {}).get("login") or ""
 
 
+def _is_bot(c):
+    a = (c or {}).get("author") or {}
+    login = a.get("login") or ""
+    return a.get("__typename") == "Bot" or login in LEAD_LOGINS or \
+        login.endswith("[bot]")
+
+
 def lead_threads(threads):
-    """Lead が始めた未解消の thread。"""
+    """Lead が resolve を受け持つ未解消の thread: Lead か review bot
+    （CodeRabbit 等）が始めたもの。人が始めた thread はその人が resolve する。"""
     out = []
     for t in threads:
         cs = ((t.get("comments") or {}).get("nodes")) or []
-        if t.get("isResolved") or not cs or \
-                _comment_author(cs[0]) not in LEAD_LOGINS:
+        if t.get("isResolved") or not cs or not _is_bot(cs[0]):
             continue
-        latest = (((t.get("latest") or {}).get("nodes")) or [None])[0]
         out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
-                    "latest": {"author": _comment_author(latest),
-                               "createdAt": (latest or {}).get("createdAt")}
-                    if latest else None,
                     "line": cs[0].get("line"),
                     "outdated": bool(t.get("isOutdated")),
                     "comments": [{"author": _comment_author(c),
+                                  "bot": _is_bot(c),
                                   "body": c.get("body") or "",
                                   "createdAt": c.get("createdAt")}
                                  for c in cs]})
@@ -2883,14 +2917,13 @@ def lead_threads(threads):
 
 
 def replied_since(threads, since):
-    """Lead 以外が since より後に返答した thread の id。comments は先頭 50 件
-    しか取らないので、51 件目以降の返答は latest（最後の 1 件）で拾う。"""
+    """bot 以外（実装者・人）が since より後に返答した thread の id。
+    CodeRabbit が自分の thread に書く追記は返答に数えない。"""
     out = []
     for t in threads:
-        cs = t["comments"][1:] + ([t["latest"]] if t.get("latest") else [])
-        for c in cs:
+        for c in t["comments"][1:]:
             at = _ts(c.get("createdAt"))
-            if c["author"] not in LEAD_LOGINS and at and (since is None or at > since):
+            if not c.get("bot") and at and (since is None or at > since):
                 out.append(t["id"])
                 break
     return out
@@ -2991,7 +3024,7 @@ def _cmd_review_result(a):
 RESOLVE_LOOKUP = """\
 query($ids:[ID!]!){nodes(ids:$ids){... on PullRequestReviewThread{
 id isResolved pullRequest{number repository{nameWithOwner}}
-comments(first:1){nodes{author{login}}}}}}"""
+comments(first:1){nodes{author{__typename login}}}}}}"""
 RESOLVE_MUTATION = """\
 mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}"""
 
@@ -3004,7 +3037,8 @@ def cmd_resolve_threads(a):
 
 
 def _cmd_resolve_threads(a):
-    """Lead が始めた thread だけを resolve する。他人の thread は拒む。
+    """Lead か review bot が始めた thread だけを resolve する。人の thread は拒む。
+    呼ぶ順は review-start → resolve-threads → review-result（result が claim を閉じる）。
     claim の確認から resolve までを PR の lock の中で行い、claim が別の
     レビューに移った後に古い会話が resolve しないようにする。"""
     with review_lock(a.repo, a.number):
@@ -3012,7 +3046,8 @@ def _cmd_resolve_threads(a):
 
 
 def _resolve_threads_locked(a):
-    _require_claim(load_review(a.repo, a.number), a.claim)
+    rec = load_review(a.repo, a.number)
+    _require_claim(rec, a.claim)
     args = ["api", "graphql", "-f", f"query={RESOLVE_LOOKUP}"]
     for i in a.id:
         args += ["-f", f"ids[]={i}"]
@@ -3028,11 +3063,13 @@ def _resolve_threads_locked(a):
         elif (pr.get("repository") or {}).get("nameWithOwner") != a.repo or \
                 pr.get("number") != a.number:
             skipped.append({"id": i, "reason": "thread belongs to another PR"})
-        elif _comment_author(first) not in LEAD_LOGINS:
-            skipped.append({"id": i, "reason": "not started by Lead"})
+        elif not _is_bot(first):
+            skipped.append({"id": i, "reason": "started by a person; they resolve it"})
         elif n.get("isResolved"):
             skipped.append({"id": i, "reason": "already resolved"})
         else:
+            # lookup や前の resolve の間に 30 分を越えたら、残りは触らない
+            _require_claim(rec, a.claim)
             gh(["api", "graphql", "-f", f"query={RESOLVE_MUTATION}",
                 "-f", f"id={i}"])
             resolved.append(i)
@@ -3510,7 +3547,7 @@ SCHEMA = {
                       "effect": "lgtm は Lead の未解消 thread が無いときだけ受け付ける"},
     "resolve-threads": {"args": "--repo R --number N --claim C --id T [--id T ...]",
                         "out": "{resolved[], skipped[]}",
-                        "effect": "Lead が始めた thread だけを resolve する"},
+                        "effect": "Lead か review bot が始めた thread だけを resolve する。claim が要るので review-start の後・review-result の前に呼ぶ"},
     "merge": {"args": "--repo R --number N [--via lane] [--sha S]",
               "out": "{merged, blocked?}"},
     "sweep": {"args": "[--dry-run] [--only worktreeId]",
@@ -3601,7 +3638,7 @@ def main():
     rr.add_argument("--body-file", help="PR に送ったレビュー本文")
     rr.set_defaults(fn=cmd_review_result)
 
-    rt = sub.add_parser("resolve-threads", help="Lead が始めた thread を resolve")
+    rt = sub.add_parser("resolve-threads", help="Lead か review bot が始めた thread を resolve（review-result の前に呼ぶ）")
     rt.add_argument("--repo", required=True)
     rt.add_argument("--number", type=int, required=True)
     rt.add_argument("--claim", required=True)
