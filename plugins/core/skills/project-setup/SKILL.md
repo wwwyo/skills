@@ -175,7 +175,11 @@ package ごとに PR を分けると、同じ lockfile の更新が merge のた
 
 JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request` で動かす理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
 
-#### 10.2. home への登録
+#### 10.2. review thread の ruleset（public の場合のみ）
+
+public の repo は、未解消の review thread があると merge できない ruleset を付ける。宣言は dotfiles の `.agents/github/rulesets.toml` にあり、dotfiles の worktree で `python3 .agents/github/tools/sync_rulesets.py add <owner>/<repo>` と `apply <owner>/<repo>` を実行して、宣言の変更を dotfiles の PR にする（[rulesets.toml](https://github.com/wwwyo/dotfiles/blob/main/.agents/github/rulesets.toml)）。この rule は default branch への直接 push も止めるので、10.1 の push を済ませてから付ける。private は GitHub Free で ruleset が使えないので付けず、script も private を拒む。
+
+#### 10.3. home への登録
 
 この repo を扱うチームの home があれば、owner や継続性に関わらず、その home の「他 repo」節に pointer を 1 行足す（[home repo](references/home-repo.md#新しい-pj-を立てたとき)）。個人 PJ は `wwwyo/me` が home で、ステップ 11 で足す。
 
