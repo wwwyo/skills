@@ -20,6 +20,9 @@ executor session から呼ばれる。全 subcommand は JSON を stdout に出�
                 MERGED/CLOSED になった PR は {skipped, state, sha, url} を
                 返して材料を取らない（verdict は登録しない）
   judge-result  judge の判定を head SHA・context_hash・policy_version に紐付けて記録する
+  review-start  Lead のレビュー開始。claim を取り、Lead の未解消 thread を返す
+  review-result Lead のレビュー結果を head SHA に紐付けて記録する
+  resolve-threads  Lead が始めた thread だけを resolve する
   merge         merge の唯一の発行経路。発行直前に hard gate を全件引き直す
   sweep         routine が merge した PR の worktree を条件付き削除する
   lock          run lock の acquire/release/status（session 終了時に release）
@@ -61,6 +64,7 @@ import sys
 import time
 import tomllib
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -78,6 +82,7 @@ STATE_DIR = Path(os.environ.get("PR_WATCH_STATE_DIR",
 STATE_FILE = STATE_DIR / "state.json"
 LOCK_DIR = STATE_DIR / "run.lockdir"
 PLAN_FILE = STATE_DIR / "current-plan.json"
+REVIEW_DIR = STATE_DIR / "reviews"
 # tick 間隔（30分）より短くする。live な run は数分で release するので、
 # 残っている lock は「executor が release せずに死んだ」を意味する
 # （provider の usage limit で prompt 直後に終了した実例あり。旧値 2h では
@@ -120,6 +125,11 @@ except ValueError:
 TUI_IDLE_TIMEOUT_MS = 300_000
 
 BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
+# Lead のレビューの名義。GraphQL は Bot の login を [bot] 無しで返す
+LEAD_LOGINS = ("orca-bots", "orca-bots[bot]")
+REVIEW_VERDICTS = ("lgtm", "changes", "draft")
+REVIEW_CLAIM_TTL_S = 30 * 60
+REVIEW_BODY_MAX = 4000
 
 
 def _orca_cmd():
@@ -445,9 +455,34 @@ THREADS_QUERY = """\
 query($owner:String!,$name:String!,$num:Int!,$cursor:String){
 repository(owner:$owner,name:$name){pullRequest(number:$num){
 reviewThreads(first:%d, after:$cursor){
-nodes{isResolved isOutdated
-comments(first:50){nodes{author{login} body createdAt path line}}}
+nodes{id isResolved isOutdated
+comments(first:50){nodes{author{__typename login} body createdAt path line}
+pageInfo{hasNextPage endCursor}}}
 pageInfo{hasNextPage endCursor}}}}}""" % THREADS_PAGE
+
+THREAD_COMMENTS_QUERY = """\
+query($id:ID!,$cursor:String){node(id:$id){... on PullRequestReviewThread{
+comments(first:100, after:$cursor){nodes{author{__typename login} body createdAt path line}
+pageInfo{hasNextPage endCursor}}}}}"""
+
+
+def _thread_rest(tid, cursor):
+    """thread の 51 件目以降の comment。返答の有無は全件で決めるので、
+    先頭だけで「返答なし」としない。"""
+    out = []
+    for _ in range(MAX_PAGES):
+        d = gh_json(["api", "graphql", "-f", f"query={THREAD_COMMENTS_QUERY}",
+                     "-F", f"id={tid}", "-F", f"cursor={cursor}"])
+        c = ((((d or {}).get("data") or {}).get("node") or {})
+             .get("comments") or {})
+        out.extend(c.get("nodes") or [])
+        pi = c.get("pageInfo") or {}
+        if not pi.get("hasNextPage"):
+            return out
+        cursor = pi.get("endCursor")
+        if not cursor:
+            break
+    raise ApiError(f"thread {tid}: comments pagination incomplete")
 
 
 def pr_threads(repo, number):
@@ -464,7 +499,13 @@ def pr_threads(repo, number):
         d = gh_json(args)
         rt = (((d or {}).get("data") or {}).get("repository") or {}) \
             .get("pullRequest", {}).get("reviewThreads") or {}
-        nodes.extend(rt.get("nodes") or [])
+        for t in rt.get("nodes") or []:
+            c = t.get("comments") or {}
+            pi = c.pop("pageInfo", None) or {}
+            if pi.get("hasNextPage"):
+                c["nodes"] = (c.get("nodes") or []) + \
+                    _thread_rest(t.get("id"), pi.get("endCursor"))
+            nodes.append(t)
         pi = rt.get("pageInfo") or {}
         if not pi.get("hasNextPage"):
             return nodes
@@ -473,6 +514,17 @@ def pr_threads(repo, number):
             raise ApiError(f"{repo}#{number}: reviewThreads cursor empty")
     raise ApiError(f"{repo}#{number}: reviewThreads exceeded "
                    f"MAX_PAGES={MAX_PAGES}")
+
+
+def _thread_sig_view(t):
+    """dispatch の署名に使う thread の形。id と、author の __typename（判定用に足した
+    field）は外し、足す前の記録と同じ署名になるようにする。"""
+    v = {k: x for k, x in t.items() if k != "id"}
+    c = dict(v.get("comments") or {})
+    c["nodes"] = [{**n, "author": {"login": ((n.get("author") or {}).get("login"))}}
+                  if n.get("author") else n for n in (c.get("nodes") or [])]
+    v["comments"] = c
+    return v
 
 
 def required_contexts(repo, base):
@@ -1220,8 +1272,8 @@ def unaddressed_items(pr, threads):
             "path": first.get("path") or "",
             "line": first.get("line"),
             "body": (first.get("body") or "")[:600],
-            "sig": "t:" + hashlib.sha1(
-                json.dumps(t, sort_keys=True).encode()).hexdigest()[:12],
+            "sig": "t:" + hashlib.sha1(json.dumps(
+                _thread_sig_view(t), sort_keys=True).encode()).hexdigest()[:12],
         })
     last_act = author_last_activity(pr)
     for rv in (pr.get("reviews") or []):
@@ -2797,6 +2849,246 @@ def _cmd_judge_result(a):
     emit(out)
 
 
+# ---------- review ----------
+# Lead のレビュー記録。PR ごとに 1 ファイルで、書くのは Lead の会話
+# （review-start / review-result）だけ。見回りの state.json と書き手を分け、
+# 同じファイルを 2 つの process が同時に書かないようにする。
+
+def review_path(repo, number):
+    return REVIEW_DIR / f"{repo.replace('/', '__')}__{int(number)}.json"
+
+
+@contextmanager
+def review_lock(repo, number):
+    REVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    with review_path(repo, number).with_suffix(".lock").open("w") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
+def load_review(repo, number):
+    """無いファイルは {}（レビューしていない）。破損は fail-closed。"""
+    try:
+        return json.loads(review_path(repo, number).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError) as e:
+        raise ApiError(f"review record unreadable: {e}")
+
+
+def save_review(repo, number, rec):
+    path = review_path(repo, number)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def live_claim(rec, now=None):
+    c = rec.get("claim") or {}
+    at = _ts(c.get("at"))
+    if not at:
+        return None
+    age = ((now or _now()) - at).total_seconds()
+    return c if age < REVIEW_CLAIM_TTL_S else None
+
+
+def _comment_author(c):
+    return ((c or {}).get("author") or {}).get("login") or ""
+
+
+def _comment_is_bot(c):
+    """review thread の comment の author が bot か。PR の author 用の _is_bot とは
+    渡す形が違う（GraphQL の author は __typename を持つ）ので別の名前にする。"""
+    a = (c or {}).get("author") or {}
+    return a.get("__typename") == "Bot" or a.get("login") in LEAD_LOGINS or _is_bot(a)
+
+
+def lead_threads(threads):
+    """Lead が resolve を受け持つ未解消の thread: Lead か review bot
+    （CodeRabbit 等）が始めたもの。人が始めた thread はその人が resolve する。"""
+    out = []
+    for t in threads:
+        cs = ((t.get("comments") or {}).get("nodes")) or []
+        if t.get("isResolved") or not cs or not _comment_is_bot(cs[0]):
+            continue
+        out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
+                    "line": cs[0].get("line"),
+                    "outdated": bool(t.get("isOutdated")),
+                    "comments": [{"author": _comment_author(c),
+                                  "bot": _comment_is_bot(c),
+                                  "body": c.get("body") or "",
+                                  "createdAt": c.get("createdAt")}
+                                 for c in cs]})
+    return out
+
+
+def replied_since(threads, since):
+    """bot 以外（実装者・人）が since より後に返答した thread の id。
+    CodeRabbit が自分の thread に書く追記は返答に数えない。"""
+    out = []
+    for t in threads:
+        for c in t["comments"][1:]:
+            at = _ts(c.get("createdAt"))
+            if not c.get("bot") and at and (since is None or at > since):
+                out.append(t["id"])
+                break
+    return out
+
+
+def review_seen_at(rec):
+    """返答を見た境界。レビュー中に来た返答を次回に拾うよう、結果の時刻ではなく
+    レビューを始めた時刻（claim）を使う。"""
+    return _ts(rec.get("seen_at") or rec.get("at"))
+
+
+def cmd_review_start(a):
+    try:
+        return _cmd_review_start(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_review_start(a):
+    v = pr_view(a.repo, a.number)
+    head = v.get("headRefOid")
+    state = (v.get("state") or "").upper()
+    if state != "OPEN":
+        emit({"ok": True, "start": False, "reason": f"state is {state}",
+              "sha": head})
+        return
+    mine = lead_threads(pr_threads(a.repo, a.number))
+    now = _now()
+    with review_lock(a.repo, a.number):
+        rec = load_review(a.repo, a.number)
+        held = live_claim(rec, now)
+        if held and held.get("id") != a.claim:
+            emit({"ok": True, "start": False, "sha": head,
+                  "reason": f"review in progress since {held.get('at')}"})
+            return
+        replied = replied_since(mine, review_seen_at(rec))
+        if rec.get("sha") == head and rec.get("verdict") in ("lgtm", "changes") \
+                and not replied and not a.force and not held:
+            emit({"ok": True, "start": False, "sha": head,
+                  "reason": "already reviewed this head and no reply since"})
+            return
+        claim = {"id": a.claim if held else uuid.uuid4().hex[:12],
+                 "sha": head, "at": _iso(now)}
+        rec["claim"] = claim
+        save_review(a.repo, a.number, rec)
+    emit({"ok": True, "start": True, "claim": claim["id"], "sha": head,
+          "draft": bool(v.get("isDraft")),
+          "previous": {k: rec.get(k) for k in ("sha", "verdict", "at")}
+          if rec.get("sha") else None,
+          "replied": replied, "threads": mine})
+
+
+def _require_claim(rec, claim_id):
+    held = live_claim(rec)
+    if not held or held.get("id") != claim_id:
+        fail("claim is not live; run review-start again",
+             claim=(rec.get("claim") or {}).get("id"))
+    return held
+
+
+def cmd_review_result(a):
+    try:
+        return _cmd_review_result(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_review_result(a):
+    if a.verdict not in REVIEW_VERDICTS:
+        fail("--verdict must be " + "|".join(REVIEW_VERDICTS))
+    body = ""
+    if a.body_file:
+        body = Path(a.body_file).read_text(encoding="utf-8")[:REVIEW_BODY_MAX]
+    with review_lock(a.repo, a.number):
+        rec = load_review(a.repo, a.number)
+        claim = _require_claim(rec, a.claim)
+        # 記録する sha は claim した head だけ。読んでいない head を
+        # レビュー済みにしない（head が動いたら review-start --claim で取り直す）
+        if a.sha != claim.get("sha"):
+            fail("--sha differs from the claimed head; run review-start --claim again",
+                 claimed=claim.get("sha"))
+        if a.verdict == "lgtm":
+            # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
+            # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
+            left = lead_threads(pr_threads(a.repo, a.number))
+            if left:
+                fail("lgtm requires no unresolved Lead threads",
+                     threads=[t["id"] for t in left])
+        rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
+               "verdict": a.verdict, "at": _iso(_now()),
+               "seen_at": claim.get("at"), "body": body}
+        save_review(a.repo, a.number, rec)
+    append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
+                 verdict=a.verdict)
+    emit({"ok": True, "recorded": rec})
+
+
+RESOLVE_LOOKUP = """\
+query($ids:[ID!]!){nodes(ids:$ids){... on PullRequestReviewThread{
+id isResolved pullRequest{number repository{nameWithOwner}}
+comments(first:1){nodes{author{__typename login}}}}}}"""
+RESOLVE_MUTATION = """\
+mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}"""
+
+
+def cmd_resolve_threads(a):
+    try:
+        return _cmd_resolve_threads(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_resolve_threads(a):
+    """Lead か review bot が始めた thread だけを resolve する。人の thread は拒む。
+    呼ぶ順は review-start → resolve-threads → review-result（result が claim を閉じる）。
+    claim の確認から resolve までを PR の lock の中で行い、claim が別の
+    レビューに移った後に古い会話が resolve しないようにする。"""
+    with review_lock(a.repo, a.number):
+        _resolve_threads_locked(a)
+
+
+def _resolve_threads_locked(a):
+    rec = load_review(a.repo, a.number)
+    _require_claim(rec, a.claim)
+    args = ["api", "graphql", "-f", f"query={RESOLVE_LOOKUP}"]
+    for i in a.id:
+        args += ["-f", f"ids[]={i}"]
+    nodes = ((gh_json(args) or {}).get("data") or {}).get("nodes") or []
+    found = {n.get("id"): n for n in nodes if n}
+    resolved, skipped = [], []
+    for i in a.id:
+        n = found.get(i)
+        pr = (n or {}).get("pullRequest") or {}
+        first = (((n or {}).get("comments") or {}).get("nodes") or [{}])[0]
+        if not n:
+            skipped.append({"id": i, "reason": "not a review thread"})
+        elif (pr.get("repository") or {}).get("nameWithOwner") != a.repo or \
+                pr.get("number") != a.number:
+            skipped.append({"id": i, "reason": "thread belongs to another PR"})
+        elif not _comment_is_bot(first):
+            skipped.append({"id": i, "reason": "started by a person; they resolve it"})
+        elif n.get("isResolved"):
+            skipped.append({"id": i, "reason": "already resolved"})
+        else:
+            # lookup や前の resolve の間に 30 分を越えたら、残りは触らない
+            _require_claim(rec, a.claim)
+            gh(["api", "graphql", "-f", f"query={RESOLVE_MUTATION}",
+                "-f", f"id={i}"])
+            resolved.append(i)
+    if resolved:
+        append_event("threads_resolved", repo=a.repo, pr=a.number,
+                     threads=resolved)
+    emit({"ok": True, "resolved": resolved, "skipped": skipped})
+
+
 # ---------- merge ----------
 
 def cmd_merge(a):
@@ -3254,6 +3546,18 @@ SCHEMA = {
                      "--context-hash H --verdict ok|ng|repair [--reason T]",
                      "out": "{verdict, merge_ready, blocked?} — ok で "
                             "merge_ready=true なら同じ実行内で merge を呼べる"},
+    "review-start": {"args": "--repo R --number N [--force] [--claim C]",
+                     "out": "{start, claim?, sha, draft?, previous?, replied?, threads?, reason?}",
+                     "effect": "30 分の claim を記録。claim が生きている、または同じ head を"
+                               "レビュー済みで返答も無いときは start:false。--claim で自分の claim を"
+                               "新しい head で取り直す"},
+    "review-result": {"args": "--repo R --number N --sha S --verdict lgtm|changes|draft "
+                              "--claim C [--body-file F]",
+                      "out": "{recorded}",
+                      "effect": "lgtm は Lead の未解消 thread が無いときだけ受け付ける"},
+    "resolve-threads": {"args": "--repo R --number N --claim C --id T [--id T ...]",
+                        "out": "{resolved[], skipped[]}",
+                        "effect": "Lead か review bot が始めた thread だけを resolve する。claim が要るので review-start の後・review-result の前に呼ぶ"},
     "merge": {"args": "--repo R --number N [--via lane] [--sha S]",
               "out": "{merged, blocked?}"},
     "sweep": {"args": "[--dry-run] [--only worktreeId]",
@@ -3326,6 +3630,30 @@ def main():
     jr.add_argument("--verdict", required=True)
     jr.add_argument("--reason")
     jr.set_defaults(fn=cmd_judge_result)
+
+    rv = sub.add_parser("review-start", help="Lead のレビュー開始（claim）")
+    rv.add_argument("--repo", required=True)
+    rv.add_argument("--number", type=int, required=True)
+    rv.add_argument("--force", action="store_true",
+                    help="同じ head でも始める（人が再レビューを頼んだとき）")
+    rv.add_argument("--claim", help="自分の claim を取り直す（読んでいる間に head が動いたとき）")
+    rv.set_defaults(fn=cmd_review_start)
+
+    rr = sub.add_parser("review-result", help="Lead のレビュー結果を head に記録")
+    rr.add_argument("--repo", required=True)
+    rr.add_argument("--number", type=int, required=True)
+    rr.add_argument("--sha", required=True)
+    rr.add_argument("--verdict", required=True)
+    rr.add_argument("--claim", required=True)
+    rr.add_argument("--body-file", help="PR に送ったレビュー本文")
+    rr.set_defaults(fn=cmd_review_result)
+
+    rt = sub.add_parser("resolve-threads", help="Lead か review bot が始めた thread を resolve（review-result の前に呼ぶ）")
+    rt.add_argument("--repo", required=True)
+    rt.add_argument("--number", type=int, required=True)
+    rt.add_argument("--claim", required=True)
+    rt.add_argument("--id", action="append", required=True)
+    rt.set_defaults(fn=cmd_resolve_threads)
 
     m = sub.add_parser("merge", help="merge の唯一の発行経路（hard gate 再検証）")
     m.add_argument("--repo", required=True)
