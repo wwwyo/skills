@@ -516,6 +516,17 @@ def pr_threads(repo, number):
                    f"MAX_PAGES={MAX_PAGES}")
 
 
+def _thread_sig_view(t):
+    """dispatch の署名に使う thread の形。id と、author の __typename（判定用に足した
+    field）は外し、足す前の記録と同じ署名になるようにする。"""
+    v = {k: x for k, x in t.items() if k != "id"}
+    c = dict(v.get("comments") or {})
+    c["nodes"] = [{**n, "author": {"login": ((n.get("author") or {}).get("login"))}}
+                  if n.get("author") else n for n in (c.get("nodes") or [])]
+    v["comments"] = c
+    return v
+
+
 def required_contexts(repo, base):
     """base branch の required status check contexts。protection 無しは
     []（CI が無い repo ではこの条件自体が無い）。404 以外の失敗は上位へ。
@@ -1262,8 +1273,7 @@ def unaddressed_items(pr, threads):
             "line": first.get("line"),
             "body": (first.get("body") or "")[:600],
             "sig": "t:" + hashlib.sha1(json.dumps(
-                {k: x for k, x in t.items() if k != "id"},
-                sort_keys=True).encode()).hexdigest()[:12],
+                _thread_sig_view(t), sort_keys=True).encode()).hexdigest()[:12],
         })
     last_act = author_last_activity(pr)
     for rv in (pr.get("reviews") or []):
@@ -2890,11 +2900,11 @@ def _comment_author(c):
     return ((c or {}).get("author") or {}).get("login") or ""
 
 
-def _is_bot(c):
+def _comment_is_bot(c):
+    """review thread の comment の author が bot か。PR の author 用の _is_bot とは
+    渡す形が違う（GraphQL の author は __typename を持つ）ので別の名前にする。"""
     a = (c or {}).get("author") or {}
-    login = a.get("login") or ""
-    return a.get("__typename") == "Bot" or login in LEAD_LOGINS or \
-        login.endswith("[bot]")
+    return a.get("__typename") == "Bot" or a.get("login") in LEAD_LOGINS or _is_bot(a)
 
 
 def lead_threads(threads):
@@ -2903,13 +2913,13 @@ def lead_threads(threads):
     out = []
     for t in threads:
         cs = ((t.get("comments") or {}).get("nodes")) or []
-        if t.get("isResolved") or not cs or not _is_bot(cs[0]):
+        if t.get("isResolved") or not cs or not _comment_is_bot(cs[0]):
             continue
         out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
                     "line": cs[0].get("line"),
                     "outdated": bool(t.get("isOutdated")),
                     "comments": [{"author": _comment_author(c),
-                                  "bot": _is_bot(c),
+                                  "bot": _comment_is_bot(c),
                                   "body": c.get("body") or "",
                                   "createdAt": c.get("createdAt")}
                                  for c in cs]})
@@ -3063,7 +3073,7 @@ def _resolve_threads_locked(a):
         elif (pr.get("repository") or {}).get("nameWithOwner") != a.repo or \
                 pr.get("number") != a.number:
             skipped.append({"id": i, "reason": "thread belongs to another PR"})
-        elif not _is_bot(first):
+        elif not _comment_is_bot(first):
             skipped.append({"id": i, "reason": "started by a person; they resolve it"})
         elif n.get("isResolved"):
             skipped.append({"id": i, "reason": "already resolved"})

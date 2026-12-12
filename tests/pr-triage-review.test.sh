@@ -152,4 +152,33 @@ if python3 "$tool" resolve-threads --repo o/r --number 7 --claim nope --id T1 >/
   fail "resolve without a live claim"
 fi
 
+# 9. PR の author の bot 判定（pr view の形）が comment 用の判定に隠されない。
+#    dispatch の署名は author の __typename を足しても変わらない（送った記録と一致させる）
+python3 - "$tool" <<'PY2'
+import copy, importlib.util, sys
+spec = importlib.util.spec_from_file_location("t", sys.argv[1])
+t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+for a, want in [({"login": "dependabot[bot]", "is_bot": True}, True),
+                ({"login": "renovate[bot]"}, True), ({"login": "wwwyo"}, False)]:
+    assert t._is_bot(a) is want, (a, t._is_bot(a))
+    assert t._author_eligible({"author": a}) or not want, a
+th = {"id": "T1", "isResolved": False, "isOutdated": False, "comments": {"nodes": [
+    {"author": {"login": "coderabbitai"}, "body": "x", "createdAt": "2026-01-01T00:00:00Z",
+     "path": "a.py", "line": 3}]}}
+typed = copy.deepcopy(th)
+typed["comments"]["nodes"][0]["author"]["__typename"] = "Bot"
+pr = {"reviews": [], "comments": [], "commits": []}
+sig = lambda x: t.unaddressed_items(pr, [x])[0]["sig"]
+assert sig(th) == sig(typed), "signature changed with __typename"
+PY2
+
+# 同じ名前の関数を 2 回定義すると後の定義が前を黙って隠すので、top-level の重複を拒む
+python3 -c '
+import ast, collections, sys
+names = [n.name for n in ast.parse(open(sys.argv[1]).read()).body
+         if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+dup = [k for k, v in collections.Counter(names).items() if v > 1]
+assert not dup, dup
+' "$tool" || fail "duplicate top-level definitions in pr_triage.py"
+
 echo "ok: pr-triage-review"
