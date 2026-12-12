@@ -19,7 +19,7 @@ Orca automation `pr-auto-merge`（15分間隔・`workspace_path` = `wwwyo/me` �
 - **Lead（dotfiles の `pr-review` automation の会話、orca-bots の名義）** — PR の内容をレビューする。
   PR が開いたときは Orca の GitHub トリガーで、それ以降は見回りの `request-review` が書く
   `@orca-bots 再レビュー: <sha>` で起きる。結果を `review-result` で head SHA に紐付けて記録し、
-  返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
+  返答を見て自分の thread を `resolve-threads` で resolve する（認めない thread は `--reopen` で開き直す）。merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
   見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まったら
   Board でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
@@ -41,13 +41,15 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - Lead は再レビューで、自分と review bot の thread について「返答があるか」「その返答で良いか」を
   見て、良ければ resolve する。
   見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
-  thread への返信は gh しか手段が無く、オーナーの名義になるため
+  thread への返信は gh しか手段が無く、オーナーの名義になるため。実装者が resolve した thread が
+  直っていない・見送りを認めないときは `resolve-threads --reopen` で開き直す。開き直さないと、
+  `changes` の記録でも未解消の thread が無い PR は merge される
 - 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
   thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、Lead が前回のレビューで残した thread を
   実装者が resolve したとき（resolve には返答が付かないことがあり、Lead が changes と言った head をそのまま merge しないため）。
   同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
-  （`threads_resolved`）に残る
+  （`threads_resolved`・`threads_reopened`）に残る
 - 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
   実装者が自分で merge してよい。見回りの merge を待つと最大 15 分かかるため。条件は見回りの
   merge と同じで、always-hold の path を含む PR は実装者も merge しない

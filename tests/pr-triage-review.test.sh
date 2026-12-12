@@ -23,7 +23,11 @@ if args[:2] == ["pr", "view"]:
     out("view.json")
 elif args[:2] == ["api", "graphql"]:
     q = next(a for a in args if a.startswith("query="))
-    if "resolveReviewThread" in q:
+    if "unresolveReviewThread" in q:
+        tid = next(a for a in args if a.startswith("id=")).split("=", 1)[1]
+        open(os.path.join(fake, "reopened"), "a").write(tid + "\n")
+        print(json.dumps({"data": {"unresolveReviewThread": {"thread": {"id": tid, "isResolved": False}}}}))
+    elif "resolveReviewThread" in q:
         tid = next(a for a in args if a.startswith("id=")).split("=", 1)[1]
         open(os.path.join(fake, "resolved"), "a").write(tid + "\n")
         print(json.dumps({"data": {"resolveReviewThread": {"thread": {"id": tid, "isResolved": True}}}}))
@@ -106,6 +110,21 @@ r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["replied"]' <<<"$r")" = "['T1']" ] || fail "replied: $r"
 
 claim="$(field 'd["claim"]' <<<"$r")"
+python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
+
+# 7a. 認めない thread は、Lead と review bot の resolve 済み thread だけを開き直す
+r="$(python3 "$tool" review-start --repo o/r --number 7 --force)"
+claim="$(field 'd["claim"]' <<<"$r")"
+cp "$work/nodes.json" "$work/nodes.saved"
+printf '{"data":{"nodes":[%s,%s,%s]}}' \
+  '{"id":"T1","isResolved":true,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"login":"orca-bots"}}]}}' \
+  '{"id":"T2","isResolved":true,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"}}]}}' \
+  '{"id":"T3","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"}}]}}' \
+  >"$work/nodes.json"
+r="$(python3 "$tool" resolve-threads --repo o/r --number 7 --claim "$claim" --reopen --id T1 --id T2 --id T3)"
+[ "$(field 'd["reopened"]' <<<"$r")" = "['T1']" ] || fail "reopen: $r"
+[ "$(tr '\n' ' ' <"$work/reopened")" = "T1 " ] || fail "unresolve called for: $(cat "$work/reopened")"
+mv "$work/nodes.saved" "$work/nodes.json"
 python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
 
 # 7b. レビュー中（start と result の間）に来た返答は、次の start で拾う

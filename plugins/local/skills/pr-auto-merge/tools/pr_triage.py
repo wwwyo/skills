@@ -2753,6 +2753,8 @@ id isResolved pullRequest{number repository{nameWithOwner}}
 comments(first:1){nodes{author{__typename login}}}}}}"""
 RESOLVE_MUTATION = """\
 mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}"""
+REOPEN_MUTATION = """\
+mutation($id:ID!){unresolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}"""
 
 
 def cmd_resolve_threads(a):
@@ -2763,7 +2765,7 @@ def cmd_resolve_threads(a):
 
 
 def _cmd_resolve_threads(a):
-    """Lead か review bot が始めた thread だけを resolve する。人の thread は拒む。
+    """Lead か review bot が始めた thread だけを resolve（--reopen なら開き直し）する。人の thread は拒む。
     呼ぶ順は review-start → resolve-threads → review-result（result が claim を閉じる）。
     claim の確認から resolve までを PR の lock の中で行い、claim が別の
     レビューに移った後に古い会話が resolve しないようにする。"""
@@ -2779,6 +2781,7 @@ def _resolve_threads_locked(a):
         args += ["-f", f"ids[]={i}"]
     nodes = ((gh_json(args) or {}).get("data") or {}).get("nodes") or []
     found = {n.get("id"): n for n in nodes if n}
+    reopen = bool(getattr(a, "reopen", False))
     resolved, skipped = [], []
     for i in a.id:
         n = found.get(i)
@@ -2791,18 +2794,21 @@ def _resolve_threads_locked(a):
             skipped.append({"id": i, "reason": "thread belongs to another PR"})
         elif not _comment_is_bot(first):
             skipped.append({"id": i, "reason": "started by a person; they resolve it"})
-        elif n.get("isResolved"):
-            skipped.append({"id": i, "reason": "already resolved"})
+        elif bool(n.get("isResolved")) != reopen:
+            skipped.append({"id": i, "reason": "already open" if reopen
+                            else "already resolved"})
         else:
             # lookup や前の resolve の間に 30 分を越えたら、残りは触らない
             _require_claim(rec, a.claim)
-            gh(["api", "graphql", "-f", f"query={RESOLVE_MUTATION}",
+            gh(["api", "graphql", "-f",
+                f"query={REOPEN_MUTATION if reopen else RESOLVE_MUTATION}",
                 "-f", f"id={i}"])
             resolved.append(i)
     if resolved:
-        append_event("threads_resolved", repo=a.repo, pr=a.number,
-                     threads=resolved)
-    emit({"ok": True, "resolved": resolved, "skipped": skipped})
+        append_event("threads_reopened" if reopen else "threads_resolved",
+                     repo=a.repo, pr=a.number, threads=resolved)
+    emit({"ok": True, ("reopened" if reopen else "resolved"): resolved,
+          "skipped": skipped})
 
 
 # ---------- merge ----------
@@ -3109,9 +3115,10 @@ SCHEMA = {
                               "--claim C [--body-file F]",
                       "out": "{recorded}",
                       "effect": "lgtm は Lead の未解消 thread が無いときだけ受け付ける"},
-    "resolve-threads": {"args": "--repo R --number N --claim C --id T [--id T ...]",
-                        "out": "{resolved[], skipped[]}",
-                        "effect": "Lead か review bot が始めた thread だけを resolve する。claim が要るので review-start の後・review-result の前に呼ぶ"},
+    "resolve-threads": {"args": "--repo R --number N --claim C --id T [--id T ...] [--reopen]",
+                        "out": "{resolved[] | reopened[], skipped[]}",
+                        "effect": "Lead か review bot が始めた thread だけを resolve する。--reopen は実装者が"
+                                  "resolve した thread を認めないときに開き直す。claim が要るので review-start の後・review-result の前に呼ぶ"},
     "request-review": {"args": "--repo R --number N",
                        "out": "{requested, reason?, sha?}",
                        "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
@@ -3207,6 +3214,8 @@ def main():
     rt.add_argument("--number", type=int, required=True)
     rt.add_argument("--claim", required=True)
     rt.add_argument("--id", action="append", required=True)
+    rt.add_argument("--reopen", action="store_true",
+                    help="実装者が resolve した thread を開き直す（直っていない・見送りを認めないとき）")
     rt.set_defaults(fn=cmd_resolve_threads)
 
     m = sub.add_parser("merge", help="merge の唯一の発行経路（hard gate 再検証）")
