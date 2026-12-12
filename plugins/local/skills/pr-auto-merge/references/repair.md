@@ -27,9 +27,10 @@ merge は author session で発行せず、修正後の次 tick で script に�
   または他の session が head を更新した場合は push せず再確認する。
   通常 push を使い、他の変更を上書きする force push はしない。
 - レビューの thread には、nit を含めてすべて返答する（直した・見送る理由）。返答の無い
-  thread は未解消として merge を止める。nit は「対応しない」と書けば自分で resolve してよい。
-  must・should は自分で resolve せず、Lead の再レビューを待つ（Lead が返答を見て resolve するか、
-  認めない理由を再レビューの本文に書く）。dispatch の文面に Lead の最新のレビューが付いていれば、
+  thread は未解消として merge を止める。Lead の nit は「対応しない」と書けば自分で resolve して
+  よい。Lead の must・should と CodeRabbit 等の bot の thread は自分で resolve せず、Lead の
+  再レビューを待つ（Lead が返答を見て resolve するか、認めない理由を再レビューの本文に書く）。
+  人が始めた thread はその人が resolve する。dispatch の文面に Lead の最新のレビューが付いていれば、
   認めないとされた thread から対応する。
 - 再レビューの依頼（`@orca-bots`）は見回りが出すので書かない。
 - 変更は必要な最小限にする。ローカル検証の結果と未確認事項を区別して

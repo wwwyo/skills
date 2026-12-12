@@ -29,20 +29,25 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - Lead は指摘を must・should・nit のすべて thread にする
 - 実装者は nit を含むすべての thread に返答する（直した・見送る理由）。返答の無い thread は、
   コードが直っていても未解消として merge を止める
-- nit は、実装者が「対応しない」と thread に書いて自分で resolve してよい。must・should は
-  実装者が resolve せず、Lead の再レビューを待つ
-- Lead は再レビューで「返答があるか」「その返答で良いか」を見て、良ければ resolve する。
+- Lead の nit は、実装者が「対応しない」と thread に書いて自分で resolve してよい。Lead の
+  must・should と、CodeRabbit 等の review bot が始めた thread は、実装者が resolve せず
+  Lead の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
+- 人が始めた thread は、その人が resolve する。Lead は人の判断を代わりに閉じない
+  （`resolve-threads` も人の thread を拒む）
+- Lead は再レビューで、自分と review bot の thread について「返答があるか」「その返答で良いか」を
+  見て、良ければ resolve する。
   見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
   thread への返信は gh しか手段が無く、オーナーの名義になるため
-- 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead の thread へ
-  返答があったとき。同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
+- 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
+  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）。同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
   （`threads_resolved`）に残る
 
 記録は `~/.local/state/pr-watch/reviews/<owner>__<repo>__<n>.json` に PR ごとに置き、書くのは
 Lead の会話（`review-start`・`review-result`）だけにする。見回りの `state.json` と書き手を分け、
 同じファイルを 2 つの process が同時に書かないようにする。`review-start` は 30 分の claim を取り、
-claim が生きている間は別の会話も見回りも同じ PR のレビューを始めない。
+claim が生きている間は別の会話も見回りも同じ PR のレビューを始めず、見回りは dispatch も
+merge も出さない（前の head の lgtm が残っていても、読み直しの結果を待つ）。
 
 bot の依存更新のみの PR は、script が base/head の実 manifest 差分から全件の
 更新種別を判定し、**全更新が minor/patch または devDependencies（major 含む）なら
@@ -102,7 +107,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    別 run の lock は消えない
 
 途中で script がエラーを返したら、その action を自分で代替実装せず
-report に記録して次へ進む。merge した PR の worktree は dotfiles の `cleanup` automation が片付ける。
+report に記録して次へ進む。merge した PR の worktree は dotfiles の `cleanup` automation が片付ける（live terminal が残る worktree は消さないので、終わった session の terminal を閉じた後の回で消える）。
 
 ## dispatch の作業中ガード
 

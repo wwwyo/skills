@@ -45,8 +45,8 @@ now = t._now()
 def iso(delta_min):
     return t._iso(now + timedelta(minutes=delta_min))
 
-def lead_thread(resolved=False, reply_at=None):
-    cs = [{"author": {"login": "orca-bots"}, "body": "nit: x",
+def lead_thread(resolved=False, reply_at=None, starter="orca-bots"):
+    cs = [{"author": {"__typename": "Bot", "login": starter}, "body": "nit: x",
            "createdAt": iso(-60), "path": "src/a.py", "line": 1}]
     if reply_at is not None:
         cs.append({"author": {"login": "wwwyo"}, "body": "見送る: 理由",
@@ -99,6 +99,13 @@ review(verdict="changes")
 check("nit resolved by author", decide(facts(threads=[lead_thread(resolved=True)])), "merge")
 check("reply after review", decide(facts(threads=[lead_thread(reply_at=-5)])), "request-review")
 check("open thread without reply", decide(facts(threads=[lead_thread()])), "dispatch")
+check("author replied to a CodeRabbit thread",
+      decide(facts(threads=[lead_thread(reply_at=-5, starter="coderabbitai")])), "request-review")
+review(claim=-5)
+check("lgtm at head but Lead re-reading", decide(facts()), "hold", "レビュー中")
+ok, reasons = t.hard_gate(facts(), review=t.load_review(REPO, N))
+if ok or "Lead review in progress" not in reasons:
+    sys.exit(f"FAIL hard gate passed during a live claim: {reasons}")
 review(sha=OLD, claim=-5)
 check("Lead reviewing", decide(facts()), "hold", "レビュー中")
 review(sha=OLD)

@@ -4,7 +4,7 @@
 # ///
 """pr_triage — PR の自動レビューから merge までの見回り（pr-merge-lane）の tool。
 
-orca automation `pr-auto-merge`（30分間隔）の precheck と、起動された
+orca automation `pr-auto-merge`（15分間隔）の precheck と、起動された
 executor session、Lead の PR レビューの会話から呼ばれる。全 subcommand は
 JSON を stdout に出す。
 
@@ -20,7 +20,7 @@ JSON を stdout に出す。
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
   review-start    Lead のレビュー開始。claim を取り、Lead の未解消 thread を返す
   review-result   Lead のレビュー結果を head SHA に紐付けて記録する
-  resolve-threads Lead が始めた thread だけを resolve する
+  resolve-threads Lead か review bot が始めた thread だけを resolve する
   merge           merge の唯一の発行経路。発行直前に hard gate を全件引き直す
   lock            run lock の acquire/release/status（session 終了時に release）
   log             executor の根拠・確認・引き継ぎを jsonl に追記する
@@ -1257,6 +1257,8 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
                           f"({rv.get('verdict')}) != head {(head or '')[:8]}")
         elif replied_since(lead_threads(facts["threads"]), review_seen_at(rv)):
             r.append("Lead thread has replies after the last review")
+        if live_claim(rv):
+            r.append("Lead review in progress")
     # review bot の approval は merge 条件にしない。指摘は unaddressed reviews で止める。
     return (not r), r
 
@@ -1479,8 +1481,9 @@ def build_dispatch_message(repo, pr, items, review=None):
         "",
         "まず各指摘が妥当かを判断し、すべての thread に返答してください"
         "（直した・見送る理由）。返答の無い thread は未解消として merge を止めます。"
-        "nit は「対応しない」と書けば自分で resolve してよい。must・should は"
-        "自分で resolve せず、Lead の再レビューを待つ。merge はこちらで行うので不要です。",
+        "Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と"
+        "CodeRabbit 等の bot の thread は自分で resolve せず、Lead の再レビューを待つ。"
+        "人が始めた thread はその人が resolve する。merge はこちらで行うので不要です。",
         "",
         "push 後は CI を監視し、指摘対応が終わったら draft なら ready にしてください。"
         "再レビューの依頼はこちらで出すので不要です。",
@@ -1878,6 +1881,10 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["review"] = {k: review.get(k) for k in ("sha", "verdict", "at")} \
         if review.get("sha") else None
     if not auto_ok:
+        # Lead がこの PR を読んでいる間は、記録の新旧にかかわらず dispatch も merge も出さない。
+        # 前の head の lgtm が残っていても、読み直しの結果を待つ
+        if live_claim(review):
+            return hold("Lead がレビュー中")
         replied = replied_since(lead_threads(facts["threads"]), review_seen_at(review))
         if not review_bound(review, head) or replied:
             entry["actions"].append(review_request_decision(
