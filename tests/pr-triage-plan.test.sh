@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# pr_triage.py の見回りが PR ごとに出す action（再レビュー依頼・merge・hold）と、
+# merge 直前の hard gate、request-review の依頼の重複防止を確かめる。
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/plugins/local/skills/pr-auto-merge/tools/pr_triage.py"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/state" "$work/me"
+export PR_WATCH_STATE_DIR="$work/state" PR_WATCH_ME_REPO="$work/me" FAKE="$work"
+export PATH="$work/bin:$PATH"
+
+# 偽の gh: pr view と reviewThreads を返し、pr comment を $FAKE/comments に追記する
+cat >"$work/bin/gh" <<'PY'
+#!/usr/bin/env python3
+import json, os, sys
+fake = os.environ["FAKE"]
+args = sys.argv[1:]
+if args[:2] == ["pr", "view"]:
+    print(json.dumps({"number": 7, "state": "OPEN", "isDraft": False,
+                      "mergeable": "MERGEABLE", "headRefOid": "h2" * 20}))
+elif args[:2] == ["pr", "comment"]:
+    open(os.path.join(fake, "comments"), "a").write(args[args.index("--body") + 1] + "\n")
+elif args[:2] == ["api", "graphql"]:
+    print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
+        "nodes": [], "pageInfo": {"hasNextPage": False}}}}}}))
+else:
+    sys.exit("unexpected gh call: " + " ".join(args))
+PY
+chmod +x "$work/bin/gh"
+
+python3 - "$tool" <<'PY'
+import copy, importlib.util, json, sys
+from datetime import timedelta
+
+spec = importlib.util.spec_from_file_location("pr_triage", sys.argv[1])
+t = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(t)
+
+H, OLD = "h1" * 20, "h0" * 20
+REPO, N = "o/r", 7
+now = t._now()
+
+def iso(delta_min):
+    return t._iso(now + timedelta(minutes=delta_min))
+
+def lead_thread(resolved=False, reply_at=None):
+    cs = [{"author": {"login": "orca-bots"}, "body": "nit: x",
+           "createdAt": iso(-60), "path": "src/a.py", "line": 1}]
+    if reply_at is not None:
+        cs.append({"author": {"login": "wwwyo"}, "body": "見送る: 理由",
+                   "createdAt": iso(reply_at)})
+    return {"id": "T1", "isResolved": resolved, "isOutdated": False,
+            "comments": {"nodes": cs}}
+
+def facts(files=("src/a.py",), threads=(), draft=False):
+    return {"repo": REPO,
+            "view": {"number": N, "state": "OPEN", "isDraft": draft,
+                     "author": {"login": "wwwyo"}, "headRefOid": H,
+                     "headRefName": "feat", "mergeable": "MERGEABLE",
+                     "reviewDecision": "", "statusCheckRollup": [],
+                     "reviews": [], "comments": [], "commits": [],
+                     "updatedAt": iso(-120), "createdAt": iso(-180),
+                     "url": "https://github.com/o/r/pull/7", "title": "x"},
+            "files": list(files), "renamed_from": [],
+            "threads": list(threads), "required": []}
+
+def review(sha=H, verdict="lgtm", at=-30, claim=None):
+    rec = {"sha": sha, "verdict": verdict, "at": iso(at)}
+    if claim is not None:
+        rec["claim"] = {"id": "c", "sha": H, "at": iso(claim)}
+    t.REVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    t.save_review(REPO, N, rec)
+
+def clear_review():
+    t.review_path(REPO, N).unlink(missing_ok=True)
+
+def decide(f, state=None):
+    entry = t.compute_pr_decision({"repo": REPO, "number": N}, f, [], {},
+                                  state if state is not None else {})
+    a = entry["actions"][0]
+    return a["type"], a.get("reason", "")
+
+def check(name, got, want_type, want_reason=""):
+    typ, reason = got
+    if typ != want_type or want_reason not in reason:
+        sys.exit(f"FAIL {name}: got {got}, want {want_type} {want_reason!r}")
+
+clear_review()
+check("no review", decide(facts()), "request-review")
+review(sha=OLD)
+check("head moved", decide(facts()), "request-review")
+review(verdict="draft")
+check("reviewed as draft, now ready", decide(facts()), "request-review")
+review()
+check("lgtm at head", decide(facts()), "merge")
+review(verdict="changes")
+check("nit resolved by author", decide(facts(threads=[lead_thread(resolved=True)])), "merge")
+check("reply after review", decide(facts(threads=[lead_thread(reply_at=-5)])), "request-review")
+check("open thread without reply", decide(facts(threads=[lead_thread()])), "dispatch")
+review(sha=OLD, claim=-5)
+check("Lead reviewing", decide(facts()), "hold", "レビュー中")
+review(sha=OLD)
+state = {"review_requests": {t.pr_key(REPO, N): {
+    "token": t.review_request_token(H, []), "at": iso(-10), "count": 1}}}
+check("already requested", decide(facts(), state), "hold", "依頼済み")
+state["review_requests"][t.pr_key(REPO, N)].update(at=iso(-90), count=2)
+check("request limit", decide(facts(), state), "hold", "届かない")
+check("always-hold path", decide(facts(files=["src/auth/login.py"])), "hold", "人の判断")
+check("draft", decide(facts(draft=True)), "hold", "draft")
+
+clear_review()
+ok, reasons = t.hard_gate(facts(), review=None)
+if ok or not any("no Lead review" in r for r in reasons):
+    sys.exit(f"FAIL hard gate without review: {reasons}")
+review()
+ok, reasons = t.hard_gate(facts(), review=t.load_review(REPO, N))
+if not ok:
+    sys.exit(f"FAIL hard gate with lgtm: {reasons}")
+ok, reasons = t.hard_gate(facts(threads=[lead_thread(reply_at=-5)]),
+                          review=t.load_review(REPO, N))
+if ok:
+    sys.exit("FAIL hard gate passed with an open Lead thread")
+clear_review()
+
+# run lock: 15 分前の lock は生きている（次の tick は飛ばす）。26 分前は回収する
+import json as _json, time as _time
+def hold_lock(age_min):
+    import shutil
+    shutil.rmtree(t.LOCK_DIR, ignore_errors=True)
+    t.LOCK_DIR.mkdir(parents=True)
+    (t.LOCK_DIR / "info.json").write_text(_json.dumps(
+        {"run_id": "old", "ts": _time.time() - age_min * 60}))
+hold_lock(16)
+if t._lock_acquire(t.LOCK_TTL_S) is not None:
+    sys.exit("FAIL lock held 16 min ago was taken over")
+hold_lock(26)
+if t._lock_acquire(t.LOCK_TTL_S) is None:
+    sys.exit("FAIL lock held 26 min ago was not reclaimed")
+PY
+
+# request-review は 1 回だけ書き、すぐ後の 2 回目は書かない
+r="$(python3 "$tool" request-review --repo o/r --number 7)"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["requested"] is True, d' "$r"
+r="$(python3 "$tool" request-review --repo o/r --number 7)"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["requested"] is False and "依頼済み" in d["reason"], d' "$r"
+[ "$(wc -l <"$work/comments" | tr -d ' ')" = 1 ] || { echo "FAIL: comments: $(cat "$work/comments")" >&2; exit 1; }
+grep -q '^@orca-bots 再レビュー: h2h2h2h' "$work/comments" || { echo "FAIL: comment text: $(cat "$work/comments")" >&2; exit 1; }
+
+echo "ok: pr-triage-plan"

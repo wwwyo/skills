@@ -1,7 +1,7 @@
 # tick の修正対応 — author session 向け
 
 script の dispatch が送った該当 PR だけを調べる。レビュー指摘の妥当性を
-判断し、競合・依存更新の CI 失敗・major 更新への追従は以下の範囲で調査・修正する。
+判断して thread に返答し、競合・依存更新の CI 失敗は以下の範囲で調査・修正する。
 merge は author session で発行せず、修正後の次 tick で script に返す。
 
 ## 共通手順
@@ -26,9 +26,12 @@ merge は author session で発行せず、修正後の次 tick で script に�
 - push・コメント直前に state と head を再取得する。OPEN でなくなった、
   または他の session が head を更新した場合は push せず再確認する。
   通常 push を使い、他の変更を上書きする force push はしない。
-- push した PR が ready なら、push の直後に
-  [Auto Approve への再レビュー依頼](auto-approve.md) をする
-  （対象 repo の判定と書式はそちらが正本）。draft なら書かない。
+- レビューの thread には、nit を含めてすべて返答する（直した・見送る理由）。返答の無い
+  thread は未解消として merge を止める。nit は「対応しない」と書けば自分で resolve してよい。
+  must・should は自分で resolve せず、Lead の再レビューを待つ（Lead が返答を見て resolve するか、
+  認めない理由を再レビューの本文に書く）。dispatch の文面に Lead の最新のレビューが付いていれば、
+  認めないとされた thread から対応する。
+- 再レビューの依頼（`@orca-bots`）は見回りが出すので書かない。
 - 変更は必要な最小限にする。ローカル検証の結果と未確認事項を区別して
   PR に原因・変更・理由を書く。ローカル green を hosted CI green としない。
 - 判断や人間の対応が必要なら、修正せず PR に理由を書く。重複 PR の
@@ -60,17 +63,6 @@ merge は author session で発行せず、修正後の次 tick で script に�
 5. `git diff <base>...HEAD` を読み、想定外の差分がないことを確認する。
    repo の必要な検証を実行して push し、解消内容をコメントする。
 6. この回は merge せず、次 tick の CI・レビュー・path 分類の再検証に返す。
-
-## major 更新への追従
-
-judge が `repair` とした依存更新も対象。CI が green でも、移行対象の API/option を
-実際に使用していれば対応する。reason の file・API・根拠を公式 migration guide と
-照合し、元の挙動を維持する最小限の移行を実装する。削除 API の代替や設定の移動、
-必要な runtime/peer dependency の整合も対象。影響箇所を検証し、CI と同じコマンドを
-通して通常 push する。新たな依存を加える場合は exact pin と repo の cooldown を守る。
-不要な新機能の導入、設計・挙動の選択を含む場合は選択肢と未確認事項を示して hold。
-対応済みの新 head は全差分の judge・CI・review 再検証に返す。author は merge しない。
-code 修正の QA と always-hold file 分類も確認する。
 
 ## 依存更新に伴う CI 修正
 
@@ -130,7 +122,7 @@ PR に書いて hold。失敗ログだけで根拠なく billing と断定しな
 を未開始の根拠にするのは、対象 job が `skipped`・`completed` でない（別 job の失敗で
 skip されていない）ことを確かめた後だけ。停止理由は check-run annotation か
 API 応答・status page で裏付け、無ければ理由を未取得として書く
-（切り分けは [judge](judge.md) の「CI と検証の根拠が取れないとき」）。
+（切り分けは下の「job が開始していないとき」）。
 
 ### repo 外・共有インフラの失敗
 
@@ -161,3 +153,36 @@ repo の差分が原因ではない。同一 head をローカルで build し�
 は 404 を返して Workers Builds の deploy command を CLI からは直せない。repo 内で
 完結しないので、原因・再現・選択肢（新旧両 env の併記、`--prebuilt` を外す経路など）を
 PR にコメントして push せず hold にする。
+
+### job が開始していないとき
+
+赤い check を更新由来の失敗と読み違えないための切り分け。
+
+- **job が開始していない**: run が failure でも、対象 job に step が無く
+  （`gh run view <run> --json jobs` の `steps=[]`）、`gh run view <run> --log-failed` は
+  `log not found` を返す。ただし **`skipped`・`completed` を未開始として扱わない** —
+  別 job の失敗で skip されただけのことがある。対象 job の `status`/`conclusion` と
+  対応する check-run を確かめてから未開始と判定する。ログが無いこと自体は失敗の根拠にしない。
+  停止理由は check-run の annotation から取る。対象 job の check-run は
+  `gh run view <run> --attempt <N> --json jobs` の対象 job の `databaseId` で直接引ける
+  （Actions の job id は check-run の id と同じ値）。
+
+  ```bash
+  gh api "repos/<owner>/<repo>/check-runs/<databaseId>/annotations"
+  ```
+
+  re-run した run は `--attempt` で対象 attempt を取り直す。`jobs[].name` は表示名
+  （matrix は `test (ubuntu-latest)` 形）で job キーと一致しない。job の `databaseId` を
+  特定できないときだけ `commits/<sha>/check-runs?per_page=100` を 1 ページで引く —
+  この endpoint の応答は object なので `--paginate` の連結が壊れる。同じ SHA には
+  同名の check-run が複数残りうる（re-run の旧 attempt・app 違い）ので、複数候補が
+  残ったら「一意に決まらない（未取得）」と書く。
+  対象 check-run が見つからない（未取得）・403（権限不足）・annotation が 0 件は区別して書き、
+  どれも「annotation が無い」と同一視しない。
+  annotation・API 応答・status page・billing の実測のいずれにも理由が無ければ「原因未取得」と書き、原因を断定しない
+  （`SKILL.md` の report 規約と同じ水準）。
+  billing の実測: private repo で Actions minutes が使えないと workflow 自体が走らず、run も error も残らない。
+  run が無いときもこの確認を経てから「原因未取得」と書く。
+  - Actions タブの billing warning か、`gh api users/<owner>/settings/billing/usage`（org は `organizations/<org>/settings/billing/usage`）で見る
+  - usage は消費量で、止まった根拠ではない。budget の上限到達か明示的な billing error があって初めて billing を原因とする
+  - billing API の 403・404 は権限不足（user scope・org admin が要る）で、「billing に理由が無い」とは扱わない
