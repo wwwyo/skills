@@ -101,6 +101,8 @@ PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge"
 # 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
 NOTIFY_MENTION = "@yuito118"
 NOTIFY_AS = "lead"
+# 見回りの cwd は vercel link されていないので、team を明示しないと missing_scope で落ちる
+BOARD_SCOPE = "yuito118s-projects"
 BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
                   "wwwyo/seahorse": "wwwyo/jarvis"}
 BOARD_DEFAULT_CHANNEL = "wwwyo/me"
@@ -1264,8 +1266,8 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
             r.append("no Lead review bound to current head" if not rv.get("sha")
                      else f"Lead review stale: {str(rv.get('sha'))[:8]} "
                           f"({rv.get('verdict')}) != head {(head or '')[:8]}")
-        elif replied_since(lead_threads(facts["threads"]), review_seen_at(rv)):
-            r.append("Lead thread has replies after the last review")
+        elif lead_recheck(facts["threads"], rv):
+            r.append("Lead thread has replies or was resolved after the last review")
         if live_claim(rv):
             r.append("Lead review in progress")
     # review bot の approval は merge 条件にしない。指摘は unaddressed reviews で止める。
@@ -1486,7 +1488,7 @@ def mark_dispatch_sent(state, repo, number, head, sig, handle=None):
 def author_waits(view, items, required):
     """実装者が対応するまで merge できない理由の一覧（空なら待っていない）。"""
     waits = []
-    threads = sum(1 for it in items if it["kind"] not in ("conflict", "dependency_ci"))
+    threads = sum(1 for it in items if it["kind"] == "thread")
     if threads:
         waits.append(f"未解消の thread {threads} 件")
     if any(it["kind"] == "conflict" for it in items):
@@ -1947,7 +1949,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
         # 前の head の lgtm が残っていても、読み直しの結果を待つ
         if live_claim(review):
             return hold("Lead がレビュー中")
-        replied = replied_since(lead_threads(facts["threads"]), review_seen_at(review))
+        replied = lead_recheck(facts["threads"], review)
         if not review_bound(review, head) or replied:
             entry["actions"].append(review_request_decision(
                 state, repo, num, head, replied, review))
@@ -2498,6 +2500,7 @@ def _cmd_notify(a):
     channel = board_channel(a.repo)
     r = subprocess.run(
         ["vercel", "board", "post", channel, "--file", "-", "--as", NOTIFY_AS,
+         "--scope", BOARD_SCOPE,
          "--idempotency-key", f"pr-notify:{pr_key(a.repo, a.number)}:{token}"],
         input=build_notify_message(a.repo, v, waits), capture_output=True,
         text=True, timeout=120)
@@ -2522,8 +2525,7 @@ def _cmd_request_review(a):
               "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
         return
     review = load_review(a.repo, a.number)
-    replied = replied_since(lead_threads(pr_threads(a.repo, a.number)),
-                            review_seen_at(review))
+    replied = lead_recheck(pr_threads(a.repo, a.number), review)
     if review_bound(review, head) and not replied:
         emit({"ok": True, "requested": False, "sha": head,
               "reason": "Lead already reviewed this head"})
@@ -2538,7 +2540,7 @@ def _cmd_request_review(a):
     token = review_request_token(head, replied)
     prev = (st.get("review_requests") or {}).get(key) or {}
     count = int(prev.get("count") or 0) + 1 if prev.get("token") == token else 1
-    why = "Lead の thread に返答があった" if replied else "head が進んだ"
+    why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
     gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
         f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）"])
     st.setdefault("review_requests", {})[key] = {
@@ -2639,6 +2641,17 @@ def replied_since(threads, since):
     return out
 
 
+def lead_recheck(threads, rec):
+    """Lead が確かめ直す thread の id。返答のある Lead の thread と、Lead が前回の
+    レビューで残した thread のうち、その後に resolve されたもの（実装者の resolve）。
+    resolve には返答が付かないこともあるので、返答だけを見ると確かめ直されない。"""
+    mine = lead_threads(threads)
+    out = replied_since(mine, review_seen_at(rec))
+    still = {t["id"] for t in mine}
+    out += sorted(set(rec.get("open_threads") or ()) - still - set(out))
+    return out
+
+
 def review_seen_at(rec):
     """返答を見た境界。レビュー中に来た返答を次回に拾うよう、結果の時刻ではなく
     レビューを始めた時刻（claim）を使う。"""
@@ -2660,7 +2673,8 @@ def _cmd_review_start(a):
         emit({"ok": True, "start": False, "reason": f"state is {state}",
               "sha": head})
         return
-    mine = lead_threads(pr_threads(a.repo, a.number))
+    threads = pr_threads(a.repo, a.number)
+    mine = lead_threads(threads)
     now = _now()
     with review_lock(a.repo, a.number):
         rec = load_review(a.repo, a.number)
@@ -2669,7 +2683,7 @@ def _cmd_review_start(a):
             emit({"ok": True, "start": False, "sha": head,
                   "reason": f"review in progress since {held.get('at')}"})
             return
-        replied = replied_since(mine, review_seen_at(rec))
+        replied = lead_recheck(threads, rec)
         if rec.get("sha") == head and rec.get("verdict") in ("lgtm", "changes") \
                 and not replied and not a.force and not held:
             emit({"ok": True, "start": False, "sha": head,
@@ -2715,16 +2729,18 @@ def _cmd_review_result(a):
         if a.sha != claim.get("sha"):
             fail("--sha differs from the claimed head; run review-start --claim again",
                  claimed=claim.get("sha"))
+        # 残した thread を控え、後で実装者が resolve したら再レビューを頼む（lead_recheck）
+        left = lead_threads(pr_threads(a.repo, a.number))
         if a.verdict == "lgtm":
             # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
             # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
-            left = lead_threads(pr_threads(a.repo, a.number))
             if left:
                 fail("lgtm requires no unresolved Lead threads",
                      threads=[t["id"] for t in left])
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
                "verdict": a.verdict, "at": _iso(_now()),
-               "seen_at": claim.get("at"), "body": body}
+               "seen_at": claim.get("at"), "body": body,
+               "open_threads": [t["id"] for t in left]}
         save_review(a.repo, a.number, rec)
     append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
                  verdict=a.verdict)

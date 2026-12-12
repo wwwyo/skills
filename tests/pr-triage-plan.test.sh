@@ -76,8 +76,10 @@ def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo",
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
 
-def review(sha=H, verdict="lgtm", at=-30, claim=None):
+def review(sha=H, verdict="lgtm", at=-30, claim=None, open_threads=None):
     rec = {"sha": sha, "verdict": verdict, "at": iso(at)}
+    if open_threads is not None:
+        rec["open_threads"] = open_threads
     if claim is not None:
         rec["claim"] = {"id": "c", "sha": H, "at": iso(claim)}
     t.REVIEW_DIR.mkdir(parents=True, exist_ok=True)
@@ -108,6 +110,22 @@ check("lgtm at head", decide(facts()), "merge")
 review(verdict="changes")
 check("nit resolved by author", decide(facts(threads=[lead_thread(resolved=True)])), "merge")
 check("reply after review", decide(facts(threads=[lead_thread(reply_at=-5)])), "request-review")
+# Lead が changes で残した thread を実装者が返答なしで resolve したら、merge せず確かめ直してもらう
+review(verdict="changes", open_threads=["T1"])
+resolved = facts(threads=[lead_thread(resolved=True)])
+check("Lead thread resolved by author", decide(resolved), "request-review")
+ok, reasons = t.hard_gate(resolved, review=t.load_review(REPO, N))
+if ok:
+    sys.exit("FAIL hard gate passed after the author resolved a Lead thread")
+review(verdict="changes")
+# 変更依頼のレビューだけなら、無い thread を数えない
+cr = facts()
+cr["view"]["reviewDecision"] = "CHANGES_REQUESTED"
+cr["view"]["reviews"] = [{"author": {"login": "someone"}, "state": "CHANGES_REQUESTED",
+                         "body": "x", "submittedAt": iso(-60), "commit": {"oid": H}}]
+waits = t.author_waits(cr["view"], t.dispatch_items(REPO, N, cr), [])
+if any("thread" in w for w in waits) or "変更依頼のレビュー" not in waits:
+    sys.exit(f"FAIL waits for a changes-requested review: {waits}")
 # bot 以外の PR は直さない。対応待ちで 1 時間止まったら Board で知らせる
 check("open thread, quiet 1h", decide(facts(threads=[lead_thread()])), "notify")
 check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20)),
@@ -171,6 +189,7 @@ if len(posts) != 1:
     sys.exit(f"FAIL board posts: {posts}")
 post = json.loads(posts[0])
 if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
+        or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
         or not post["text"].startswith("@yuito118 ") or "未解消の thread 1 件" not in post["text"]:
     sys.exit(f"FAIL board post: {post}")
 for repo, channel in (("fudoki-hensansitu/x", "fudoki-hensansitu/home"),

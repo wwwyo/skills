@@ -43,7 +43,9 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
   見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
   thread への返信は gh しか手段が無く、オーナーの名義になるため
 - 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
-  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）。同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
+  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、Lead が前回のレビューで残した thread を
+  実装者が resolve したとき（resolve には返答が付かないことがあり、Lead が changes と言った head をそのまま merge しないため）。
+  同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
   （`threads_resolved`）に残る
 - 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
