@@ -41,15 +41,12 @@ open(os.path.join(os.environ["FAKE"], "board"), "a").write(
 PY
 chmod +x "$work/bin/vercel"
 
-# 偽の orca: 引数を $FAKE/orca に追記し、bot item の list・add・set・done に答える
+# 偽の orca: 引数を $FAKE/orca に追記して ok を返す
 cat >"$work/bin/orca" <<'PY'
 #!/usr/bin/env python3
 import json, os, sys
-args = sys.argv[1:]
-open(os.path.join(os.environ["FAKE"], "orca"), "a").write(json.dumps(args) + "\n")
-items = [{"number": 145}] if os.path.exists(os.path.join(os.environ["FAKE"], "item")) else []
-result = {"list": {"items": items}, "add": {"item": {"number": 201}}}.get(args[2], {})
-print(json.dumps({"ok": True, "result": result}))
+open(os.path.join(os.environ["FAKE"], "orca"), "a").write(json.dumps(sys.argv[1:]) + "\n")
+print(json.dumps({"ok": True, "result": {}}))
 PY
 chmod +x "$work/bin/orca"
 
@@ -184,10 +181,10 @@ check("always-hold path, lgtm at head", decide(facts(files=hp)), "owner-merge")
 ok, reasons = t.hard_gate(facts(files=hp), review=t.load_review(REPO, N))
 if ok or not any(r.startswith("lane=hold: ") for r in reasons):
     sys.exit(f"FAIL hard gate passed an always-hold PR: {reasons}")
-asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H, "item": 3}}}
-check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "item #3")
+asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}}
+check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "依頼済み")
 check("always-hold path, owner asked for an old head",
-      decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": OLD, "item": 3}}}),
+      decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": OLD}}}),
       "owner-merge")
 check("always-hold path, conflict", decide(facts(files=hp, mergeable="CONFLICTING")), "notify")
 review(sha=OLD)
@@ -227,7 +224,7 @@ if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args
         or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
         or not post["text"].startswith("@yuito118 ") or "未解消の thread 1 件" not in post["text"]:
     sys.exit(f"FAIL board post: {post}")
-# owner-merge は Lead の item を needs-you にして 1 回だけ聞き、閉じた PR の item を done にする
+# owner-merge は Lead に merge 待ちの item を頼み、(PR, head) ごとに 1 回だけ。閉じた PR は閉じるよう頼む
 t.ORCA = os.path.join(os.environ["FAKE"], "bin", "orca")
 review()
 t.pr_facts = lambda repo, number, cache: facts(files=["src/auth/login.py"])
@@ -236,33 +233,34 @@ def run(fn):
     with contextlib.redirect_stdout(out):
         fn(argparse.Namespace(repo=REPO, number=N))
     return json.loads(out.getvalue())
+def sends():
+    calls = [json.loads(x) for x in open(os.path.join(os.environ["FAKE"], "orca"))]
+    return [c for c in calls if c[:2] == ["orchestration", "send"]]
 d = run(t._cmd_owner_merge)
-if d.get("asked") is not True or d["item"] != 201:
+if d.get("asked") is not True:
     sys.exit(f"FAIL owner-merge: {d}")
 d = run(t._cmd_owner_merge)
-if d.get("asked") is not False or "item #201" not in d["reason"]:
+if d.get("asked") is not False or "依頼済み" not in d["reason"]:
     sys.exit(f"FAIL second owner-merge: {d}")
-calls = [json.loads(x) for x in open(os.path.join(os.environ["FAKE"], "orca"))]
-if [c[2] for c in calls] != ["list", "add", "set"] \
-        or calls[2][3:7] != ["201", "--status", "needs-you", "--comment"] or "--ask" not in calls[2]:
-    sys.exit(f"FAIL owner-merge orca calls: {calls}")
-open(os.path.join(os.environ["FAKE"], "item"), "w").close()
-t.save_state({"owner_merge": {}})
-d = run(t._cmd_owner_merge)
-if d.get("item") != 145:
-    sys.exit(f"FAIL owner-merge reuses the open item: {d}")
+sent = sends()
+if len(sent) != 1 or sent[0][2:6] != ["--to", "bot:Lead", "--type", "handoff"] \
+        or "needs-you" not in sent[0][sent[0].index("--body") + 1]:
+    sys.exit(f"FAIL owner-merge handoff: {sent}")
 t.pr_facts = lambda repo, number, cache: facts()
+t.save_state({})
 d = run(t._cmd_owner_merge)
 if d.get("asked") is not False:
     sys.exit(f"FAIL owner-merge on a review lane PR: {d}")
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}})
 d = run(t._cmd_owner_merge_done)
 if d.get("done") is not False or "open" not in d["reason"]:
     sys.exit(f"FAIL owner-merge-done while open: {d}")
 open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
-calls = [json.loads(x) for x in open(os.path.join(os.environ["FAKE"], "orca"))]
-if d.get("done") is not True or calls[-1][2:4] != ["done", "145"] or t.load_state().get("owner_merge"):
-    sys.exit(f"FAIL owner-merge-done: {d} {calls[-1]}")
+sent = sends()
+if d.get("done") is not True or len(sent) != 2 or "done" not in sent[1][sent[1].index("--body") + 1] \
+        or t.load_state().get("owner_merge"):
+    sys.exit(f"FAIL owner-merge-done: {d} {sent}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
 for repo, channel in (("fudoki-hensansitu/x", "fudoki-hensansitu/home"),
                       ("wwwyo/jarvish", "wwwyo/jarvis"), ("wwwyo/apps", "wwwyo/me")):
