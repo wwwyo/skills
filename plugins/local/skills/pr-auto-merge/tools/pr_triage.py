@@ -93,8 +93,9 @@ DISPATCH_MAX_PER_HEAD = 3   # 同一 (PR, head SHA) への送信上限
 DISPATCH_MAX_ROUNDS = 3     # 往復ラウンド（dispatch を送った異なる head 数）上限
 DISPATCH_MAX_FAILURES = 3   # 同一 head・同一エラーの送信前失敗上限
 DISPATCH_STALE_TICKS = 6    # 送信後に指摘が動かないままの tick 数上限（~3h）
-PLAN_ACTION_TYPES = ("request-review", "dispatch", "escalate", "merge", "hold")
-PLAN_WORK_ACTIONS = ("request-review", "dispatch", "escalate", "merge")
+PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify-owner", "escalate",
+                     "merge", "hold")
+PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify-owner", "escalate", "merge")
 REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
 REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
@@ -1833,6 +1834,29 @@ def review_request_decision(state, repo, num, head, replied, review, now=None):
     return {"type": "request-review", "head": head, "replied": replied}
 
 
+def notify_state(state, repo, num):
+    return (state.get("owner_notices") or {}).get(pr_key(repo, num)) or {}
+
+
+def notify_owner_decision(entry, state, repo, num, v, head, sig, items):
+    """bot 以外の author の PR は、実装した人（Duet・オーナー）が判断して直す。
+    見回りは直さず、PR が 1 時間動いていなければ Board でオーナーに知らせる。
+    同じ head・同じ指摘には 1 回だけ知らせる。"""
+    def hold(reason):
+        entry["actions"].append({"type": "hold", "reason": reason})
+        return entry
+    quiet = dispatch_quiet_reason(v)
+    if quiet:
+        return hold("author の対応待ち（" + quiet + "）")
+    sent = notify_state(state, repo, num)
+    if sent.get("sha") == head and sent.get("sig") == sig:
+        return hold("オーナーに Board で知らせ済み（author の対応待ち）")
+    entry["actions"].append({"type": "notify-owner", "items": len(items),
+                             "sig": sig,
+                             "kinds": sorted({it["kind"] for it in items})})
+    return entry
+
+
 def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     """1 PR 分の action 決定（gate の中核）。戻り値は plan の1エントリ分。
 
@@ -1895,7 +1919,12 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     sig = unaddressed_sig(items) if items else ""
     ds = get_dispatch_state(state, repo, num)
 
-    # --- dispatch（未解消の thread・競合・依存 CI の対応を merge 判定より先に行う） ---
+    # --- 人・Duet の PR: 直さず、止まっていたらオーナーに知らせる ---
+    if items and not _is_bot(v.get("author")):
+        entry["dispatch_kinds"] = sorted({it["kind"] for it in items})
+        return notify_owner_decision(entry, state, repo, num, v, head, sig, items)
+
+    # --- dispatch（bot の PR の、未解消の thread・競合・依存 CI の対応を merge 判定より先に行う） ---
     if items:
         entry["dispatch_kinds"] = sorted({it["kind"] for it in items})
         allowed, why, escalate = dispatch_allows(ds, head)
@@ -2015,9 +2044,10 @@ def prune_state(st, days=30):
     # 旧 lane（judge・sweep）の記録は読む所が無い
     st.pop("merged", None)
     st.pop("judge", None)
-    for k, q in list((st.get("review_requests") or {}).items()):
-        if old(q.get("at")):
-            st["review_requests"].pop(k)
+    for bucket in ("review_requests", "owner_notices"):
+        for k, q in list((st.get(bucket) or {}).items()):
+            if old(q.get("at")):
+                st[bucket].pop(k)
     for k, d in list((st.get("prs") or {}).items()):
         if d.get("delivery_pending"):
             continue  # 未確認入力は日数・dispatch 実績によらず実査まで残す
@@ -2295,6 +2325,84 @@ def _dispatch(a, st, facts):
                  kinds=sorted({it["kind"] for it in items}))
     emit({"ok": True, "dispatched": True,
           "route": route["route"], "items": len(items)})
+
+
+BOARD_HOME_CHANNELS = {"fudoki-hensansitu": "fudoki-hensansitu/home"}
+BOARD_REPO_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis"}
+
+
+def board_channel(repo):
+    """PR を知らせる Board の channel（home repo ごと。どれにも当たらなければ wwwyo/me）。"""
+    return BOARD_REPO_CHANNELS.get(repo) or \
+        BOARD_HOME_CHANNELS.get(repo.split("/", 1)[0]) or "wwwyo/me"
+
+
+def build_notify_message(repo, v, items, channel):
+    lines = [
+        f"Board の {channel} に、オーナーへの知らせを 1 件書いてください（as: lead、"
+        "オーナーを board_actors の handle で mention）。返事は要りません。",
+        "",
+        f"書く内容: {repo}#{v.get('number')}「{v.get('title') or ''}」が 1 時間止まっています。"
+        "見回りは bot 以外の PR を直さないので、実装した人が判断して直してください。",
+        f"{v.get('url')}",
+        "",
+        "止まっている理由:",
+    ]
+    for it in items[:10]:
+        where = f"{it.get('path')}:{it.get('line')}" if it.get("path") else ""
+        body = (it.get("body") or it.get("detail") or "").replace("\n", " ")[:160]
+        lines.append(f"- {it['kind']} {where} {it.get('author') or ''}: {body}".rstrip())
+    if len(items) > 10:
+        lines.append(f"- ほか {len(items) - 10} 件")
+    return "\n".join(lines)
+
+
+def cmd_notify_owner(a):
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        with (STATE_DIR / "dispatch.lock").open("w") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            return _cmd_notify_owner(a)
+    except ApiError as e:
+        append_event("notify_failed", repo=a.repo, pr=a.number, error=str(e))
+        fail(str(e))
+
+
+def _cmd_notify_owner(a):
+    st = load_state()
+    facts = pr_facts(a.repo, a.number, {})
+    v = facts["view"]
+    head = v.get("headRefOid")
+    if (v.get("state") or "").upper() != "OPEN":
+        emit({"ok": True, "notified": False, "reason": f"state is {v.get('state')}"})
+        return
+    if _is_bot(v.get("author")):
+        emit({"ok": True, "notified": False, "reason": "bot PR is dispatched, not notified"})
+        return
+    items = dispatch_items(a.repo, a.number, facts, st)
+    if not items:
+        emit({"ok": True, "notified": False, "reason": "no items (stale plan)"})
+        return
+    quiet = dispatch_quiet_reason(v)
+    if quiet:
+        emit({"ok": True, "notified": False, "reason": quiet})
+        return
+    sig = unaddressed_sig(items)
+    sent = notify_state(st, a.repo, a.number)
+    if sent.get("sha") == head and sent.get("sig") == sig:
+        emit({"ok": True, "notified": False, "reason": "already notified"})
+        return
+    channel = board_channel(a.repo)
+    orca_json(["orchestration", "send", "--to", "bot:Lead", "--type", "handoff",
+               "--subject", f"Board: 止まっている PR {a.repo}#{a.number}",
+               "--body", build_notify_message(a.repo, v, items, channel)])
+    st.setdefault("owner_notices", {})[pr_key(a.repo, a.number)] = {
+        "sha": head, "sig": sig, "at": _iso(_now())}
+    save_state(st)
+    append_event("owner_notified", repo=a.repo, pr=a.number, sha=head,
+                 channel=channel, items=len(items),
+                 kinds=sorted({it["kind"] for it in items}))
+    emit({"ok": True, "notified": True, "channel": channel, "items": len(items)})
 
 
 def cmd_escalate(a):
@@ -2950,6 +3058,10 @@ SCHEMA = {
     "plan": {"out": "current tick plan"},
     "dispatch": {"args": "--repo R --number N",
                  "out": "{dispatched, route?, reason?, defer?, needs_escalate?}"},
+    "notify-owner": {"args": "--repo R --number N",
+                     "out": "{notified, channel?, reason?}",
+                     "effect": "bot 以外の PR が 1 時間止まっていたら、Lead に handoff して Board で"
+                               "オーナーに知らせる。同じ head・同じ指摘には 1 回だけ"},
     "escalate": {"args": "--repo R --number N [--reason T]",
                  "out": "{escalated, handle?}",
                  "effect": "tick では解除されない。実査後の再開は resume"},
@@ -3015,6 +3127,11 @@ def main():
     d.add_argument("--repo", required=True)
     d.add_argument("--number", type=int, required=True)
     d.set_defaults(fn=cmd_dispatch)
+
+    no = sub.add_parser("notify-owner", help="止まっている人・Duet の PR を Board でオーナーに知らせる")
+    no.add_argument("--repo", required=True)
+    no.add_argument("--number", type=int, required=True)
+    no.set_defaults(fn=cmd_notify_owner)
 
     e = sub.add_parser("escalate", help="上限到達 PR へ escalation コメント")
     e.add_argument("--repo", required=True)

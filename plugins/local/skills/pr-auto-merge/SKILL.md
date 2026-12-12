@@ -86,8 +86,10 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    `locked` で飛ばされるだけで、二重には走らない。release せずに死んだ lock は、
    25 分を過ぎた次の tick が回収する。
 
-2. `plan.prs[*].actions` を順に処理する。`dispatch` は未解消の thread・`CHANGES_REQUESTED` に加え、
-   `CONFLICTING` と bot の依存 manifest・lockfile 更新に伴う CI 失敗も対象。
+2. `plan.prs[*].actions` を順に処理する。`dispatch` は bot（dependabot 等）の PR だけに出し、
+   未解消の thread・`CHANGES_REQUESTED` に加え、`CONFLICTING` と依存 manifest・lockfile 更新に伴う CI 失敗も対象。
+   Duet・オーナーが実装した PR は実装した人が判断して直すので、見回りは直さない。同じ指摘が
+   残ったまま PR が 1 時間動いていなければ `notify-owner` を出し、Board でオーナーに知らせる。
    修正する author session は **references/repair.md** に従い、該当 PR・
    base・失敗ログだけを調べる。executor は dispatch 要否を再判断しない:
 
@@ -95,6 +97,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    |--------|---------|
    | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
+   | `notify-owner` | `pr_triage.py notify-owner --repo <r> --number <n>`。script が状態を取り直し、Lead に handoff して、Lead が Board（home の channel。どれにも当たらなければ wwwyo/me）でオーナーを mention して知らせる。同じ head・同じ指摘には 1 回だけ。`notified: false` は失敗ではない（plan の後に動きがあった・知らせ済み） |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `hold` | 何もしない。理由は report に載せる |
@@ -214,10 +217,10 @@ script が構造化エラーで弾く。
   開かずに tick の判断を再構成するための要約。`plan` と当日の jsonl から作り、次の形を守る:
 
   ```text
-  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> escalate=<n> merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
+  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> notify_owner=<n> escalate=<n> merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
   ```
 
-  `request_review`・`dispatch`・`escalate`・`merge`・`hold` は plan のその action 件数で、
+  `request_review`・`dispatch`・`notify_owner`・`escalate`・`merge`・`hold` は plan のその action 件数で、
   同じ値が `plan_generated` の `actions_by_type` に残る — plan は次 tick で
   上書きされるので、事後に照合できるのはこの event になる。
   `blocked` はこの tick の `merge` が返した `blocked`（jsonl の `merge_blocked`）を理由ごとに数える
@@ -265,7 +268,8 @@ dispatch は修正依頼を送った中間状態で、PR の決着ではない�
 
 ## Hold
 （merge されなかった open PR を 時刻（JST）|repo|PR|理由 の表で。always-hold path（人の判断）・
-Lead のレビュー待ち・thread の返答待ち・draft（author ready 待ち）・CI 待ち・dispatch 済みで author 対応待ちなど。
+Lead のレビュー待ち・thread の返答待ち・draft（author ready 待ち）・CI 待ち・dispatch 済みで author 対応待ち・
+オーナーに知らせ済みで author 対応待ちなど。
 Lead がレビュー済みで残りの機械的条件（CI・mergeable 等）を待っている PR は
 「Lead レビュー済み・<条件>待ち」と書き、「script判定待ち」のような曖昧な
 説明にしない。同じ PR は1行に集約する — jsonl は日ごとのファイルなので、

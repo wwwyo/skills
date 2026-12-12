@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pr_triage.py の見回りが PR ごとに出す action（再レビュー依頼・merge・hold）と、
+# pr_triage.py の見回りが PR ごとに出す action（再レビュー依頼・修正依頼・オーナーへの知らせ・merge・hold）と、
 # merge 直前の hard gate、request-review の依頼の重複防止を確かめる。
 set -euo pipefail
 
@@ -54,14 +54,14 @@ def lead_thread(resolved=False, reply_at=None, starter="orca-bots"):
     return {"id": "T1", "isResolved": resolved, "isOutdated": False,
             "comments": {"nodes": cs}}
 
-def facts(files=("src/a.py",), threads=(), draft=False):
+def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo", updated=-120):
     return {"repo": REPO,
             "view": {"number": N, "state": "OPEN", "isDraft": draft,
-                     "author": {"login": "wwwyo"}, "headRefOid": H,
+                     "author": {"login": author}, "headRefOid": H,
                      "headRefName": "feat", "mergeable": "MERGEABLE",
                      "reviewDecision": "", "statusCheckRollup": [],
                      "reviews": [], "comments": [], "commits": [],
-                     "updatedAt": iso(-120), "createdAt": iso(-180),
+                     "updatedAt": iso(updated), "createdAt": iso(-180),
                      "url": "https://github.com/o/r/pull/7", "title": "x"},
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
@@ -98,7 +98,55 @@ check("lgtm at head", decide(facts()), "merge")
 review(verdict="changes")
 check("nit resolved by author", decide(facts(threads=[lead_thread(resolved=True)])), "merge")
 check("reply after review", decide(facts(threads=[lead_thread(reply_at=-5)])), "request-review")
-check("open thread without reply", decide(facts(threads=[lead_thread()])), "dispatch")
+# bot の PR は見回りが直す。人・Duet の PR は直さず、1 時間止まっていたらオーナーに知らせる
+BOT = "dependabot[bot]"
+got = decide(facts(threads=[lead_thread()], author=BOT))
+if got[0] == "notify-owner":
+    sys.exit(f"FAIL bot PR was sent to the owner instead of being fixed: {got}")
+check("open thread on a person's PR", decide(facts(threads=[lead_thread()])), "notify-owner")
+check("person's PR updated recently", decide(facts(threads=[lead_thread()], updated=-30)),
+      "hold", "author の対応待ち")
+sig = t.unaddressed_sig(t.unaddressed_items(facts()["view"], [lead_thread()]))
+notified = {"owner_notices": {t.pr_key(REPO, N): {"sha": H, "sig": sig, "at": iso(-10)}}}
+check("owner already told", decide(facts(threads=[lead_thread()]), notified), "hold", "知らせ済み")
+moved = copy.deepcopy(notified)
+moved["owner_notices"][t.pr_key(REPO, N)]["sha"] = OLD
+check("owner told about an older head", decide(facts(threads=[lead_thread()]), moved), "notify-owner")
+
+# notify-owner: Lead に 1 回だけ handoff し、bot の PR と動いている PR には送らない
+sent = []
+t.orca_json = lambda args, timeout=120: sent.append(args) or {}
+cur = {}
+t.pr_facts = lambda repo, num, cache: copy.deepcopy(cur)
+class A: repo, number = REPO, N
+def notify(f):
+    global cur
+    cur = f
+    out = []
+    t.emit = out.append
+    t._cmd_notify_owner(A)
+    return out[0]
+t.save_state({})
+d = notify(facts(threads=[lead_thread()], author=BOT))
+if d["notified"] or sent:
+    sys.exit(f"FAIL notify-owner sent for a bot PR: {d}")
+d = notify(facts(threads=[lead_thread()], updated=-30))
+if d["notified"] or sent:
+    sys.exit(f"FAIL notify-owner sent for a PR updated recently: {d}")
+d = notify(facts(threads=[lead_thread()]))
+if not d["notified"] or len(sent) != 1:
+    sys.exit(f"FAIL notify-owner did not hand off: {d} {sent}")
+a = sent[0]
+if a[a.index("--to") + 1] != "bot:Lead" or "wwwyo/me" not in a[a.index("--body") + 1] \
+        or "src/a.py" not in a[a.index("--body") + 1]:
+    sys.exit(f"FAIL notify-owner handoff: {a}")
+d = notify(facts(threads=[lead_thread()]))
+if d["notified"] or len(sent) != 1:
+    sys.exit(f"FAIL notify-owner sent twice for the same head and items: {d}")
+check("plan after notify", decide(facts(threads=[lead_thread()]), t.load_state()), "hold", "知らせ済み")
+if t.board_channel("fudoki-hensansitu/x") != "fudoki-hensansitu/home" or \
+        t.board_channel("wwwyo/jarvis") != "wwwyo/jarvis" or t.board_channel("wwwyo/x") != "wwwyo/me":
+    sys.exit("FAIL board channel mapping")
 check("author replied to a CodeRabbit thread",
       decide(facts(threads=[lead_thread(reply_at=-5, starter="coderabbitai")])), "request-review")
 review(claim=-5)
