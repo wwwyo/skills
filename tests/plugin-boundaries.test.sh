@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # plugin の横断参照の禁止（AGENTS.md「plugin の配布」）を検査する。plugin は自分の dir だけを
-# cache へコピーされ、cloud には core・design だけが届くので、別 plugin の skill を path で
+# cache へコピーされ、cloud には core だけが届くので、別 plugin の skill を path で
 # 指すと届かない環境で切れる。名前で言っても届かない環境では使えないので、別 plugin の skill を
 # 名前（`name`・**name**・name skill・/name・$name）や「<plugin> plugin」で参照することも禁止する。
 set -euo pipefail

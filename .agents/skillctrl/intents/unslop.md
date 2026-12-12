@@ -8,4 +8,4 @@ UI の作り直しは unslop が持つ。同じ叩き台を作り直す比較で
 
 データの捏造禁止は足さない。原本の「Do not invent features, claims or data」で足り、実データがあればそれを使う前提でよい。
 
-- 自動で読まれる skill を減らすため、`disable-model-invocation: true` を付けて command only にする。design-mode の playbook から辿られる
+- 自動で読まれる skill を減らすため、`disable-model-invocation: true` を付けて command only にする。mode の playbook から辿られる

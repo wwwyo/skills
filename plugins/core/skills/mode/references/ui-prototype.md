@@ -1,6 +1,6 @@
-# Prototype
+# UI prototype
 
-実装の前に、決めたい判断のために使い捨ての案を複数作って比べ、推す案を添えてオーナーに選んでもらう。持ち主は判断で、コードではない。仕上げの品質やコードの綺麗さは問わず、正しい案を安く選ぶことに手間をかける。頼まれていない方向の案も出し、外れた案は捨てて別の案を試す。本番の実装は、選ばれた案を受けて `new-surface.md`・`polish.md` などで行う。
+実装の前に、決めたい判断のために使い捨ての案を複数作って比べ、推す案を添えてオーナーに選んでもらう。持ち主は判断で、コードではない。仕上げの品質やコードの綺麗さは問わず、正しい案を安く選ぶことに手間をかける。頼まれていない方向の案も出し、外れた案は捨てて別の案を試す。本番の実装は、選ばれた案を受けて [Feature](../playbooks/feature.md) の UI の段階（既存 UI の作り直しなら [Polish](../playbooks/polish.md)）で行う。
 
 ## 作る場所を選ぶ
 
@@ -26,7 +26,7 @@ scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla �
 
 ## pencil の扱い
 
-`pencil` は .pen を扱うときだけ使う。止めている環境もあるので、使う前に `claude mcp list` で `plugin:design:pencil` が Connected か確かめ、繋がらなければオーナーに再開を頼む。それ以外の画面案には使わない。`pencil` は手元の Pen.app につなぐ MCP で、Claude Code の手元でだけ動く。Pen.app が起動していないと全 tool が接続失敗になるので、オーナーに起動を頼む。手順の正本は pencil 自身の案内。
+`pencil` は .pen を扱うときだけ使う。止めている環境もあるので、使う前に `claude mcp list` で `plugin:core:pencil` が Connected か確かめ、繋がらなければオーナーに再開を頼む。それ以外の画面案には使わない。`pencil` は手元の Pen.app につなぐ MCP で、Claude Code の手元でだけ動く。Pen.app が起動していないと全 tool が接続失敗になるので、オーナーに起動を頼む。手順の正本は pencil 自身の案内。
 
 - .pen は暗号化されている。Read・Grep で開かず、pencil の tool だけで読み書きする
 - 描く前に `read_skill()` で pen-dev skill の SKILL.md を、`read_skill({ path: "execute.md" })` で execute の書き方を読む。SKILL.md が案内する guide（例: `guide/web-app.md`）も場面に合うものを読む
@@ -44,8 +44,8 @@ scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla �
 4. **案の方向を決める。** 案は既定 3 つ（多くても 5）。作る前に、各案の名前（「Quiet」「Dense」など方向を表す語。「案 A」にしない）と、何の軸で違うかを 1 句で書く。色や文言だけが違う 2 案は 1 案にまとめ、別の方向に差し替える。実在しそうな文言・名前・数字を入れ、lorem ipsum を使わない
 5. **作る。** 全案を 1 つの Artifact（無ければ scratch dir の HTML）の切り替え（ボタンかキー）の後ろに置き、各案に名前を出す。.pen なら案ごとに frame を分けて描き、`save` する。**unslop** の「プロダクトから方向を見つける」で、紫のグラデーション・glow・絵文字ラベルなどの AI っぽい定番に寄っていないかを見る
 6. **作った場所で確かめる。** 見た目は各案を目で見る（Artifact は手元の HTML をブラウザで開いて撮ったスクリーンショット、.pen は pen-dev skill の手順）。見た目が決まってから Artifact を publish する。動きや操作を比べるときは、方向で選べるよう各案の動きを雑さが目立たない程度に整え、実際に操作する。挙動・タイミングは、決めたいもの自体をログ・出力・描画で観察する。ここでは観察が test の代わりで、読んだだけで「できた」としない
-7. **別の agent にレビューさせる。** SKILL.md の「常に守ること」のとおり新しい subagent に案を見せ、妥当な指摘を直す
+7. **別の agent にレビューさせる。** [SKILL.md](../SKILL.md) の Non-negotiables のとおり新しい subagent に案を見せ、妥当な指摘を直す
 8. **推奨を添えて選んでもらう。** 案ごとに名前・軸・良い点・弱い点を 1〜2 行で並べ、証拠（スクリーンショット、観察した出力やタイミング）と、推す案とその理由を添える。決めるのはオーナー。Artifact の URL（無ければ HTML の path）か .pen の uri を渡す
-9. **実装へ渡す。** 選ばれた案の名前・軸と、他の案から借りる要素を書き残す。見た目の案は `new-surface.md`（既存 UI の作り直しなら `polish.md`）の「方向を決める」の入力にする。案のコードや .pen は production に写さない
+9. **実装へ渡す。** 選ばれた案の名前・軸と、他の案から借りる要素を書き残す。見た目の案は Feature の UI の段階（既存 UI の作り直しなら Polish）の「方向を決める」の入力にする。案のコードや .pen は production に写さない
 
 **報告:** 試した案、証拠、トレードオフ、レビューで直した点、推す案、Artifact の URL（無ければ scratch dir の path）か .pen の uri。prototype が使い捨てであることをはっきり書く。
