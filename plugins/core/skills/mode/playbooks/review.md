@@ -12,6 +12,7 @@ Review triage (`../references/review-triage.md`) is the other direction: it hand
    - Types and reruns: **principle-type-system-discipline**, **principle-make-operations-idempotent**.
    - Risky surfaces (migrations, permissions, public APIs, CI workflows, shared config): run the **blast-radius** skill and follow the breakage past the diff.
    - Leftovers: debug output, dead code, commented-out code, stray files.
+   - UI: before and after screenshots (or say the review was read-only), values off the `design.md` tokens and the AI tells **unslop** lists, **break-ui**'s worst data, **review-animations** for motion, **mobile-native** for a phone UI. A look you would merely prefer is not a finding.
 3. **Hold the repository rules.** Each item carries its own severity.
    - must: a plaintext secret, credential, or a committed `*.local.*` file.
    - must: a header, token, cookie, or request body written to a log or an error message.
