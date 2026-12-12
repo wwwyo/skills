@@ -2909,17 +2909,18 @@ def _cmd_review_start(a):
     with review_lock(a.repo, a.number):
         rec = load_review(a.repo, a.number)
         held = live_claim(rec, now)
-        if held:
+        if held and held.get("id") != a.claim:
             emit({"ok": True, "start": False, "sha": head,
                   "reason": f"review in progress since {held.get('at')}"})
             return
         replied = replied_since(mine, _ts(rec.get("at")))
         if rec.get("sha") == head and rec.get("verdict") in ("lgtm", "changes") \
-                and not replied and not a.force:
+                and not replied and not a.force and not held:
             emit({"ok": True, "start": False, "sha": head,
                   "reason": "already reviewed this head and no reply since"})
             return
-        claim = {"id": uuid.uuid4().hex[:12], "sha": head, "at": _iso(now)}
+        claim = {"id": a.claim if held else uuid.uuid4().hex[:12],
+                 "sha": head, "at": _iso(now)}
         rec["claim"] = claim
         save_review(a.repo, a.number, rec)
     emit({"ok": True, "start": True, "claim": claim["id"], "sha": head,
@@ -3472,10 +3473,11 @@ SCHEMA = {
                      "--context-hash H --verdict ok|ng|repair [--reason T]",
                      "out": "{verdict, merge_ready, blocked?} — ok で "
                             "merge_ready=true なら同じ実行内で merge を呼べる"},
-    "review-start": {"args": "--repo R --number N [--force]",
+    "review-start": {"args": "--repo R --number N [--force] [--claim C]",
                      "out": "{start, claim?, sha, draft?, previous?, replied?, threads?, reason?}",
                      "effect": "30 分の claim を記録。claim が生きている、または同じ head を"
-                               "レビュー済みで返答も無いときは start:false"},
+                               "レビュー済みで返答も無いときは start:false。--claim で自分の claim を"
+                               "新しい head で取り直す"},
     "review-result": {"args": "--repo R --number N --sha S --verdict lgtm|changes|draft "
                               "--claim C [--body-file F]",
                       "out": "{recorded}",
@@ -3561,6 +3563,7 @@ def main():
     rv.add_argument("--number", type=int, required=True)
     rv.add_argument("--force", action="store_true",
                     help="同じ head でも始める（人が再レビューを頼んだとき）")
+    rv.add_argument("--claim", help="自分の claim を取り直す（読んでいる間に head が動いたとき）")
     rv.set_defaults(fn=cmd_review_start)
 
     rr = sub.add_parser("review-result", help="Lead のレビュー結果を head に記録")

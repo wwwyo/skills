@@ -57,6 +57,10 @@ claim="$(field 'd["claim"]' <<<"$r")"
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = False ] || fail "second start while claimed: $r"
 
+# 2b. 自分の claim なら取り直せる（読んでいる間に head が動いた）
+r="$(python3 "$tool" review-start --repo o/r --number 7 --claim "$claim")"
+[ "$(field 'd["start"]' <<<"$r") $(field 'd["claim"]' <<<"$r")" = "True $claim" ] || fail "renew own claim: $r"
+
 # 3. Lead の thread が残ったまま lgtm は記録できない
 if python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lgtm --claim "$claim" >/dev/null; then
   fail "lgtm accepted with an open Lead thread"
