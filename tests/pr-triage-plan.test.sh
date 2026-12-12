@@ -181,6 +181,9 @@ check("always-hold path, reply after review",
       decide(facts(files=hp, threads=[lead_thread(reply_at=-5)])), "request-review")
 review()
 check("always-hold path, lgtm at head", decide(facts(files=hp)), "owner-merge")
+ok, reasons = t.hard_gate(facts(files=hp), review=t.load_review(REPO, N))
+if ok or not any(r.startswith("lane=hold: ") for r in reasons):
+    sys.exit(f"FAIL hard gate passed an always-hold PR: {reasons}")
 asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H, "item": 3}}}
 check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "item #3")
 check("always-hold path, owner asked for an old head",
