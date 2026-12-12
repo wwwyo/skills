@@ -109,6 +109,8 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで 1 時間動いていないときだけ、home の Board channel（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）に `--as lead` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
+   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、PR を link した自分（Lead）の item を作り（開いた item があれば使い直す）、needs-you で「merge しますか？」と聞く。オーナーは Board を見ないので item で知らせる。同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
+   | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの item を done にする |
    | `hold` | 何もしない。理由は report に載せる |
 
 3. report を書く（下記）
@@ -226,10 +228,11 @@ script が構造化エラーで弾く。
   開かずに tick の判断を再構成するための要約。`plan` と当日の jsonl から作り、次の形を守る:
 
   ```text
-  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> notify=<n> escalate=<n> merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
+  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> notify=<n> escalate=<n> merge=<n> owner_merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
   ```
 
-  `request_review`・`dispatch`・`notify`・`escalate`・`merge`・`hold` は plan のその action 件数で、
+  `request_review`・`dispatch`・`notify`・`escalate`・`merge`・`owner_merge`・`hold` は plan のその action 件数で
+  （`owner_merge` は `owner-merge` と `owner-merge-done` の和）、
   同じ値が `plan_generated` の `actions_by_type` に残る — plan は次 tick で
   上書きされるので、事後に照合できるのはこの event になる。
   `blocked` はこの tick の `merge` が返した `blocked`（jsonl の `merge_blocked`）を理由ごとに数える
@@ -332,7 +335,8 @@ Lead がレビュー済みで残りの機械的条件（CI・mergeable 等）を
 
 file の分類は script が適用する。always-hold の path（お金・認証・agent の設定等）を含む PR も
 Lead のレビュー・再レビュー依頼・対応（通知・dispatch）は他と同じに回し、merge だけを出さず人の判断として hold する。
-レビューを止めると、指摘に返答があっても再レビューされず、人が merge を判断する材料が揃わないため。依存・tool の manifest と lockfile は
+レビューを止めると、指摘に返答があっても再レビューされず、人が merge を判断する材料が揃わないため。
+merge できる状態になったら `owner-merge` でオーナーに聞く。依存・tool の manifest と lockfile は
 置き場所ではなく file 種別で分類する（GitHub Actions の `*.lock.yml` は生成物で常に hold）。
 
 ## references
