@@ -1,6 +1,6 @@
 # AGENTS.md — wiki/ の schema
 
-wiki/ は LLM が書いて維持する知識ベース。人間は読む側、LLM は書く側。このファイルは wiki/ で作業するときに読む schema で、repo 全体の規約は root の AGENTS.md が持つ。
+wiki/ は人や agent が共有するナレッジで、LLM が書いて維持する。このファイルは wiki/ で作業するときに読む schema で、repo 全体の規約は root の AGENTS.md が持つ。
 
 ## 3 層
 
