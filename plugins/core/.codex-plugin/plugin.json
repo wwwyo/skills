@@ -1,7 +1,7 @@
 {
   "name": "core",
   "version": "0.1.0",
-  "description": "環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D を扱う skill（unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills 由来）。入口は mode。claude.ai アカウントと local の両方で使う。Claude Code では手元の Blender・Pen を操作する MCP も載せる（claude.ai では起動しない）",
+  "description": "環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D を扱う skill（unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills 由来）。入口は mode。claude.ai アカウントと local の両方で使う。Claude Code では手元の Blender を操作する MCP も載せる（claude.ai では起動しない）",
   "author": {
     "name": "wwwyo",
     "url": "https://github.com/wwwyo"
