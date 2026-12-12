@@ -155,7 +155,19 @@ state = {"review_requests": {t.pr_key(REPO, N): {
 check("already requested", decide(facts(), state), "hold", "依頼済み")
 state["review_requests"][t.pr_key(REPO, N)].update(at=iso(-90), count=2)
 check("request limit", decide(facts(), state), "hold", "届かない")
-check("always-hold path", decide(facts(files=["src/auth/login.py"])), "hold", "人の判断")
+# always-hold の PR も Lead のレビューは回し、merge だけを人の判断に残す
+hp = ["src/auth/login.py"]
+check("always-hold path, request limit", decide(facts(files=hp), state), "hold", "届かない")
+clear_review()
+check("always-hold path, no review", decide(facts(files=hp)), "request-review")
+review(sha=OLD)
+check("always-hold path, head moved", decide(facts(files=hp)), "request-review")
+review(verdict="changes")
+check("always-hold path, reply after review",
+      decide(facts(files=hp, threads=[lead_thread(reply_at=-5)])), "request-review")
+review()
+check("always-hold path, lgtm at head", decide(facts(files=hp)), "hold", "人の判断")
+review(sha=OLD)
 check("draft", decide(facts(draft=True)), "hold", "draft")
 
 clear_review()
