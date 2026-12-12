@@ -456,7 +456,8 @@ query($owner:String!,$name:String!,$num:Int!,$cursor:String){
 repository(owner:$owner,name:$name){pullRequest(number:$num){
 reviewThreads(first:%d, after:$cursor){
 nodes{id isResolved isOutdated
-comments(first:50){nodes{author{login} body createdAt path line}}}
+comments(first:50){nodes{author{login} body createdAt path line}}
+latest:comments(last:1){nodes{author{login} createdAt}}}
 pageInfo{hasNextPage endCursor}}}}}""" % THREADS_PAGE
 
 
@@ -1231,7 +1232,7 @@ def unaddressed_items(pr, threads):
             "line": first.get("line"),
             "body": (first.get("body") or "")[:600],
             "sig": "t:" + hashlib.sha1(json.dumps(
-                {k: x for k, x in t.items() if k != "id"},
+                {k: x for k, x in t.items() if k not in ("id", "latest")},
                 sort_keys=True).encode()).hexdigest()[:12],
         })
     last_act = author_last_activity(pr)
@@ -2867,7 +2868,11 @@ def lead_threads(threads):
         if t.get("isResolved") or not cs or \
                 _comment_author(cs[0]) not in LEAD_LOGINS:
             continue
+        latest = (((t.get("latest") or {}).get("nodes")) or [None])[0]
         out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
+                    "latest": {"author": _comment_author(latest),
+                               "createdAt": (latest or {}).get("createdAt")}
+                    if latest else None,
                     "line": cs[0].get("line"),
                     "outdated": bool(t.get("isOutdated")),
                     "comments": [{"author": _comment_author(c),
@@ -2878,15 +2883,23 @@ def lead_threads(threads):
 
 
 def replied_since(threads, since):
-    """Lead 以外が since より後に返答した thread の id。"""
+    """Lead 以外が since より後に返答した thread の id。comments は先頭 50 件
+    しか取らないので、51 件目以降の返答は latest（最後の 1 件）で拾う。"""
     out = []
     for t in threads:
-        for c in t["comments"][1:]:
+        cs = t["comments"][1:] + ([t["latest"]] if t.get("latest") else [])
+        for c in cs:
             at = _ts(c.get("createdAt"))
             if c["author"] not in LEAD_LOGINS and at and (since is None or at > since):
                 out.append(t["id"])
                 break
     return out
+
+
+def review_seen_at(rec):
+    """返答を見た境界。レビュー中に来た返答を次回に拾うよう、結果の時刻ではなく
+    レビューを始めた時刻（claim）を使う。"""
+    return _ts(rec.get("seen_at") or rec.get("at"))
 
 
 def cmd_review_start(a):
@@ -2913,7 +2926,7 @@ def _cmd_review_start(a):
             emit({"ok": True, "start": False, "sha": head,
                   "reason": f"review in progress since {held.get('at')}"})
             return
-        replied = replied_since(mine, _ts(rec.get("at")))
+        replied = replied_since(mine, review_seen_at(rec))
         if rec.get("sha") == head and rec.get("verdict") in ("lgtm", "changes") \
                 and not replied and not a.force and not held:
             emit({"ok": True, "start": False, "sha": head,
@@ -2935,6 +2948,7 @@ def _require_claim(rec, claim_id):
     if not held or held.get("id") != claim_id:
         fail("claim is not live; run review-start again",
              claim=(rec.get("claim") or {}).get("id"))
+    return held
 
 
 def cmd_review_result(a):
@@ -2950,18 +2964,24 @@ def _cmd_review_result(a):
     body = ""
     if a.body_file:
         body = Path(a.body_file).read_text(encoding="utf-8")[:REVIEW_BODY_MAX]
-    if a.verdict == "lgtm":
-        # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
-        # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
-        left = lead_threads(pr_threads(a.repo, a.number))
-        if left:
-            fail("lgtm requires no unresolved Lead threads",
-                 threads=[t["id"] for t in left])
     with review_lock(a.repo, a.number):
         rec = load_review(a.repo, a.number)
-        _require_claim(rec, a.claim)
+        claim = _require_claim(rec, a.claim)
+        # 記録する sha は claim した head だけ。読んでいない head を
+        # レビュー済みにしない（head が動いたら review-start --claim で取り直す）
+        if a.sha != claim.get("sha"):
+            fail("--sha differs from the claimed head; run review-start --claim again",
+                 claimed=claim.get("sha"))
+        if a.verdict == "lgtm":
+            # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
+            # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
+            left = lead_threads(pr_threads(a.repo, a.number))
+            if left:
+                fail("lgtm requires no unresolved Lead threads",
+                     threads=[t["id"] for t in left])
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
-               "verdict": a.verdict, "at": _iso(_now()), "body": body}
+               "verdict": a.verdict, "at": _iso(_now()),
+               "seen_at": claim.get("at"), "body": body}
         save_review(a.repo, a.number, rec)
     append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
                  verdict=a.verdict)
@@ -2984,9 +3004,15 @@ def cmd_resolve_threads(a):
 
 
 def _cmd_resolve_threads(a):
-    """Lead が始めた thread だけを resolve する。他人の thread は拒む。"""
-    rec = load_review(a.repo, a.number)
-    _require_claim(rec, a.claim)
+    """Lead が始めた thread だけを resolve する。他人の thread は拒む。
+    claim の確認から resolve までを PR の lock の中で行い、claim が別の
+    レビューに移った後に古い会話が resolve しないようにする。"""
+    with review_lock(a.repo, a.number):
+        _resolve_threads_locked(a)
+
+
+def _resolve_threads_locked(a):
+    _require_claim(load_review(a.repo, a.number), a.claim)
     args = ["api", "graphql", "-f", f"query={RESOLVE_LOOKUP}"]
     for i in a.id:
         args += ["-f", f"ids[]={i}"]

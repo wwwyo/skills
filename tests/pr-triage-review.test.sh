@@ -61,6 +61,11 @@ r="$(python3 "$tool" review-start --repo o/r --number 7)"
 r="$(python3 "$tool" review-start --repo o/r --number 7 --claim "$claim")"
 [ "$(field 'd["start"]' <<<"$r") $(field 'd["claim"]' <<<"$r")" = "True $claim" ] || fail "renew own claim: $r"
 
+# 2c. claim した head と違う sha は記録しない
+if python3 "$tool" review-result --repo o/r --number 7 --sha bbb222 --verdict changes --claim "$claim" >/dev/null; then
+  fail "recorded a head that was not claimed"
+fi
+
 # 3. Lead の thread が残ったまま lgtm は記録できない
 if python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lgtm --claim "$claim" >/dev/null; then
   fail "lgtm accepted with an open Lead thread"
@@ -93,6 +98,21 @@ threads "$(sed 's/"createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}/&,{
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "start after reply: $r"
 [ "$(field 'd["replied"]' <<<"$r")" = "['T1']" ] || fail "replied: $r"
+
+claim="$(field 'd["claim"]' <<<"$r")"
+python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
+
+# 7b. レビュー中（start と result の間）に来た返答は、次の start で拾う
+threads "$lead_thread"
+r="$(python3 "$tool" review-start --repo o/r --number 7 --force)"
+claim="$(field 'd["claim"]' <<<"$r")"
+sleep 1
+during="$(python3 -c 'from datetime import datetime,timezone;print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))')"
+sleep 1
+python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
+threads "$(sed "s/\"createdAt\":\"2026-01-01T00:00:00Z\",\"path\":\"a.py\",\"line\":3}]}/&,\"latest\":{\"nodes\":[{\"author\":{\"login\":\"wwwyo\"},\"createdAt\":\"$during\"}]}/" <<<"$lead_thread")"
+r="$(python3 "$tool" review-start --repo o/r --number 7)"
+[ "$(field 'd["start"]' <<<"$r")" = True ] || fail "reply during review (seen via latest) was missed: $r"
 
 # 8. claim の無い resolve は拒む
 if python3 "$tool" resolve-threads --repo o/r --number 7 --claim nope --id T1 >/dev/null; then
