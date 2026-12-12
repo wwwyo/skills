@@ -22,7 +22,7 @@ The remaining triggers live only here:
 - Before review → **no-comments**.
 - Shipping UI → drive it the way a user would with the **e2e** skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
 - UI values → the tokens in root `design.md` (none → **design-md** first); never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
-- Screen options to settle with the owner → an Artifact, per [UI prototype](references/ui-prototype.md). pencil only for `.pen` files.
+- Screen options to settle with the owner → an Artifact, per [UI prototype](references/ui-prototype.md).
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
 - A number you measured → **benchmark-checklist**.
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
