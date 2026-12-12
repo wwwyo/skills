@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 /**
- * home repo に memory（LLM wiki）の骨組みを置く・domain を足す（依存なし。Bun で実行する）。
+ * home repo に共有ナレッジ（LLM wiki）の骨組みを置く・domain を足す（依存なし。Bun で実行する）。
  *
  * 使い方:
  *   bun home-wiki.ts <home-dir> --domain <name>[=<説明>] [--domain ...] [--dry-run]
  *
  * 置くもの（既存の file は上書きしない）:
  *   raw/.gitkeep, wiki/AGENTS.md（schema）, wiki/CLAUDE.md, wiki/index.md（Map）,
- *   wiki/<domain>/index.md, tools/okf-check.ts（検査）, root AGENTS.md の「メモリ（wiki）」節
+ *   wiki/<domain>/index.md, tools/okf-check.ts（検査）, root AGENTS.md の「wiki（共有ナレッジ）」節（旧見出し「メモリ（wiki）」があれば足さない）
  * 既存の wiki/index.md と tools/okf-check.ts には、足りない domain だけを追記する。
  * 最後に bun tools/okf-check.ts wiki を実行し、結果を stdout に 1 行の JSON で返す。
  * 検査が通らなければ exit 1、引数の誤りは exit 2。
@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 const ASSETS = join(import.meta.dir, "..", "assets", "home-wiki");
 const DOMAIN_RE = /^[a-z0-9][a-z0-9-]*$/;
 const DOMAINS_LINE = /^const ALLOWED_DOMAINS = new Set\(\[([^\]]*)\]\);/m;
-const MEMORY_HEADING = "## メモリ（wiki）";
+const WIKI_HEADINGS = ["## wiki（共有ナレッジ）", "## メモリ（wiki）"];
 
 const fail = (message: string, code = 2): never => {
   console.error(JSON.stringify({ error: message }));
@@ -120,7 +120,7 @@ const section = asset("agents-memory.md");
 if (!existsSync(agentsPath)) write(agentsPath, `# AGENTS.md\n\n${section}`, true);
 else {
   const text = readFileSync(agentsPath, "utf8");
-  if (!text.includes(MEMORY_HEADING)) write(agentsPath, `${text.replace(/\n+$/, "")}\n\n${section}`, false);
+  if (!WIKI_HEADINGS.some((h) => text.includes(h))) write(agentsPath, `${text.replace(/\n+$/, "")}\n\n${section}`, false);
 }
 
 const result: Record<string, unknown> = { home, dry_run: dryRun, created, updated };
