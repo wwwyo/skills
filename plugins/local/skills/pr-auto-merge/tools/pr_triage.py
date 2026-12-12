@@ -1255,7 +1255,7 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
             r.append("no Lead review bound to current head" if not rv.get("sha")
                      else f"Lead review stale: {str(rv.get('sha'))[:8]} "
                           f"({rv.get('verdict')}) != head {(head or '')[:8]}")
-        elif replied_since(lead_threads(facts["threads"]), _ts(rv.get("at"))):
+        elif replied_since(lead_threads(facts["threads"]), review_seen_at(rv)):
             r.append("Lead thread has replies after the last review")
     # review bot の approval は merge 条件にしない。指摘は unaddressed reviews で止める。
     return (not r), r
@@ -1878,8 +1878,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["review"] = {k: review.get(k) for k in ("sha", "verdict", "at")} \
         if review.get("sha") else None
     if not auto_ok:
-        replied = replied_since(lead_threads(facts["threads"]),
-                                _ts(review.get("at")))
+        replied = replied_since(lead_threads(facts["threads"]), review_seen_at(review))
         if not review_bound(review, head) or replied:
             entry["actions"].append(review_request_decision(
                 state, repo, num, head, replied, review))
@@ -2391,7 +2390,7 @@ def _cmd_request_review(a):
         return
     review = load_review(a.repo, a.number)
     replied = replied_since(lead_threads(pr_threads(a.repo, a.number)),
-                            _ts(review.get("at")))
+                            review_seen_at(review))
     if review_bound(review, head) and not replied:
         emit({"ok": True, "requested": False, "sha": head,
               "reason": "Lead already reviewed this head"})
