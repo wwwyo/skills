@@ -46,12 +46,14 @@ engine:
         const result = spawnSync(command, args, {env, stdio: 'inherit', ...options});
         if (result.error || result.status !== 0) process.exit(result.status || 1);
       };
+      // Skill bodies live under plugins/; staging only the locks drops the import and the repairs.
+      const staged = ['.agents', 'plugins', 'skills-lock.json'];
       // gh-aw restores activation's merge snapshot; repair inputs must be the selected head.
       run('git', ['-c', 'core.hooksPath=/dev/null', 'reset', '--hard', plan.head]);
-      run('git', ['clean', '-fdx', '--', '.agents', '.github', 'AGENTS.md', 'skills-lock.json']);
+      run('git', ['clean', '-fdx', '--', '.agents', '.github', 'AGENTS.md', 'plugins', 'skills-lock.json']);
       if (fs.existsSync(directory + '/input/input.patch')) {
         run('git', ['apply', directory + '/input/input.patch']);
-        run('git', ['add', '-A', '--', '.agents', 'skills-lock.json']);
+        run('git', ['add', '-A', '--', ...staged]);
         run('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=harness',
                     '-c', 'user.email=harness@invalid', 'commit', '-qm', 'input']);
       }
@@ -59,7 +61,7 @@ engine:
       run(command, [...args, '--model', process.env.SKILL_MODEL, '-p', prompt],
         {stdio: ['ignore', report, 'inherit']});
       fs.closeSync(report);
-      run('git', ['add', '-A', '--', '.agents', 'skills-lock.json']);
+      run('git', ['add', '-A', '--', ...staged]);
       // Stream to a file: spawnSync's 1 MiB maxBuffer silently truncated large repairs.
       const patch = fs.openSync(directory + '/repair.patch', 'w');
       run('git', ['diff', '--cached', '--binary'], {stdio: ['ignore', patch, 'inherit']});
