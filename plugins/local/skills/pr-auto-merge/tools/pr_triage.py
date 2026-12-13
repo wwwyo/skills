@@ -1559,13 +1559,13 @@ def pr_worker(workers, repo, num, url):
 def notify_decision(state, repo, num, view, token, waits, now=None):
     """通知を出すか。戻り値は plan の action。"""
     now = now or _now()
-    head = "実装者の対応待ち（" + "、".join(waits) + "）"
+    why = "実装者の対応待ち（" + "、".join(waits) + "）"
     quiet = dispatch_quiet_reason(view)
     if quiet:
-        return {"type": "hold", "reason": f"{head}: {quiet}"}
+        return {"type": "hold", "reason": f"{why}: {quiet}"}
     waited = int((now - wait_since(state, repo, num, token, now)).total_seconds() // 60)
     if waited * 60 < DISPATCH_QUIET_S:
-        return {"type": "hold", "reason": f"{head}: 待ちが始まって {waited} 分"}
+        return {"type": "hold", "reason": f"{why}: 待ちが始まって {waited} 分"}
     sent = (state.get("notified") or {}).get(pr_key(repo, num)) or {}
     if sent.get("token") == token:
         return {"type": "hold", "reason": "実装者の対応待ち（Board で通知済み）"}
@@ -1573,9 +1573,9 @@ def notify_decision(state, repo, num, view, token, waits, now=None):
         worker = pr_worker(bot_workers(), repo, num, view.get("url"))
     except ApiError as e:
         # Orca を読めないだけで gate 全体（merge を含む）を止めない。通知は次 tick に回す
-        return {"type": "hold", "reason": f"{head}: Lead の worker を確かめられない: {e}"}
+        return {"type": "hold", "reason": f"{why}: Lead の worker を確かめられない: {e}"}
     if worker:
-        return {"type": "hold", "reason": f"{head}: Lead の worker が対応中"
+        return {"type": "hold", "reason": f"{why}: Lead の worker が対応中"
                                           f"（{worker.get('dispatchId') or worker.get('id')}）"}
     return {"type": "notify", "waits": waits, "token": token}
 
