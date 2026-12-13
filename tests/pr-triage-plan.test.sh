@@ -39,6 +39,9 @@ chmod +x "$work/bin/gh"
 cat >"$work/bin/vercel" <<'PY'
 #!/usr/bin/env python3
 import json, os, sys
+if sys.argv[1:3] == ["board", "read"]:
+    print(open(os.path.join(os.environ["FAKE"], "thread.json")).read())
+    sys.exit(0)
 path = os.path.join(os.environ["FAKE"], "board")
 n = len(open(path).read().splitlines()) + 1 if os.path.exists(path) else 1
 open(path, "a").write(
@@ -301,35 +304,40 @@ d = run(t._cmd_owner_merge_done)
 if d.get("done") is not True or len(board_posts()) != before or t.load_state().get("owner_merge"):
     sys.exit(f"FAIL owner-merge-done without a message: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
-# オーナーが Board で「merge して」と返したら、Lead は merge --owner-approved で merge する。
-# 外すのは lane=hold だけで、聞いた head が今の head と同じときに限る
+# オーナーが Board で「merge して」と返したら、Lead は merge --owner-approved <返答の id> で merge する。
+# 返答が merge 待ちの投稿の thread にあるオーナーの message で、聞いた head が今の head のときだけ lane=hold を外す
+OWNER = t.OWNER_BOARD_AUTHORS[0]
+def thread(replies):
+    open(os.path.join(os.environ["FAKE"], "thread.json"), "w").write(json.dumps({
+        "message": {"id": "msg_1", "author": {"id": "u+lead"}},
+        "replies": [{"id": i, "author": {"id": a}} for i, a in replies]}))
 def merge(owner_approved=None):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         t._cmd_merge(argparse.Namespace(repo=REPO, number=N, via="lane", sha=H,
                                         owner_approved=owner_approved))
     return json.loads(out.getvalue())
+def asked_at(sha):
+    t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": sha,
+                                                      "message": "msg_1"}}})
+def blocked(name, d, want):
+    if d["merged"] or not any(want in r for r in d["blocked"]):
+        sys.exit(f"FAIL {name}: {d}")
 merged = os.path.join(os.environ["FAKE"], "merged")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
-t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
-                                                  "message": "msg_1"}}})
-d = merge()
-if d["merged"] or not any(r.startswith("lane=hold: ") for r in d["blocked"]):
-    sys.exit(f"FAIL merge of an always-hold PR without approval: {d}")
+thread([("msg_2", OWNER), ("msg_3", "u+lead")])
+asked_at(H)
+blocked("merge of an always-hold PR without approval", merge(), "lane=hold: ")
+blocked("approval by someone other than the owner", merge("msg_3"), "オーナーの返答ではない")
+blocked("approval not in the thread", merge("msg_9"), "オーナーの返答ではない")
 t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
-d = merge("msg_2")
-if d["merged"] or not any("unaddressed" in r for r in d["blocked"]):
-    sys.exit(f"FAIL owner-approved merge skipped the other gates: {d}")
+blocked("owner-approved merge skipped the other gates", merge("msg_2"), "unaddressed")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
-t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": OLD,
-                                                  "message": "msg_1"}}})
-d = merge("msg_2")
-if d["merged"] or not any("オーナーに聞いた head" in r for r in d["blocked"]):
-    sys.exit(f"FAIL owner-approved merge for a head the owner was not asked about: {d}")
+asked_at(OLD)
+blocked("owner-approved merge for another head", merge("msg_2"), "オーナーに聞いた head")
 if os.path.exists(merged):
     sys.exit("FAIL blocked merges called gh pr merge")
-t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
-                                                  "message": "msg_1"}}})
+asked_at(H)
 d = merge("msg_2")
 if d["merged"] is not True or f"--match-head-commit {H}" not in open(merged).read():
     sys.exit(f"FAIL owner-approved merge: {d}")

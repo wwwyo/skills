@@ -182,7 +182,7 @@ path 分類・Lead のレビュー@head と記録後の返答の有無 または
 実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
 always-hold の PR は、オーナーが Board の merge 待ちの投稿に「merge して」と返したら、Lead が
 `pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の message id>` で merge する。
-hard gate は全件引き直し、外すのは `lane=hold` だけで、merge 待ちを聞いた head が今の head と同じときに限る。
+hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の id が Board でその投稿の thread にあるオーナーの返答（Board 直か Slack 経由）で、merge 待ちを聞いた head が今の head と同じときに限る。返答を照合するのは、event に残す承認が実際の返答と一致し、後から誰が何を承認したかを追えるようにするため。
 承認の対象はその head の中身で、聞いた後に積まれた commit は承認されていないため。
 それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した

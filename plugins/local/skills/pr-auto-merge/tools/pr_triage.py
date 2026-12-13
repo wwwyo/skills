@@ -107,6 +107,11 @@ BOARD_SCOPE = "yuito118s-projects"
 BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
                   "wwwyo/seahorse": "wwwyo/jarvis"}
 BOARD_DEFAULT_CHANNEL = "wwwyo/me"
+# merge 待ちに「merge して」と返せるオーナーの Board の author id（Board 直と、Slack から同期された返答）
+OWNER_BOARD_AUTHORS = (
+    "vercel:user:ks4x11s6bkf9DIuTfnPVPiYY",
+    "vercel:project:prj_lB4TxxDLWLjxVDZyxZ1tsW8xiryo:production+slack:user:U09M56H5NE7",
+)
 REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
 REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
@@ -1572,6 +1577,25 @@ def board_post(target, text, idempotency_key=None):
         return None
 
 
+def owner_approval_error(asked, message_id):
+    """message_id が merge 待ちの投稿の thread にあるオーナーの返答か。違えば理由を返す。"""
+    if not asked.get("message"):
+        return "merge 待ちの投稿の id が state に無い"
+    r = subprocess.run(["vercel", "board", "read", message_id, "--scope", BOARD_SCOPE, "--json"],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        return f"Board を読めない: {r.stderr.strip()[:200]}"
+    try:
+        d = json.loads(r.stdout)
+        root = d["message"]["id"]
+        replies = {m["id"]: (m.get("author") or {}).get("id") for m in d.get("replies") or []}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return "Board の thread を読めない"
+    if root != asked["message"] or replies.get(message_id) not in OWNER_BOARD_AUTHORS:
+        return f"{message_id} は merge 待ちの投稿（{asked['message']}）へのオーナーの返答ではない"
+    return None
+
+
 def build_notify_message(repo, view, waits):
     author = (view.get("author") or {}).get("login") or "?"
     return "\n".join([
@@ -2952,9 +2976,12 @@ def _cmd_merge(a):
         # 聞いた head が今の head と同じときに限る（聞いた後に積まれた commit は承認していない）
         asked = (st.get("owner_merge") or {}).get(key) or {}
         head = facts["view"].get("headRefOid")
+        approval = owner_approval_error(asked, a.owner_approved)
         if asked.get("sha") != head:
             reasons = reasons + [f"オーナーに聞いた head（{str(asked.get('sha'))[:8]}）が今の head "
                                  f"（{(head or '')[:8]}）と違う"]
+        elif approval:
+            reasons = reasons + [approval]
         else:
             reasons = [x for x in reasons if not x.startswith("lane=hold: ")]
         ok = not reasons
@@ -3264,8 +3291,8 @@ SCHEMA = {
     "merge": {"args": "--repo R --number N [--via lane] [--sha S] [--owner-approved MESSAGE_ID]",
               "out": "{merged, blocked?}",
               "effect": "hard gate を全件引き直して merge する。--owner-approved は、オーナーが Board の "
-                        "merge 待ちの投稿に「merge して」と返したとき Lead が付け、聞いた head が今の head なら "
-                        "lane=hold だけを外す"},
+                        "merge 待ちの投稿に「merge して」と返したとき Lead がその返答の id を付ける。Board で "
+                        "その thread のオーナーの返答だと確かめ、聞いた head が今の head なら lane=hold だけを外す"},
     "lock": {"args": "acquire|release [--run-id S]|status",
              "out": "{acquired, run_id?} | {released}"},
     "log": {"args": "--input JSON_FILE | --message S [--repo R] [--pr N] "
@@ -3369,8 +3396,8 @@ def main():
     m.add_argument("--via", choices=["lane"], default="lane")
     m.add_argument("--sha", help="判定した head SHA")
     m.add_argument("--owner-approved", metavar="MESSAGE_ID",
-                   help="オーナーが merge を決めた Board の message の id。"
-                        "merge 待ちを聞いた head が今の head なら lane=hold だけを外す")
+                   help="オーナーが merge 待ちの投稿に「merge して」と返した Board の message の id。"
+                        "その thread のオーナーの返答で、聞いた head が今の head なら lane=hold だけを外す")
     m.set_defaults(fn=cmd_merge)
 
     lk = sub.add_parser("lock", help="run lock")
