@@ -1617,13 +1617,8 @@ def build_owner_merge_message(repo, view, head):
     ])
 
 
-def build_owner_merge_done_message(repo, view, state):
-    return "\n".join([
-        f"【報告】{view.get('title') or ''} PR を "
-        f"{ {'MERGED': 'merge', 'CLOSED': 'close'}.get(state, state.lower())} した",
-        f"- {repo}#{view.get('number')} {view.get('url')}",
-        "- 対応は不要です",
-    ])
+# merge・close は見れば分かるので、merge 待ちの投稿に reaction だけを付け、投稿はしない
+OWNER_MERGE_DONE_EMOJI = {"MERGED": "white_check_mark", "CLOSED": "x"}
 
 
 def board_post(target, text, idempotency_key=None):
@@ -1640,6 +1635,15 @@ def board_post(target, text, idempotency_key=None):
         return json.loads(r.stdout)["message"]["id"]
     except (json.JSONDecodeError, KeyError, TypeError):
         return None
+
+
+def board_react(message, emoji):
+    r = subprocess.run(["vercel", "board", "react", message, emoji, "--as", NOTIFY_AS,
+                        "--scope", BOARD_SCOPE, "--json"],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise ApiError(f"vercel board react failed({r.returncode}): "
+                       f"{r.stderr.strip()[:400]}")
 
 
 def owner_approval_error(asked, message_id):
@@ -2709,7 +2713,7 @@ def cmd_owner_merge_done(a):
 
 
 def _cmd_owner_merge_done(a):
-    """merge・close された PR の merge 待ちの投稿の thread に、閉じたことを reply する。"""
+    """merge・close された PR の merge 待ちの投稿に、閉じたことを reaction で付ける。"""
     key = pr_key(a.repo, a.number)
     st = load_state()
     if key not in (st.get("owner_merge") or {}):
@@ -2722,10 +2726,9 @@ def _cmd_owner_merge_done(a):
         emit({"ok": True, "done": False, "reason": "PR はまだ open"})
         return
     asked = st["owner_merge"][key]
-    # 投稿の id が無い entry には reply 先が無い。channel に文脈の無い投稿を流さず state だけ落とす
-    if asked.get("message"):
-        board_post(asked["message"], build_owner_merge_done_message(a.repo, v, state),
-                   f"owner-merge-done:{key}:{asked.get('sha')}")
+    # 投稿の id が無い entry には付け先が無い。channel に文脈の無い投稿を流さず state だけ落とす
+    if asked.get("message") and state in OWNER_MERGE_DONE_EMOJI:
+        board_react(asked["message"], OWNER_MERGE_DONE_EMOJI[state])
     st["owner_merge"].pop(key)
     save_state(st)
     append_event("owner_merge_done", repo=a.repo, pr=a.number, state=state)
@@ -3436,7 +3439,7 @@ def main():
     om.add_argument("--number", type=int, required=True)
     om.set_defaults(fn=cmd_owner_merge)
 
-    od = sub.add_parser("owner-merge-done", help="閉じた PR の merge 待ちの投稿に閉じたことを reply する")
+    od = sub.add_parser("owner-merge-done", help="閉じた PR の merge 待ちの投稿に閉じたことを reaction で付ける")
     od.add_argument("--repo", required=True)
     od.add_argument("--number", type=int, required=True)
     od.set_defaults(fn=cmd_owner_merge_done)
