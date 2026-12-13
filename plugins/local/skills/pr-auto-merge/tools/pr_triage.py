@@ -1574,9 +1574,11 @@ def send_owner_merge(repo, num, subject, body):
 def build_notify_message(repo, view, waits):
     author = (view.get("author") or {}).get("login") or "?"
     return "\n".join([
-        f"{NOTIFY_MENTION} PR が実装者の対応待ちのまま 1 時間止まっています: {view.get('url')}",
-        f"{repo}#{view.get('number')}「{view.get('title') or ''}」（作成者 {author}）",
-        "待っているもの: " + "、".join(waits),
+        f"【連絡】{repo}#{view.get('number')} が実装者の対応待ちのまま 1 時間止まっている",
+        f"- {view.get('url')}",
+        f"- 「{view.get('title') or ''}」（作成者 {author}）",
+        "- 待っているもの: " + "、".join(waits),
+        f"- {NOTIFY_MENTION} 実装者に対応を促すか、PR の扱いを決めてほしい",
     ])
 
 
