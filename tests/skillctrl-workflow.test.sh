@@ -327,6 +327,44 @@ UNRELATED_SECRET = "fixture-only-do-not-copy"
     stored = json.loads((root / '.agents/skillctrl/lock.json').read_text())
     assert 'imported' in stored['acceptedHashes']
 
+    # Scheduled update: the import changes a skill body under plugins/ and the
+    # agent adapts and records it. The publish job replays input.patch and then
+    # repair.patch on the head, so the repair must carry the body edit made on
+    # top of the import, or the recorded hash no longer matches.
+    git('reset', '--hard', '-q', head)
+    write('plugins/core/skills/imported/SKILL.md', 'new upstream body\n')
+    registration = json.loads((root / 'skills-lock.json').read_text())
+    registration['skills']['imported']['computedHash'] = 'new-upstream-hash'
+    write('skills-lock.json', json.dumps(registration))
+    git('add', '-A')
+    (artifacts / 'input').mkdir()
+    (artifacts / 'input/input.patch').write_text(git('diff', '--cached', '--binary', 'HEAD') + '\n')
+    (artifacts / 'input/plan.json').write_text(json.dumps({'head': head}))
+    git('reset', '--hard', '-q', head)
+    repairer = tools / 'repairer'
+    repairer.write_text('#!/usr/bin/env bash\nset -euo pipefail\n'
+                        'grep -qx "new upstream body" plugins/core/skills/imported/SKILL.md\n'
+                        'printf "adapted body\\n" > plugins/core/skills/imported/SKILL.md\n'
+                        '"$SKILLCTRL_BIN" record imported\n')
+    repairer.chmod(0o755)
+    handoff.unlink()
+    command([node, str(script), str(repairer)], extra={
+        'GH_AW_PROMPT': str(prompt), 'SKILL_MODEL': 'opencode-go/deepseek-v4.1-flash',
+        'HANDOFF': str(handoff)})
+    assert handoff.read_text().strip() == 'apply_skill_repairs --head ' + head
+    patch = (artifacts / 'repair.patch').read_text()
+    assert 'plugins/core/skills/imported/SKILL.md' in patch and '+adapted body' in patch
+    assert 'new upstream body' not in patch.split('+adapted body', 1)[1]
+    git('reset', '--hard', '-q', head)
+    git('clean', '-fdxq')
+    run_step(upd_workflow, 'Apply the scheduled import input')
+    run_step(upd_workflow, 'Validate repair scope and apply the patch')
+    assert (root / 'plugins/core/skills/imported/SKILL.md').read_text() == 'adapted body\n'
+    replayed = json.loads(command([binary, 'check']).stdout)
+    assert replayed['local']['lock_changed'] is False, replayed
+    git('reset', '--hard', '-q', head)
+    git('clean', '-fdxq')
+
     # The publish gate fails closed while drift remains.
     gate_env = {'SELECT_RESULT': 'success', 'SELECT_PLAN': json.dumps(plan),
                 'CHANGED': 'true', 'AUTHENTICATED': 'true'}
