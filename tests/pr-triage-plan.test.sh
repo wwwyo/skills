@@ -121,6 +121,18 @@ def decide(f, state=None):
     a = entry["actions"][0]
     return a["type"], a.get("reason", "")
 
+# Orca の bot が動かしている worker（`orca bot work list` の item）。既定は誰も動いていない
+WORKERS = []
+t.bot_workers = lambda: WORKERS
+
+def waited(f, minutes, state=None):
+    """f の待ちを見回りが minutes 分前から見ていた state を返す。"""
+    items = t.dispatch_items(REPO, N, f)
+    token = t.notify_token(H, items, t.author_waits(f["view"], items, f["required"]))
+    st = state if state is not None else {}
+    st.setdefault("author_waits", {})[t.pr_key(REPO, N)] = {"token": token, "since": iso(-minutes)}
+    return st
+
 def check(name, got, want_type, want_reason=""):
     typ, reason = got
     if typ != want_type or want_reason not in reason:
@@ -153,18 +165,44 @@ cr["view"]["reviews"] = [{"author": {"login": "someone"}, "state": "CHANGES_REQU
 waits = t.author_waits(cr["view"], t.dispatch_items(REPO, N, cr), [])
 if any("thread" in w for w in waits) or "変更依頼のレビュー" not in waits:
     sys.exit(f"FAIL waits for a changes-requested review: {waits}")
-# bot 以外の PR は直さない。対応待ちで 1 時間止まったら Board で知らせる
-check("open thread, quiet 1h", decide(facts(threads=[lead_thread()])), "notify")
-check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20)),
+# bot 以外の PR は直さない。待ちが始まってから 1 時間、PR も動かなかったら Board で知らせる
+f = facts(threads=[lead_thread()])
+check("open thread, quiet 1h", decide(f, waited(f, 90)), "notify")
+check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20), waited(f, 90)),
       "hold", "実装者の対応待ち")
-check("conflict, quiet 1h", decide(facts(mergeable="CONFLICTING")), "notify")
+f = facts(mergeable="CONFLICTING")
+check("conflict, quiet 1h", decide(f, waited(f, 90)), "notify")
+# PR は 1 時間以上動いていなくても、競合が起きたのが 2 分前なら知らせない
+check("conflict appeared 2 min ago", decide(f, waited(f, 2)), "hold", "待ちが始まって 2 分")
+# 初めて見た待ちは、見た時刻を state に残してから測り始める
+st = {}
+check("first seen wait", decide(f, st), "hold", "待ちが始まって 0 分")
+if st.get("author_waits", {}).get(t.pr_key(REPO, N), {}).get("since") is None:
+    sys.exit(f"FAIL first seen wait not recorded: {st}")
+check("first seen wait, next tick", decide(f, st), "hold", "待ちが始まって 0 分")
+# Lead の worker がこの PR を直している間は知らせない。PR の link が無くても title の参照で見る
+for name, w in [
+        ("pr link", {"state": "working", "dispatchId": "ctx_1", "pr": {"url": "https://github.com/o/r/pull/7"},
+                     "title": "直す"}),
+        ("title url", {"state": "working", "dispatchId": "ctx_1", "pr": None,
+                       "title": "core:mode から始める。o/r#7（https://github.com/o/r/pull/7、boa..."}),
+        ("title ref", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"})]:
+    WORKERS[:] = [w]
+    check(f"Lead worker fixing ({name})", decide(f, waited(f, 90)), "hold", "ctx_1")
+for name, w in [
+        ("completed", {"state": "completed", "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"}),
+        ("other PR", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "r#70 の競合を解く"}),
+        ("other repo", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "x/r#7 の競合を解く"})]:
+    WORKERS[:] = [w]
+    check(f"no Lead worker ({name})", decide(f, waited(f, 90)), "notify")
+WORKERS[:] = []
 f = facts(threads=[lead_thread()])
 items = t.dispatch_items(REPO, N, f)
 token = t.notify_token(H, items, t.author_waits(f["view"], items, []))
 notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10)}}}
-check("already notified", decide(f, notified), "hold", "通知済み")
-check("new thread after notice",
-      decide(facts(threads=[lead_thread(), dict(lead_thread(), id="T2")]), notified), "notify")
+check("already notified", decide(f, waited(f, 90, notified)), "hold", "通知済み")
+f2 = facts(threads=[lead_thread(), dict(lead_thread(), id="T2")])
+check("new thread after notice", decide(f2, waited(f2, 90, notified)), "notify")
 check("bot PR is fixed by dispatch",
       decide(facts(threads=[lead_thread()], author="dependabot[bot]")), "dispatch")
 check("author replied to a CodeRabbit thread",
@@ -202,7 +240,8 @@ check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "
 check("always-hold path, owner asked for an old head",
       decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": OLD}}}),
       "owner-merge")
-check("always-hold path, conflict", decide(facts(files=hp, mergeable="CONFLICTING")), "notify")
+fc = facts(files=hp, mergeable="CONFLICTING")
+check("always-hold path, conflict", decide(fc, waited(fc, 90)), "notify")
 review(sha=OLD)
 check("draft", decide(facts(draft=True)), "hold", "draft")
 
@@ -221,6 +260,7 @@ if ok:
 # notify は Board に 1 回だけ投稿し、すぐ後の 2 回目は投稿しない
 import argparse, contextlib, io, os
 t.pr_facts = lambda repo, number, cache: facts(threads=[lead_thread()])
+t.save_state(waited(facts(threads=[lead_thread()]), 90, t.load_state()))
 def notify():
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -242,7 +282,7 @@ if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args
             f"{MENTION} 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
             "- o/r#7 https://github.com/o/r/pull/7（作成者 wwwyo）",
             "- 待っているもの: 未解消の thread 1 件",
-            "- 実装者が対応するまで merge できない。1 時間動いていない"]):
+            "- 実装者が対応するまで merge できない。待ちが始まってから 1 時間、PR も動いていない"]):
     sys.exit(f"FAIL board post: {post}")
 # owner-merge は Board の repo の channel にオーナーを mention して投稿し、(PR, head) ごとに 1 回だけ。
 # merge・close されたらその投稿の thread に reply する。Orca の item（orchestration）は使わない
