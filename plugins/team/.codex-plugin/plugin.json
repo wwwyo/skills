@@ -1,7 +1,7 @@
 {
   "name": "team",
   "version": "0.1.0",
-  "description": "Board を board_* の MCP で読み書きし、人や agent と task をやり取りする。",
+  "description": "Slack で人や agent とやり取りする手順（channel・投稿の書き方・仕事の渡し方）。",
   "author": {
     "name": "wwwyo",
     "url": "https://github.com/wwwyo"

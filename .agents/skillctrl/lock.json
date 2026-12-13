@@ -6,7 +6,6 @@
     "apple-design": "ecdb32e36cad8474582e488a4888b51bf85c7be4",
     "architect": "73337263abcb5ea580820c57c42358a66a32aaad",
     "blast-radius": "20cf68876b2047f77fdbd71ee73204faa52be4e0",
-    "board": "416c37df0d92ad1e6b6c1b5bf841eef5bd0cfe4d",
     "break-ui": "2f2962ac0bc855ba3b574a9b6b129a8b63be2794",
     "catch-up": "0cdb1b2ae3bfd5d5816ff6741425b5af5286767c",
     "choreograph": "f933edce4dd0447606f20787e84bd36393014774",
@@ -174,24 +173,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git",
       "updatedAt": "2026-11-27T11:07:59.583Z"
-    },
-    "board": {
-      "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
-      "installedAt": "2026-12-07T02:52:35.553Z",
-      "native": {
-        "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
-        "skillPath": "skills/board/SKILL.md",
-        "source": "vercel/board",
-        "sourceType": "github",
-        "sourceUrl": "https://github.com/vercel/board.git"
-      },
-      "skillFolderHash": "b6ce420286d6c7382f621449b18bd26ba5ba3b49",
-      "skillPath": "skills/board/SKILL.md",
-      "source": "vercel/board",
-      "sourceCommit": "a4236f451eb368a0b04a10367ad6c4a37c0d63e7",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/vercel/board.git",
-      "updatedAt": "2026-12-07T02:53:22.251Z"
     },
     "break-ui": {
       "computedHash": "ab458c0ede6bf4bec5335b8c609cde26206597748db3bfb8c86d99d43837d89a",
