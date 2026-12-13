@@ -6,11 +6,11 @@
     "apple-design": "e4772393921173f3f2b1c05b75d5f9bf4f825030",
     "architect": "73337263abcb5ea580820c57c42358a66a32aaad",
     "blast-radius": "20cf68876b2047f77fdbd71ee73204faa52be4e0",
-    "board": "5f4a18ac7bbeaaea90ae7b083c4c79e9afebe7db",
+    "board": "31b43c883e9a15738103e74249352bbe4f6200ee",
     "break-ui": "c3e19bdd0140f1f7be4f87f46d488778ee9fdd22",
     "catch-up": "0cdb1b2ae3bfd5d5816ff6741425b5af5286767c",
     "choreograph": "16f9fc84d18336850c0e0e30530b16a906add575",
-    "cloudflare": "111b0764401aac414bedd31b63a00cac2e6b8f14",
+    "cloudflare": "bfe1f3dec3bdba4031cc774d73534fe44c828a21",
     "create-formal-verification-skill": "47933cce812c80ba3715d45523c106de33bff467",
     "create-verification-skill": "8ccd25a46eb2c1f0e0fc353cc4d416fb676f78a4",
     "domain-modeling": "1eb1a9bf63e803889846954ecc9794107789b0e2",
@@ -314,6 +314,26 @@
       "sourceUrl": "https://github.com/cursor/plugins.git",
       "updatedAt": "2026-11-27T11:07:59.604Z"
     },
+    "domain-modeling": {
+      "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369",
+      "installedAt": "2026-09-12T07:00:14.861Z",
+      "native": {
+        "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369",
+        "pluginName": "mattpocock-skills",
+        "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+        "source": "mattpocock/skills",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/mattpocock/skills.git"
+      },
+      "pluginName": "mattpocock-skills",
+      "skillFolderHash": "ea30ee454ba264543dbe40737973b1a5afb9f0e6",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceCommit": "5beb35b040e3de97e54fa9e386d7e42d15c295c2",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/mattpocock/skills.git",
+      "updatedAt": "2026-10-25T04:02:57.630Z"
+    },
     "e2e": {
       "computedHash": "4b75d5226df7204f6687a43d7befa5103721f33f46da6843e0da908b9c354988",
       "installedAt": "2026-12-13T08:24:39.172Z",
@@ -385,6 +405,24 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git",
       "updatedAt": "2026-12-13T08:24:39.193Z"
+    },
+    "gestures": {
+      "computedHash": "ae5942f635cf231c0be31025eb8b568da362c9704e9a1cf85350ea5f2be499d8",
+      "installedAt": "2026-11-15T05:22:19.020Z",
+      "native": {
+        "computedHash": "ae5942f635cf231c0be31025eb8b568da362c9704e9a1cf85350ea5f2be499d8",
+        "skillPath": "skills/gestures/SKILL.md",
+        "source": "emilkowalski/skills",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/emilkowalski/skills.git"
+      },
+      "skillFolderHash": "759639ab6e4ad2a8578dbf3a4d8cae7a43ecc64f",
+      "skillPath": "skills/gestures/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceCommit": "0f2e23b32bb1265e84cff8d3e75785fec953fb1b",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/emilkowalski/skills.git",
+      "updatedAt": "2026-11-15T05:22:19.020Z"
     },
     "grill-with-docs": {
       "installedAt": "2026-09-12T06:59:34.897Z",
@@ -1384,6 +1422,24 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git",
       "updatedAt": "2026-11-27T11:07:59.877Z"
+    },
+    "unslop": {
+      "computedHash": "9a185defd7c852782c0c8d9b5445e8c62742a1c8148b0aae6e06c57c84547bed",
+      "installedAt": "2026-11-11T07:09:55.561Z",
+      "native": {
+        "computedHash": "9a185defd7c852782c0c8d9b5445e8c62742a1c8148b0aae6e06c57c84547bed",
+        "skillPath": "skills/unslop/SKILL.md",
+        "source": "heydamir/unslop",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/heydamir/unslop.git"
+      },
+      "skillFolderHash": "4cdf499cc970935529847a374846b3cb336e4c63",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
+      "sourceCommit": "620163eedb3529d9cd23a3994ed8d287d06f760d",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/heydamir/unslop.git",
+      "updatedAt": "2026-11-22T00:03:54.344Z"
     },
     "unslop-writing": {
       "computedHash": "9bace43ba8cc2c76bfd18ce3f508381f490013cac2116d747553cfcd5cb44c88",

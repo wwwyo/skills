@@ -19,11 +19,15 @@ fake = os.environ["FAKE"]
 args = sys.argv[1:]
 if args[:2] == ["pr", "view"]:
     st = os.path.join(fake, "pr_state")
-    print(json.dumps({"number": 7, "isDraft": False,
+    print(json.dumps({"number": 7, "isDraft": False, "url": "https://github.com/o/r/pull/7",
+                      "title": "レビュアーの thread を返信だけにする",
                       "state": open(st).read().strip() if os.path.exists(st) else "OPEN",
                       "mergeable": "MERGEABLE", "headRefOid": "h2" * 20}))
 elif args[:2] == ["pr", "comment"]:
     open(os.path.join(fake, "comments"), "a").write(args[args.index("--body") + 1] + "\n")
+elif args[:2] == ["pr", "merge"]:
+    open(os.path.join(fake, "merged"), "a").write(" ".join(args) + "\n")
+    open(os.path.join(fake, "pr_state"), "w").write("MERGED")
 elif args[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "nodes": [], "pageInfo": {"hasNextPage": False}}}}}}))
@@ -32,12 +36,21 @@ else:
 PY
 chmod +x "$work/bin/gh"
 
-# 偽の vercel: board post の引数と stdin の本文を $FAKE/board に追記する
+# 偽の vercel: board post の引数と stdin の本文を $FAKE/board に追記し、--json なら message の id を返す
 cat >"$work/bin/vercel" <<'PY'
 #!/usr/bin/env python3
 import json, os, sys
-open(os.path.join(os.environ["FAKE"], "board"), "a").write(
+if sys.argv[1:3] == ["board", "read"]:
+    print(open(os.path.join(os.environ["FAKE"], "thread.json")).read())
+    sys.exit(0)
+path = os.path.join(os.environ["FAKE"], "board")
+n = len(open(path).read().splitlines()) + 1 if os.path.exists(path) else 1
+open(path, "a").write(
     json.dumps({"args": sys.argv[1:], "text": sys.stdin.read()}, ensure_ascii=False) + "\n")
+if "--json" in sys.argv:
+    no_id = os.path.exists(os.path.join(os.environ["FAKE"], "no_id"))
+    print(json.dumps({"outcome": "posted"} if no_id else
+                     {"message": {"id": f"msg_{n}"}, "outcome": "posted"}))
 PY
 chmod +x "$work/bin/vercel"
 
@@ -60,6 +73,9 @@ spec.loader.exec_module(t)
 
 H, OLD = "h1" * 20, "h0" * 20
 REPO, N = "o/r", 7
+TITLE = "レビュアーの thread を返信だけにする"
+# Board の mention はオーナーの principal で書く（handle は変わると mention にならない）
+MENTION = "@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY]"
 now = t._now()
 
 def iso(delta_min):
@@ -83,7 +99,7 @@ def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo",
                      "reviewDecision": "", "statusCheckRollup": [],
                      "reviews": [], "comments": [], "commits": [],
                      "updatedAt": iso(updated), "createdAt": iso(-180),
-                     "url": "https://github.com/o/r/pull/7", "title": "x"},
+                     "url": "https://github.com/o/r/pull/7", "title": TITLE},
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
 
@@ -104,6 +120,19 @@ def decide(f, state=None):
                                   state if state is not None else {})
     a = entry["actions"][0]
     return a["type"], a.get("reason", "")
+
+# Orca の bot が動かしている worker（`orca bot work list` の item）。既定は誰も動いていない
+WORKERS = []
+real_bot_workers = t.bot_workers.__wrapped__
+t.bot_workers = lambda: WORKERS
+
+def waited(f, minutes, state=None):
+    """f の待ちを見回りが minutes 分前から見ていた state を返す。"""
+    items = t.dispatch_items(REPO, N, f)
+    token = t.notify_token(H, items, t.author_waits(f["view"], items, f["required"]))
+    st = state if state is not None else {}
+    st.setdefault("author_waits", {})[t.pr_key(REPO, N)] = {"token": token, "since": iso(-minutes)}
+    return st
 
 def check(name, got, want_type, want_reason=""):
     typ, reason = got
@@ -137,18 +166,72 @@ cr["view"]["reviews"] = [{"author": {"login": "someone"}, "state": "CHANGES_REQU
 waits = t.author_waits(cr["view"], t.dispatch_items(REPO, N, cr), [])
 if any("thread" in w for w in waits) or "変更依頼のレビュー" not in waits:
     sys.exit(f"FAIL waits for a changes-requested review: {waits}")
-# bot 以外の PR は直さない。対応待ちで 1 時間止まったら Board で知らせる
-check("open thread, quiet 1h", decide(facts(threads=[lead_thread()])), "notify")
-check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20)),
+# bot 以外の PR は直さない。待ちが始まってから 1 時間、PR も動かなかったら Board で知らせる
+f = facts(threads=[lead_thread()])
+check("open thread, quiet 1h", decide(f, waited(f, 90)), "notify")
+check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20), waited(f, 90)),
       "hold", "実装者の対応待ち")
-check("conflict, quiet 1h", decide(facts(mergeable="CONFLICTING")), "notify")
+f = facts(mergeable="CONFLICTING")
+check("conflict, quiet 1h", decide(f, waited(f, 90)), "notify")
+# PR は 1 時間以上動いていなくても、競合が起きたのが 2 分前なら知らせない
+check("conflict appeared 2 min ago", decide(f, waited(f, 2)), "hold", "待ちが始まって 2 分")
+# 初めて見た待ちは、見た時刻を state に残してから測り始める
+st = {}
+check("first seen wait", decide(f, st), "hold", "待ちが始まって 0 分")
+if st.get("author_waits", {}).get(t.pr_key(REPO, N), {}).get("since") is None:
+    sys.exit(f"FAIL first seen wait not recorded: {st}")
+check("first seen wait, next tick", decide(f, st), "hold", "待ちが始まって 0 分")
+# 前から thread を待っていても、競合が新しく出たら時計をやり直す
+f_old = facts(threads=[lead_thread()])
+f_new = facts(threads=[lead_thread()], mergeable="CONFLICTING")
+check("conflict added to an old wait", decide(f_new, waited(f_old, 90)), "hold", "待ちが始まって 0 分")
+# PR が動いている間に始まった待ちも、その時刻から測る（PR が静かになってから測り始めない）
+st = {}
+check("wait seen while PR active", decide(facts(mergeable="CONFLICTING", updated=-5), st),
+      "hold", "実装者の対応待ち")
+if st.get("author_waits", {}).get(t.pr_key(REPO, N), {}).get("since") is None:
+    sys.exit(f"FAIL wait seen while PR active not recorded: {st}")
+# Lead の worker がこの PR を直している間は知らせない。PR の link が無くても title の参照で見る
+for name, w in [
+        ("pr link", {"state": "working", "dispatchId": "ctx_1", "pr": {"url": "https://github.com/o/r/pull/7"},
+                     "title": "直す"}),
+        ("title url", {"state": "working", "dispatchId": "ctx_1", "pr": None,
+                       "title": "core:mode から始める。o/r#7（https://github.com/o/r/pull/7、boa..."}),
+        ("title ref", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"})]:
+    WORKERS[:] = [w]
+    check(f"Lead worker fixing ({name})", decide(f, waited(f, 90)), "hold", "ctx_1")
+for name, w in [
+        ("completed", {"state": "completed", "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"}),
+        ("other PR", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "r#70 の競合を解く"}),
+        ("other repo", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "x/r#7 の競合を解く"}),
+        ("idle", {"state": "working", "idle": True, "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"})]:
+    WORKERS[:] = [w]
+    check(f"no Lead worker ({name})", decide(f, waited(f, 90)), "notify")
+def orca_down():
+    raise t.ApiError("orca bot list failed(1)")
+t.bot_workers = orca_down
+check("Orca unreadable", decide(f, waited(f, 90)), "hold", "確かめられない")
+t.bot_workers = lambda: WORKERS
+WORKERS[:] = []
+# bot ごとの work list が読めないときは、その bot だけ飛ばす
+def fake_orca(args, timeout=120):
+    if args[:2] == ["bot", "list"]:
+        return {"bots": [{"name": "Remote"}, {"name": "Lead"}]}
+    if args[-1] == "Remote":
+        raise t.ApiError("orca bot work: not found")
+    return {"items": [{"state": "working", "dispatchId": "ctx_2", "title": "r#7 の競合を解く"}]}
+real_orca_json, t.orca_json = t.orca_json, fake_orca
+got = real_bot_workers()
+t.orca_json = real_orca_json
+if [w["dispatchId"] for w in got] != ["ctx_2"]:
+    sys.exit(f"FAIL bot_workers with an unreadable bot: {got}")
 f = facts(threads=[lead_thread()])
 items = t.dispatch_items(REPO, N, f)
 token = t.notify_token(H, items, t.author_waits(f["view"], items, []))
 notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10)}}}
-check("already notified", decide(f, notified), "hold", "通知済み")
-check("new thread after notice",
-      decide(facts(threads=[lead_thread(), dict(lead_thread(), id="T2")]), notified), "notify")
+check("already notified", decide(f, waited(f, 90, notified)), "hold", "通知済み")
+f2 = facts(threads=[lead_thread(), dict(lead_thread(), id="T2")])
+check("new thread after notice", decide(f2, waited(f2, 90, notified)), "notify")
 check("bot PR is fixed by dispatch",
       decide(facts(threads=[lead_thread()], author="dependabot[bot]")), "dispatch")
 check("author replied to a CodeRabbit thread",
@@ -182,11 +265,12 @@ ok, reasons = t.hard_gate(facts(files=hp), review=t.load_review(REPO, N))
 if ok or not any(r.startswith("lane=hold: ") for r in reasons):
     sys.exit(f"FAIL hard gate passed an always-hold PR: {reasons}")
 asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}}
-check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "依頼済み")
+check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "投稿済み")
 check("always-hold path, owner asked for an old head",
       decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": OLD}}}),
       "owner-merge")
-check("always-hold path, conflict", decide(facts(files=hp, mergeable="CONFLICTING")), "notify")
+fc = facts(files=hp, mergeable="CONFLICTING")
+check("always-hold path, conflict", decide(fc, waited(fc, 90)), "notify")
 review(sha=OLD)
 check("draft", decide(facts(draft=True)), "hold", "draft")
 
@@ -205,6 +289,7 @@ if ok:
 # notify は Board に 1 回だけ投稿し、すぐ後の 2 回目は投稿しない
 import argparse, contextlib, io, os
 t.pr_facts = lambda repo, number, cache: facts(threads=[lead_thread()])
+t.save_state(waited(facts(threads=[lead_thread()]), 90, t.load_state()))
 def notify():
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -222,47 +307,120 @@ if len(posts) != 1:
 post = json.loads(posts[0])
 if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
         or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
-        or not post["text"].startswith("@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY] ") or "未解消の thread 1 件" not in post["text"]:
+        or post["text"] != "\n".join([
+            f"{MENTION} 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
+            "- o/r#7 https://github.com/o/r/pull/7（作成者 wwwyo）",
+            "- 待っているもの: 未解消の thread 1 件",
+            "- 実装者が対応するまで merge できない。待ちが始まってから 1 時間、PR も動いていない"]):
     sys.exit(f"FAIL board post: {post}")
-# owner-merge は Lead に merge 待ちの item を頼み、(PR, head) ごとに 1 回だけ。閉じた PR は閉じるよう頼む
-t.ORCA = os.path.join(os.environ["FAKE"], "bin", "orca")
+# owner-merge は Board の repo の channel にオーナーを mention して投稿し、(PR, head) ごとに 1 回だけ。
+# merge・close されたらその投稿の thread に reply する。Orca の item（orchestration）は使わない
 review()
 t.pr_facts = lambda repo, number, cache: facts(files=["src/auth/login.py"])
+board = os.path.join(os.environ["FAKE"], "board")
+os.remove(board)
 def run(fn):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         fn(argparse.Namespace(repo=REPO, number=N))
     return json.loads(out.getvalue())
-def sends():
-    calls = [json.loads(x) for x in open(os.path.join(os.environ["FAKE"], "orca"))]
-    return [c for c in calls if c[:2] == ["orchestration", "send"]]
+def board_posts():
+    return [json.loads(x) for x in open(board)] if os.path.exists(board) else []
 d = run(t._cmd_owner_merge)
-if d.get("asked") is not True:
+if d.get("asked") is not True or d.get("message") != "msg_1":
     sys.exit(f"FAIL owner-merge: {d}")
 d = run(t._cmd_owner_merge)
-if d.get("asked") is not False or "依頼済み" not in d["reason"]:
+if d.get("asked") is not False or "投稿済み" not in d["reason"]:
     sys.exit(f"FAIL second owner-merge: {d}")
-sent = sends()
-if len(sent) != 1 or sent[0][2:6] != ["--to", "bot:Lead", "--type", "handoff"] \
-        or "needs-you" not in sent[0][sent[0].index("--body") + 1]:
-    sys.exit(f"FAIL owner-merge handoff: {sent}")
+posts = board_posts()
+post = posts[0] if posts else {}
+args = post.get("args", [])
+if len(posts) != 1 or args[:3] != ["board", "post", "wwwyo/me"] \
+        or args[args.index("--as") + 1] != "lead" \
+        or args[args.index("--scope") + 1] != t.BOARD_SCOPE \
+        or args[args.index("--idempotency-key") + 1] != f"owner-merge:{REPO}#{N}:{H}" \
+        or post["text"] != "\n".join([
+            f"{MENTION} 【相談】{TITLE} PR の merge 判断",
+            "- o/r#7 https://github.com/o/r/pull/7",
+            f"- Lead の LGTM: {H[:7]}",
+            "- CI green・未解消の thread 0・conflict なし",
+            "- 見回りが merge しない path を触るので、見回りは merge しない",
+            "- Board のこの thread に「merge して」と返せば Lead が merge する"
+            "（Slack からの返信は本人と確認できないため数えない）"]):
+    sys.exit(f"FAIL owner-merge post: {posts}")
+if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "msg_1":
+    sys.exit(f"FAIL owner-merge state: {t.load_state()}")
+if os.path.exists(os.path.join(os.environ["FAKE"], "orca")):
+    sys.exit("FAIL owner-merge used orca")
 t.pr_facts = lambda repo, number, cache: facts()
 t.save_state({})
 d = run(t._cmd_owner_merge)
 if d.get("asked") is not False:
     sys.exit(f"FAIL owner-merge on a review lane PR: {d}")
-t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}})
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                                  "message": "msg_9"}}})
 d = run(t._cmd_owner_merge_done)
 if d.get("done") is not False or "open" not in d["reason"]:
     sys.exit(f"FAIL owner-merge-done while open: {d}")
 open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
-sent = sends()
-if d.get("done") is not True or len(sent) != 2 or "done" not in sent[1][sent[1].index("--body") + 1] \
+react = board_posts()[-1]
+if d.get("done") is not True or react["args"][:4] != ["board", "react", "msg_9", "white_check_mark"] \
+        or react["args"][react["args"].index("--as") + 1] != "lead" \
+        or any(p["args"][1] == "post" for p in board_posts()[1:]) \
         or t.load_state().get("owner_merge"):
-    sys.exit(f"FAIL owner-merge-done: {d} {sent}")
+    sys.exit(f"FAIL owner-merge-done: {d} {board_posts()}")
+# 投稿の id が無い entry は、何の話か分からない投稿をせずに state だけ落とす
+before = len(board_posts())
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}})
+d = run(t._cmd_owner_merge_done)
+if d.get("done") is not True or len(board_posts()) != before or t.load_state().get("owner_merge"):
+    sys.exit(f"FAIL owner-merge-done without a message: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
-for repo, channel in (("fudoki-hensansitu/x", "fudoki-hensansitu/home"),
+# オーナーが Board で「merge して」と返したら、Lead は merge --owner-approved <返答の id> で merge する。
+# 返答が merge 待ちの投稿の thread にあるオーナーの message で、聞いた head が今の head のときだけ lane=hold を外す
+OWNER = t.OWNER_BOARD_AUTHORS[0]
+def thread(replies):
+    open(os.path.join(os.environ["FAKE"], "thread.json"), "w").write(json.dumps({
+        "message": {"id": "msg_1", "author": {"id": "u+lead"}},
+        "replies": [{"id": i, "author": {"id": a}} for i, a in replies]}))
+def merge(owner_approved=None):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        t._cmd_merge(argparse.Namespace(repo=REPO, number=N, via="lane", sha=H,
+                                        owner_approved=owner_approved))
+    return json.loads(out.getvalue())
+def asked_at(sha):
+    t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": sha,
+                                                      "message": "msg_1"}}})
+def blocked(name, d, want):
+    if d["merged"] or not any(want in r for r in d["blocked"]):
+        sys.exit(f"FAIL {name}: {d}")
+merged = os.path.join(os.environ["FAKE"], "merged")
+t.pr_facts = lambda repo, number, cache: facts(files=hp)
+SLACK = "vercel:project:prj_lB4TxxDLWLjxVDZyxZ1tsW8xiryo:production+slack:user:U09M56H5NE7"
+thread([("msg_2", OWNER), ("msg_3", "u+lead"), ("msg_4", SLACK)])
+asked_at(H)
+blocked("merge of an always-hold PR without approval", merge(), "lane=hold: ")
+blocked("approval by someone other than the owner", merge("msg_3"), "オーナーの返答ではない")
+blocked("approval not in the thread", merge("msg_9"), "オーナーの返答ではない")
+blocked("approval synced from Slack", merge("msg_4"), "オーナーの返答ではない")
+t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
+blocked("owner-approved merge skipped the other gates", merge("msg_2"), "unaddressed")
+t.pr_facts = lambda repo, number, cache: facts(files=hp)
+asked_at(OLD)
+blocked("owner-approved merge for another head", merge("msg_2"), "オーナーに聞いた head")
+if os.path.exists(merged):
+    sys.exit("FAIL blocked merges called gh pr merge")
+asked_at(H)
+d = merge("msg_2")
+if d["merged"] is not True or f"--match-head-commit {H}" not in open(merged).read():
+    sys.exit(f"FAIL owner-approved merge: {d}")
+os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
+for repo, channel in (("fudoki-hensansitu/fudoki", "fudoki-hensansitu/home"),
+                      ("fudoki-hensansitu/prototype", "fudoki-hensansitu/home"),
+                      ("fudoki-hensansitu/auth", "fudoki-hensansitu/home"),
+                      ("fudoki-hensansitu/home", "fudoki-hensansitu/home"),
                       ("wwwyo/jarvish", "wwwyo/jarvis"), ("wwwyo/apps", "wwwyo/me")):
     if t.board_channel(repo) != channel:
         sys.exit(f"FAIL board channel {repo}: {t.board_channel(repo)}")
