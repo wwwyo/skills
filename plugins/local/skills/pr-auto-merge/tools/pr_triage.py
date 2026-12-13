@@ -1591,8 +1591,9 @@ def build_dispatch_message(repo, pr, items, review=None):
         "",
         "まず各指摘が妥当かを判断し、すべての thread に返答してください"
         "（直した・見送る理由）。返答の無い thread は未解消として merge を止めます。"
+        "直した thread は返答して自分で resolve してよい。見送るとき、"
         "Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と"
-        "CodeRabbit 等の bot の thread は自分で resolve せず、Lead の再レビューを待つ。"
+        "CodeRabbit 等の bot の thread を見送るときは自分で resolve せず、Lead の再レビューを待つ。"
         "人が始めた thread はその人が resolve する。merge はこちらで行うので不要です。",
         "",
         "push 後は CI を監視し、指摘対応が終わったら draft なら ready にしてください。"
@@ -2726,13 +2727,15 @@ def _comment_is_bot(c):
     return a.get("__typename") == "Bot" or a.get("login") in LEAD_LOGINS or _is_bot(a)
 
 
-def lead_threads(threads):
-    """Lead が resolve を受け持つ未解消の thread: Lead か review bot
-    （CodeRabbit 等）が始めたもの。人が始めた thread はその人が resolve する。"""
+def lead_threads(threads, resolved=False):
+    """Lead が受け持つ thread: Lead か review bot（CodeRabbit 等）が始めたもの。
+    resolved=False で未解消のもの、True で resolve 済みのもの（再レビューで直ったかを
+    確かめ直す）。人が始めた thread はその人が resolve する。"""
     out = []
     for t in threads:
         cs = ((t.get("comments") or {}).get("nodes")) or []
-        if t.get("isResolved") or not cs or not _comment_is_bot(cs[0]):
+        if bool(t.get("isResolved")) != resolved or not cs \
+                or not _comment_is_bot(cs[0]):
             continue
         out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
                     "line": cs[0].get("line"),
@@ -2814,7 +2817,8 @@ def _cmd_review_start(a):
           "draft": bool(v.get("isDraft")),
           "previous": {k: rec.get(k) for k in ("sha", "verdict", "at")}
           if rec.get("sha") else None,
-          "replied": replied, "threads": mine})
+          "replied": replied, "threads": mine,
+          "resolved": lead_threads(threads, resolved=True)})
 
 
 def _require_claim(rec, claim_id):
