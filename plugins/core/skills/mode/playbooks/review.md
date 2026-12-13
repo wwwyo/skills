@@ -4,7 +4,7 @@
 
 Review triage (`../references/review-triage.md`) is the other direction: it handles comments a PR received. This playbook writes them.
 
-1. **Pin the head and read in order.** Record the head SHA and judge only that content. Read the whole diff first, then the callers, the tests, and anything the diff reaches indirectly, then the repository's AGENTS.md and CLAUDE.md. A claim in the PR body is something to check, not evidence. On a re-review, check every earlier finding against the head, resolved threads included, and raise again any that is not fixed.
+1. **Pin the head and read in order.** Record the head SHA and judge only that content. Read the whole diff first, then the callers, the tests, and anything the diff reaches indirectly, then the repository's AGENTS.md and CLAUDE.md. A claim in the PR body is something to check, not evidence. On a re-review, check every earlier finding against the head, resolved threads included, and raise again any that is not fixed. Resolve a thread the author left open once the head confirms its fix.
 2. **Apply the lenses that fit the diff.** Read the leaf skill for each principle you apply, at `../../<name>/SKILL.md` from this file.
    - Behavior change and edge cases: **principle-fix-root-causes** (is a guard covering a state that should not exist?), **principle-boundary-discipline**, **principle-model-the-domain**.
    - Size and shape: **principle-laziness-protocol**, **principle-subtract-before-you-add**, **principle-minimize-reader-load**. A change bigger than its goal, or a new layer with one caller, is a finding only when you can name its cost: code a reader must trace, a branch that can drift, or work a later change has to undo.

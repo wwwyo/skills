@@ -27,7 +27,7 @@ merge は author session で発行せず、修正後の次 tick で script に�
   または他の session が head を更新した場合は push せず再確認する。
   通常 push を使い、他の変更を上書きする force push はしない。
 - レビューの thread には、nit を含めてすべて返答する（直した・見送る理由）。返答の無い
-  thread は未解消として merge を止める。直した thread は返答して自分で resolve してよい。見送るとき、
+  thread は未解消として merge を止める。直した thread は返答して自分で resolve する。見送るとき、
   Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と CodeRabbit 等の
   bot の thread を見送るときは自分で resolve せず、Lead の再レビューを待つ（Lead が返答を見て resolve するか、認めない理由を再レビューの本文に書く）。
   人が始めた thread はその人が resolve する。dispatch の文面に Lead の最新のレビューが付いていれば、

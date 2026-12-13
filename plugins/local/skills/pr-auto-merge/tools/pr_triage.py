@@ -1591,7 +1591,7 @@ def build_dispatch_message(repo, pr, items, review=None):
         "",
         "まず各指摘が妥当かを判断し、すべての thread に返答してください"
         "（直した・見送る理由）。返答の無い thread は未解消として merge を止めます。"
-        "直した thread は返答して自分で resolve してよい。見送るとき、"
+        "直した thread は返答して自分で resolve する。見送るとき、"
         "Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と"
         "CodeRabbit 等の bot の thread を見送るときは自分で resolve せず、Lead の再レビューを待つ。"
         "人が始めた thread はその人が resolve する。merge はこちらで行うので不要です。",
