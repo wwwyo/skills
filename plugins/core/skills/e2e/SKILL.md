@@ -1,13 +1,24 @@
 ---
 name: e2e
 description: Agentic end-to-end tests with the e2e runner — setup, browser and mobile flows, agent.act/assert, replay cache, reports, and bug bashes. Use when a project uses e2e, when asked for end-to-end, browser, mobile, or agentic UI tests or a bug bash, or when an e2e run fails.
+metadata:
+  openclaw:
+    homepage: https://e2e.com
+    requires:
+      bins:
+        - node
+        - npx
+    envVars:
+      - name: OPENCODE_API_KEY
+        required: false
+        description: Model key for agent steps when the project's e2e config uses OpenCode Go; other providers read their own key.
 ---
 
 # e2e: agentic end-to-end tests
 
 e2e runs UI and API tests that mix agent instructions (`agent.act`,
 `agent.assert`, `agent.waitFor`, `agent.extract`) with exact actions and
-checks (`screen`, `app`, `browser`, `device`, `request`, `expect`). Engines:
+checks (`screen`, `app`, `context`, `request`, `expect`). Engines:
 `@e2e-dev/web` (browsers), `@e2e-dev/mobile` (iOS/Android),
 `@e2e-dev/desktop` (macOS and Windows, experimental), and `@e2e-dev/electron` (Electron
 apps, experimental).
@@ -42,7 +53,7 @@ examples live at https://github.com/e2e-inc/e2e/tree/main/examples.
 
 導入・モデル設定・telemetry・cache の扱いは
 [OpenCode Go setup](references/opencode-go.md) を先に読む。
-モデルは OpenCode Go の `mimo-v2.6-flash`、キーは mise + age の
+モデルは `OPENCODE_E2E_MODEL`（現在 `mimo-v2.6-flash`）、キーは mise + age の
 `OPENCODE_API_KEY` を使う。[config template](assets/e2e.config.ts) を
 対象アプリに合わせる。Vercel Gateway は明示的に選んだ場合だけ使う。
 
@@ -122,12 +133,16 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
   with `E2E_TELEMETRY_DISABLED=1` until the environment setting is active.
   Commands in upstream topics illustrate APIs; apply the local setup rules to
   installation, providers, and process startup. Config and
-  test files are ESM (`export default { ... } satisfies E2EConfig`); `targets`
-  is required.
-- **Imports:** import `test`, `describe`, hooks, `expect`, `credentials`, and
-  `secrets` from `e2e`; import `test`, `describe`, and hooks from
-  `@e2e-dev/web`, `@e2e-dev/mobile`, or `@e2e-dev/desktop` when using their
-  engine fixture.
+  test files are ESM (`export default defineConfig({ ... })` or
+  `export default { ... } satisfies E2EConfig`); `targets` is required.
+- **Imports:** import `expect`, `credentials`, and `secrets` from `e2e`. When
+  the project has a typed `tests/e2e-fixtures.ts` (`createTest(config)`), import
+  `test`, `describe`, and hooks from it; otherwise import them from `e2e`, or
+  from `@e2e-dev/web`, `@e2e-dev/mobile`, `@e2e-dev/electron`, or
+  `@e2e-dev/desktop` when using what their engine adds to `context`, flat
+  (`context.cookies()`, `context.setLocale()`, `context.closeApp()`). The
+  `browser`, `device`, `desktop`, and `electron` fixtures are deprecated:
+  write `context`.
 - **Secrets:** never put secrets in test code. Declare them under
   `credentials` or `secrets` and pass `credentials.user(name).password` or
   `secrets.get(name)` only to `fill()` or `agent.act` `params`.

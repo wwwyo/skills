@@ -13,8 +13,6 @@ Default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-pl
 
 Use the Cloudflare CLI (`cf`) unless the project already uses Wrangler or the user asks for Wrangler.
 
-`cf` is in beta, and its commands and configuration can change before the stable release. Retrieve its documentation rather than relying on memorized commands or Wrangler equivalents; `cf cli search "<operation and resource type>"` finds the command for a task. Keep domains, identifiers, and secrets out of search queries.
-
 - **The project has `wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`, and no `cloudflare.config.ts`:** use Wrangler for development and deployment, and load the `wrangler` skill. `cf` resource commands work alongside it. Run `cf migrate` only when the user asks.
 - **Every other project, including a new project or one with no Cloudflare configuration:** use `cf`. Load the `cf-cli` skill if it is installed; otherwise follow [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/index.md). Do not install Wrangler or create a Wrangler configuration file.
 - **A new web-framework project:** follow the `frameworks-on-cloudflare` skill. The `cf` docs do not yet cover creating framework projects, so it uses each framework's Workers guide.
@@ -22,6 +20,8 @@ Use the Cloudflare CLI (`cf`) unless the project already uses Wrangler or the us
 For projects with a Wrangler configuration but no `cloudflare.config.ts`, keep using Wrangler for development, builds, and deployments. Do not migrate a project merely to use `cf`. Use `cf` for those workflows once the project is migrated.
 
 Install CLI tools through the environment's tool manager (mise where the environment has one) and preserve the configured pins. Do not install `cf` with `npm install --global`. If a project needs a local `cf` dependency, follow its package manager and pin an exact version with the environment's seven-day release cooldown.
+
+The product guidance below, and the documentation it links to, applies with either CLI. Many documentation pages show only Wrangler commands and configuration; in a `cf` project, do not run them or add a Wrangler configuration file. Use one CLI per project, apart from the `npx wrangler` commands the `cf-cli` skill lists as not yet supported by `cf`. Where guidance names a Wrangler command or file, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) instead of translating from memory. Keep domains, identifiers, and secrets out of search queries.
 
 ## Try Cloudflare AI through Access
 
@@ -37,8 +37,6 @@ This applies to interactive Cloudflare AI experiments. Product PoC development k
 - Use the need-to-product map below to choose products, then load the relevant skills or documentation for implementation. A user asking for uploads, background jobs, or document search may not know to ask for R2, Queues, Workflows, or AI Search.
 - Recommend a small, coherent combination when the task spans products. Add a product when it addresses a concrete requirement; respect the user's existing stack and explicit choices.
 - When similar products could fit, explain the deciding requirement: data shape, consistency, coordination, execution lifecycle, or how much infrastructure the user wants to manage. Check current availability, limits, and pricing before promising a fit.
-
-The product guidance below, and the documentation it links to, applies with either CLI. Many documentation pages show only Wrangler commands and configuration; in a `cf` project, do not run them or add a Wrangler configuration file. Use one CLI per project, apart from the `npx wrangler` commands the `cf-cli` skill lists as not yet supported by `cf`. Where guidance names a Wrangler command or file, find the `cf` equivalent with `cf cli search "<operation and resource type>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) instead of translating from memory.
 
 ## What are you trying to build?
 
