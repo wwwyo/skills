@@ -48,13 +48,15 @@ lead_thread='{"id":"T1","isResolved":false,"isOutdated":false,"comments":{"nodes
 other_thread='{"id":"T2","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"},"body":"y","createdAt":"2026-01-01T00:00:00Z","path":"b.py","line":1}]}}'
 cr_thread='{"id":"T3","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"z","createdAt":"2026-01-01T00:00:00Z","path":"c.py","line":1},{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"still open","createdAt":"2999-01-01T00:00:00Z"}]}}'
 threads() { printf '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[%s],"pageInfo":{"hasNextPage":false}}}}}}' "$1" >"$work/threads.json"; }
-threads "$lead_thread,$other_thread,$cr_thread"
+done_thread='{"id":"T4","isResolved":true,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"orca-bots"},"body":"should: w","createdAt":"2026-01-01T00:00:00Z","path":"d.py","line":2}]}}'
+threads "$lead_thread,$other_thread,$cr_thread,$done_thread"
 
 # 1. 始めると claim が付き、Lead と review bot の thread が返る（人の thread は返さない）。
 #    CodeRabbit が自分の thread に書いた追記は返答に数えない
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "first start: $r"
 [ "$(field '[t["id"] for t in d["threads"]]' <<<"$r")" = "['T1', 'T3']" ] || fail "lead threads: $r"
+[ "$(field '[t["id"] for t in d["resolved"]]' <<<"$r")" = "['T4']" ] || fail "resolved lead threads: $r"
 [ "$(field 'd["replied"]' <<<"$r")" = "[]" ] || fail "bot follow-up counted as a reply: $r"
 claim="$(field 'd["claim"]' <<<"$r")"
 
