@@ -1535,21 +1535,26 @@ def wait_since(state, repo, num, token, now=None):
 
 @functools.cache
 def bot_workers():
-    """Orca の bot が始めた worker（`orca bot work list` の item）。"""
+    """Orca の bot が始めた worker（`orca bot work list` の item）。読めない bot
+    （paired server の bot など）は飛ばす。bot の一覧を読めなければ ApiError。"""
     out = []
     for bot in orca_json(["bot", "list"]).get("bots") or []:
-        out += orca_json(["bot", "work", "list", "--bot", bot["name"]]).get("items") or []
+        try:
+            out += orca_json(["bot", "work", "list", "--bot", bot["name"]]).get("items") or []
+        except ApiError as e:
+            print(f"pr_triage: skip bot {bot['name']}: {e}", file=sys.stderr)
     return out
 
 
 def pr_worker(workers, repo, num, url):
-    """PR を直している（working の）worker。dispatch の worktree が detached だと pr は空なので、
-    title の PR の URL・`owner/name#N`・`name#N` でも見る。"""
+    """PR を直している worker（working で idle でない）。idle の worker は入力待ちで
+    止まっているので数えない（数えると通知が出ないままになる）。dispatch の worktree が
+    detached だと pr は空なので、title の PR の URL・`owner/name#N`・`name#N` でも見る。"""
     owner, name = repo.split("/", 1)
     ref = re.compile(rf"(?<![\w./-])(?:{re.escape(owner)}/)?{re.escape(name)}#{num}(?!\d)"
                      + (rf"|{re.escape(url)}(?!\d)" if url else ""))
     for w in workers:
-        if w.get("state") != "working":
+        if w.get("state") != "working" or w.get("idle"):
             continue
         if (url and (w.get("pr") or {}).get("url") == url) or ref.search(w.get("title") or ""):
             return w
@@ -1560,10 +1565,10 @@ def notify_decision(state, repo, num, view, token, waits, now=None):
     """通知を出すか。戻り値は plan の action。"""
     now = now or _now()
     why = "実装者の対応待ち（" + "、".join(waits) + "）"
+    waited = int((now - wait_since(state, repo, num, token, now)).total_seconds() // 60)
     quiet = dispatch_quiet_reason(view)
     if quiet:
         return {"type": "hold", "reason": f"{why}: {quiet}"}
-    waited = int((now - wait_since(state, repo, num, token, now)).total_seconds() // 60)
     if waited * 60 < DISPATCH_QUIET_S:
         return {"type": "hold", "reason": f"{why}: 待ちが始まって {waited} 分"}
     sent = (state.get("notified") or {}).get(pr_key(repo, num)) or {}

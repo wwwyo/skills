@@ -103,9 +103,9 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    見回りがその待ち（head と待ち理由の組）を最初に見た時刻で、state の `author_waits` に残す。
    競合や check の失敗は PR を更新しないので、PR の `updatedAt` だけで測ると、base の merge
    直後に起きた競合を「1 時間動いていない」と知らせてしまうため。Lead の worker は
-   `orca bot work list --bot <bot>` の `working` の item で、`pr` の URL か title の PR の URL・
+   `orca bot work list --bot <bot>` の `working` で `idle` でない item で、`pr` の URL か title の PR の URL・
    `owner/name#N`・`name#N` で PR に結びつける（dispatch の worktree が detached だと `pr` は空になる
-   ため）。Orca を読めないときは通知を次 tick に回す。
+   ため）。`idle` の worker は入力待ちで止まっているので数えない。bot の一覧を読めないときは通知を次 tick に回し、work list を読めない bot は飛ばす。
    修正する author session は **references/repair.md** に従い、該当 PR・
    base・失敗ログだけを調べる。executor は dispatch 要否を再判断しない:
 

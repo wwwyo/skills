@@ -123,6 +123,7 @@ def decide(f, state=None):
 
 # Orca の bot が動かしている worker（`orca bot work list` の item）。既定は誰も動いていない
 WORKERS = []
+real_bot_workers = t.bot_workers.__wrapped__
 t.bot_workers = lambda: WORKERS
 
 def waited(f, minutes, state=None):
@@ -180,6 +181,16 @@ check("first seen wait", decide(f, st), "hold", "待ちが始まって 0 分")
 if st.get("author_waits", {}).get(t.pr_key(REPO, N), {}).get("since") is None:
     sys.exit(f"FAIL first seen wait not recorded: {st}")
 check("first seen wait, next tick", decide(f, st), "hold", "待ちが始まって 0 分")
+# 前から thread を待っていても、競合が新しく出たら時計をやり直す
+f_old = facts(threads=[lead_thread()])
+f_new = facts(threads=[lead_thread()], mergeable="CONFLICTING")
+check("conflict added to an old wait", decide(f_new, waited(f_old, 90)), "hold", "待ちが始まって 0 分")
+# PR が動いている間に始まった待ちも、その時刻から測る（PR が静かになってから測り始めない）
+st = {}
+check("wait seen while PR active", decide(facts(mergeable="CONFLICTING", updated=-5), st),
+      "hold", "実装者の対応待ち")
+if st.get("author_waits", {}).get(t.pr_key(REPO, N), {}).get("since") is None:
+    sys.exit(f"FAIL wait seen while PR active not recorded: {st}")
 # Lead の worker がこの PR を直している間は知らせない。PR の link が無くても title の参照で見る
 for name, w in [
         ("pr link", {"state": "working", "dispatchId": "ctx_1", "pr": {"url": "https://github.com/o/r/pull/7"},
@@ -192,7 +203,8 @@ for name, w in [
 for name, w in [
         ("completed", {"state": "completed", "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"}),
         ("other PR", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "r#70 の競合を解く"}),
-        ("other repo", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "x/r#7 の競合を解く"})]:
+        ("other repo", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "x/r#7 の競合を解く"}),
+        ("idle", {"state": "working", "idle": True, "dispatchId": "ctx_1", "pr": None, "title": "r#7 の競合を解く"})]:
     WORKERS[:] = [w]
     check(f"no Lead worker ({name})", decide(f, waited(f, 90)), "notify")
 def orca_down():
@@ -201,6 +213,18 @@ t.bot_workers = orca_down
 check("Orca unreadable", decide(f, waited(f, 90)), "hold", "確かめられない")
 t.bot_workers = lambda: WORKERS
 WORKERS[:] = []
+# bot ごとの work list が読めないときは、その bot だけ飛ばす
+def fake_orca(args, timeout=120):
+    if args[:2] == ["bot", "list"]:
+        return {"bots": [{"name": "Remote"}, {"name": "Lead"}]}
+    if args[-1] == "Remote":
+        raise t.ApiError("orca bot work: not found")
+    return {"items": [{"state": "working", "dispatchId": "ctx_2", "title": "r#7 の競合を解く"}]}
+real_orca_json, t.orca_json = t.orca_json, fake_orca
+got = real_bot_workers()
+t.orca_json = real_orca_json
+if [w["dispatchId"] for w in got] != ["ctx_2"]:
+    sys.exit(f"FAIL bot_workers with an unreadable bot: {got}")
 f = facts(threads=[lead_thread()])
 items = t.dispatch_items(REPO, N, f)
 token = t.notify_token(H, items, t.author_waits(f["view"], items, []))
