@@ -1556,7 +1556,8 @@ def build_owner_merge_message(repo, view, head):
         f"- Lead の LGTM: {head[:7]}",
         "- CI green・未解消の thread 0・conflict なし",
         "- 見回りが merge しない path を触るので、見回りは merge しない",
-        "- 「merge して」と返せば Lead が merge する",
+        "- Board のこの thread に「merge して」と返せば Lead が merge する"
+        "（Slack からの返信は本人と確認できないため数えない）",
     ])
 
 

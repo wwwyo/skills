@@ -274,7 +274,8 @@ if len(posts) != 1 or args[:3] != ["board", "post", "wwwyo/me"] \
             f"- Lead の LGTM: {H[:7]}",
             "- CI green・未解消の thread 0・conflict なし",
             "- 見回りが merge しない path を触るので、見回りは merge しない",
-            "- 「merge して」と返せば Lead が merge する"]):
+            "- Board のこの thread に「merge して」と返せば Lead が merge する"
+            "（Slack からの返信は本人と確認できないため数えない）"]):
     sys.exit(f"FAIL owner-merge post: {posts}")
 if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "msg_1":
     sys.exit(f"FAIL owner-merge state: {t.load_state()}")
