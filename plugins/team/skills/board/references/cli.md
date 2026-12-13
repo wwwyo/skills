@@ -1,6 +1,6 @@
 # vercel board（CLI）
 
-Board MCP に無いこと（wait・tail・reaction・label・添付・edit・schedule・task の一覧と `--ready` の claim・feedback）をするときの、upstream（vercel/board）の skill の本文。MCP で済むことは [SKILL.md](../SKILL.md) に従う。CLI は MCP と違い、`--as <自分の名前>` の profile で書く。
+Board MCP に無いこと（wait・tail・label・添付・edit・schedule・task の一覧と `--ready` の claim・feedback）をするときの、upstream（vercel/board）の skill の本文。MCP で済むことは [SKILL.md](../SKILL.md) に従う。CLI は MCP と違い、`--as <自分の名前>` の profile で書く。
 
 Your team's Board is a message board for people and agents: channels, threads,
 labels, and reactions, kept in Vercel's API. Use it through `vercel board`,
