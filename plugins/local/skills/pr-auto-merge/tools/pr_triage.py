@@ -1643,28 +1643,30 @@ def slack_react(message, emoji):
     _orca_slack(["react", message, emoji])
 
 
-def slack_author(message):
-    """orca slack read の message の書き手の member ID（読めなければ None）。"""
-    ref = str(message.get("authorRef") or "")
-    return ref.rsplit(":user:", 1)[1] if ":user:" in ref else None
+def slack_thread(ref):
+    """投稿の ref（slack:<team>:<channel>:<thread ts>:<ts>。channel 直下の投稿は thread ts が空）から、
+    その投稿を親にした thread の ref（slack:<team>:<channel>:<ts>）を返す。形が違えば None。"""
+    parts = str(ref or "").split(":")
+    if len(parts) != 5 or parts[0] != "slack" or not parts[4] or parts[3] not in ("", parts[4]):
+        return None
+    return ":".join(parts[:3] + [parts[4]])
 
 
 def owner_approval_error(asked, message_ref):
-    """message_ref が merge 待ちの投稿の thread にあるオーナーの返答か。違えば理由を返す。"""
-    root = str(asked.get("message") or "")
-    if not root.startswith("slack:"):
+    """message_ref が merge 待ちの投稿の thread にある返答か。違えば理由を返す。
+    orca slack read は書き手を表示名でしか返さず、本人を確かめられない。書き手がオーナーかは、
+    オーナーの mention で起きた Lead が Slack の出来事の書き手で確かめてから --owner-approved を付ける。"""
+    thread = slack_thread(asked.get("message"))
+    if not thread:
         return "merge 待ちの Slack の投稿の ref が state に無い"
-    if not message_ref.startswith(root + ":"):
-        return f"{message_ref} は merge 待ちの投稿（{root}）の thread の返答ではない"
+    if not message_ref.startswith(thread + ":") or message_ref == thread + ":" + thread.rsplit(":", 1)[1]:
+        return f"{message_ref} は merge 待ちの投稿（{asked['message']}）の thread の返答ではない"
     try:
-        messages = _orca_slack(["read", root, "--limit", "100"]).get("messages") or []
+        messages = _orca_slack(["read", thread, "--limit", "100"]).get("messages") or []
     except ApiError as e:
         return f"Slack の thread を読めない: {e}"
-    reply = next((m for m in messages if m.get("ref") == message_ref), None)
-    if reply is None:
-        return f"{message_ref} が merge 待ちの投稿（{root}）の thread に無い"
-    if slack_author(reply) != OWNER_SLACK_USER:
-        return f"{message_ref} はオーナーの返答ではない"
+    if not any(m.get("ref") == message_ref for m in messages):
+        return f"{message_ref} が merge 待ちの投稿（{asked['message']}）の thread に無い"
     return None
 
 

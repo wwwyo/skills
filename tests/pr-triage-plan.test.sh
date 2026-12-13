@@ -52,7 +52,7 @@ if args[:1] == ["slack"]:
     text = sys.stdin.read() if "-" in args else None
     open(path, "a").write(json.dumps({"args": args, "text": text}, ensure_ascii=False) + "\n")
     no_ref = os.path.exists(os.path.join(fake, "no_ref"))
-    target = {} if no_ref or args[1] != "post" else {"target": {"ref": f"slack:T1:C1:{n}.000"}}
+    target = {} if no_ref or args[1] != "post" else {"target": {"ref": f"slack:T1:C1::{n}.000"}}
     print(json.dumps({"ok": True, "result": target}))
     sys.exit(0)
 open(os.path.join(fake, "orca"), "a").write(json.dumps(args) + "\n")
@@ -74,10 +74,9 @@ TITLE = "レビュアーの thread を返信だけにする"
 # オーナーは Slack の member ID で mention する（@name は mention にならない）
 MENTION = "<@U09M56H5NE7>"
 ME = "slack:T09LW4RDYSK:C0CQN6K3G92"
-# orca slack read の 1 message（書き手は Slack の member ID で見分ける）
-def SLACK_MESSAGE(ref, user):
-    return {"ref": ref, "author": "wwwyo", "authorRef": f"slack:T1:user:{user}",
-            "app": False, "at": 0, "text": "merge して"}
+# orca slack read の 1 message。書き手は表示名しか無い
+def SLACK_MESSAGE(ref, author):
+    return {"ref": ref, "label": "", "author": author, "at": 0, "text": "merge して"}
 now = t._now()
 
 def iso(delta_min):
@@ -328,7 +327,7 @@ def run(fn):
 def board_posts():
     return [json.loads(x) for x in open(board)] if os.path.exists(board) else []
 d = run(t._cmd_owner_merge)
-if d.get("asked") is not True or d.get("message") != "slack:T1:C1:1.000":
+if d.get("asked") is not True or d.get("message") != "slack:T1:C1::1.000":
     sys.exit(f"FAIL owner-merge: {d}")
 d = run(t._cmd_owner_merge)
 if d.get("asked") is not False or "投稿済み" not in d["reason"]:
@@ -345,7 +344,7 @@ if len(posts) != 1 or args != ["slack", "post", ME, "--text-file", "-", "--json"
             "- 見回りが merge しない path を触るので、見回りは merge しない",
             "- この thread で Lead を mention して「merge して」と返せば Lead が merge する"]):
     sys.exit(f"FAIL owner-merge post: {posts}")
-if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "slack:T1:C1:1.000":
+if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "slack:T1:C1::1.000":
     sys.exit(f"FAIL owner-merge state: {t.load_state()}")
 if os.path.exists(os.path.join(os.environ["FAKE"], "orca")):
     sys.exit("FAIL owner-merge used orca")
@@ -355,7 +354,7 @@ d = run(t._cmd_owner_merge)
 if d.get("asked") is not False:
     sys.exit(f"FAIL owner-merge on a review lane PR: {d}")
 t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
-                                                  "message": "slack:T1:C1:9.000"}}})
+                                                  "message": "slack:T1:C1::9.000"}}})
 d = run(t._cmd_owner_merge_done)
 if d.get("done") is not False or "open" not in d["reason"]:
     sys.exit(f"FAIL owner-merge-done while open: {d}")
@@ -363,7 +362,7 @@ open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
 react = board_posts()[-1]
 if d.get("done") is not True \
-        or react["args"] != ["slack", "react", "slack:T1:C1:9.000", "white_check_mark", "--json"] \
+        or react["args"] != ["slack", "react", "slack:T1:C1::9.000", "white_check_mark", "--json"] \
         or any(p["args"][1] == "post" for p in board_posts()[1:]) \
         or t.load_state().get("owner_merge"):
     sys.exit(f"FAIL owner-merge-done: {d} {board_posts()}")
@@ -376,15 +375,16 @@ for old in ({}, {"message": "msg_9"}):
         sys.exit(f"FAIL owner-merge-done without a Slack ref {old}: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
 # オーナーが Slack で「merge して」と返したら、Lead は merge --owner-approved <返答の ref> で merge する。
-# 返答が merge 待ちの投稿の thread にあるオーナーの message で、聞いた head が今の head のときだけ lane=hold を外す
-ROOT = "slack:T1:C1:1.000"
+# 返答が merge 待ちの投稿の thread にあり、聞いた head が今の head のときだけ lane=hold を外す。
+# 書き手がオーナーかは orca slack read で確かめられない（表示名しか無い）ので、起きた Lead が確かめる
+ROOT = "slack:T1:C1::1.000"
 def reply_ref(n):
-    return f"{ROOT}:{n}.000"
+    return f"slack:T1:C1:1.000:{n}.000"
 def thread(replies):
     open(os.path.join(os.environ["FAKE"], "thread.json"), "w").write(json.dumps({
-        "target": {"ref": ROOT, "label": "thread"},
-        "messages": [SLACK_MESSAGE(ROOT, "ULEAD")]
-                    + [SLACK_MESSAGE(reply_ref(n), user) for n, user in replies]}))
+        "target": {"ref": "slack:T1:C1:1.000", "label": "thread"},
+        "messages": [SLACK_MESSAGE("slack:T1:C1:1.000:1.000", "lead (bot)")]
+                    + [SLACK_MESSAGE(reply_ref(n), who) for n, who in replies]}))
 def merge(owner_approved=None):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -399,12 +399,12 @@ def blocked(name, d, want):
         sys.exit(f"FAIL {name}: {d}")
 merged = os.path.join(os.environ["FAKE"], "merged")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
-thread([(2, t.OWNER_SLACK_USER), (3, "ULEAD")])
+thread([(2, "wwwyo")])
 asked_at(H)
 blocked("merge of an always-hold PR without approval", merge(), "lane=hold: ")
-blocked("approval by someone other than the owner", merge(reply_ref(3)), "オーナーの返答ではない")
 blocked("approval missing from the thread", merge(reply_ref(9)), "thread に無い")
 blocked("approval in another thread", merge("slack:T1:C1:5.000:6.000"), "thread の返答ではない")
+blocked("the asked post itself as approval", merge("slack:T1:C1:1.000:1.000"), "thread の返答ではない")
 t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
 blocked("owner-approved merge skipped the other gates", merge(reply_ref(2)), "unaddressed")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
