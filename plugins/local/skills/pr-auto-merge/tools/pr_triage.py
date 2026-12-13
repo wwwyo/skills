@@ -1557,7 +1557,7 @@ def build_owner_merge_message(repo, view, head):
 
 
 def board_post(target, text, idempotency_key=None):
-    """target は channel か、reply する message の id。投稿した message の id を返す。"""
+    """target は channel か、reply する message の id。投稿した message の id を返す（無ければ None）。"""
     args = ["vercel", "board", "post", target, "--file", "-", "--as", NOTIFY_AS,
             "--scope", BOARD_SCOPE, "--json"]
     if idempotency_key:
@@ -1569,7 +1569,7 @@ def board_post(target, text, idempotency_key=None):
     try:
         return json.loads(r.stdout)["message"]["id"]
     except (json.JSONDecodeError, KeyError, TypeError):
-        raise ApiError(f"vercel board post: no message id in {r.stdout[:400]!r}")
+        return None
 
 
 def build_notify_message(repo, view, waits):
@@ -2593,6 +2593,9 @@ def _cmd_owner_merge(a):
     channel = board_channel(a.repo)
     message = board_post(channel, build_owner_merge_message(a.repo, v, head),
                          f"owner-merge:{key}:{head}")
+    if not message:
+        # id が無いと閉じたときに reply できない。idempotency key があるので次の tick の再試行は二重に投稿しない
+        raise ApiError("vercel board post: no message id in the output")
     st.setdefault("owner_merge", {})[key] = {
         "repo": a.repo, "number": a.number, "sha": head, "at": _iso(_now()),
         "channel": channel, "message": message}
@@ -2624,9 +2627,10 @@ def _cmd_owner_merge_done(a):
         emit({"ok": True, "done": False, "reason": "PR はまだ open"})
         return
     asked = st["owner_merge"][key]
-    board_post(asked.get("message") or board_channel(a.repo),
-               f"{v.get('url')} は {state.lower()} になった",
-               f"owner-merge-done:{key}:{asked.get('sha')}")
+    # 投稿の id が無い entry には reply 先が無い。channel に文脈の無い投稿を流さず state だけ落とす
+    if asked.get("message"):
+        board_post(asked["message"], f"{v.get('url')} は {state.lower()} になった",
+                   f"owner-merge-done:{key}:{asked.get('sha')}")
     st["owner_merge"].pop(key)
     save_state(st)
     append_event("owner_merge_done", repo=a.repo, pr=a.number, state=state)
@@ -2943,6 +2947,17 @@ def _cmd_merge(a):
     facts = pr_facts(a.repo, a.number, {})
     ok, reasons = hard_gate(facts, review=load_review(a.repo, a.number),
                             via=a.via, expect_sha=a.sha or None)
+    if a.owner_approved:
+        # オーナーが Board で merge を決めた always-hold の PR。外すのは lane=hold だけで、
+        # 聞いた head が今の head と同じときに限る（聞いた後に積まれた commit は承認していない）
+        asked = (st.get("owner_merge") or {}).get(key) or {}
+        head = facts["view"].get("headRefOid")
+        if asked.get("sha") != head:
+            reasons = reasons + [f"オーナーに聞いた head（{str(asked.get('sha'))[:8]}）が今の head "
+                                 f"（{(head or '')[:8]}）と違う"]
+        else:
+            reasons = [x for x in reasons if not x.startswith("lane=hold: ")]
+        ok = not reasons
     if not ok:
         append_event("merge_blocked", repo=a.repo, pr=a.number,
                      reasons=reasons)
@@ -2988,6 +3003,7 @@ def _cmd_merge(a):
     cls = facts.get("cls") or {}
     dep_auto = facts.get("dep_auto_ok") or {}
     append_event("merge", repo=a.repo, pr=a.number, sha=head, via=a.via,
+                 owner_approved=a.owner_approved or None,
                  bot_dep_only=cls.get("bot_dep_only"),
                  dep_auto_ok=dep_auto.get("eligible") or None,
                  dep_updates=[u["name"] for u in dep_auto.get("updates", [])]
@@ -3245,8 +3261,11 @@ SCHEMA = {
     "owner-merge-done": {"args": "--repo R --number N",
                          "out": "{done, reason?, state?}",
                          "effect": "merge・close された PR の merge 待ちの投稿の thread に merged / closed と reply する"},
-    "merge": {"args": "--repo R --number N [--via lane] [--sha S]",
-              "out": "{merged, blocked?}"},
+    "merge": {"args": "--repo R --number N [--via lane] [--sha S] [--owner-approved MESSAGE_ID]",
+              "out": "{merged, blocked?}",
+              "effect": "hard gate を全件引き直して merge する。--owner-approved は、オーナーが Board の "
+                        "merge 待ちの投稿に「merge して」と返したとき Lead が付け、聞いた head が今の head なら "
+                        "lane=hold だけを外す"},
     "lock": {"args": "acquire|release [--run-id S]|status",
              "out": "{acquired, run_id?} | {released}"},
     "log": {"args": "--input JSON_FILE | --message S [--repo R] [--pr N] "
@@ -3349,6 +3368,9 @@ def main():
     m.add_argument("--number", type=int, required=True)
     m.add_argument("--via", choices=["lane"], default="lane")
     m.add_argument("--sha", help="判定した head SHA")
+    m.add_argument("--owner-approved", metavar="MESSAGE_ID",
+                   help="オーナーが merge を決めた Board の message の id。"
+                        "merge 待ちを聞いた head が今の head なら lane=hold だけを外す")
     m.set_defaults(fn=cmd_merge)
 
     lk = sub.add_parser("lock", help="run lock")

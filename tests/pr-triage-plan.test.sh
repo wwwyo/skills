@@ -24,6 +24,9 @@ if args[:2] == ["pr", "view"]:
                       "mergeable": "MERGEABLE", "headRefOid": "h2" * 20}))
 elif args[:2] == ["pr", "comment"]:
     open(os.path.join(fake, "comments"), "a").write(args[args.index("--body") + 1] + "\n")
+elif args[:2] == ["pr", "merge"]:
+    open(os.path.join(fake, "merged"), "a").write(" ".join(args) + "\n")
+    open(os.path.join(fake, "pr_state"), "w").write("MERGED")
 elif args[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "nodes": [], "pageInfo": {"hasNextPage": False}}}}}}))
@@ -41,7 +44,9 @@ n = len(open(path).read().splitlines()) + 1 if os.path.exists(path) else 1
 open(path, "a").write(
     json.dumps({"args": sys.argv[1:], "text": sys.stdin.read()}, ensure_ascii=False) + "\n")
 if "--json" in sys.argv:
-    print(json.dumps({"message": {"id": f"msg_{n}"}, "outcome": "posted"}))
+    no_id = os.path.exists(os.path.join(os.environ["FAKE"], "no_id"))
+    print(json.dumps({"outcome": "posted"} if no_id else
+                     {"message": {"id": f"msg_{n}"}, "outcome": "posted"}))
 PY
 chmod +x "$work/bin/vercel"
 
@@ -280,6 +285,54 @@ reply = board_posts()[-1]
 if d.get("done") is not True or reply["args"][:3] != ["board", "post", "msg_9"] \
         or "merged" not in reply["text"] or t.load_state().get("owner_merge"):
     sys.exit(f"FAIL owner-merge-done: {d} {reply}")
+# reply の出力に id が無くても投稿は済んでいるので done にする
+no_id = os.path.join(os.environ["FAKE"], "no_id")
+open(no_id, "w").close()
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                                  "message": "msg_9"}}})
+d = run(t._cmd_owner_merge_done)
+if d.get("done") is not True or t.load_state().get("owner_merge"):
+    sys.exit(f"FAIL owner-merge-done without a reply id: {d}")
+os.remove(no_id)
+# 投稿の id が無い entry は、何の話か分からない投稿をせずに state だけ落とす
+before = len(board_posts())
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}})
+d = run(t._cmd_owner_merge_done)
+if d.get("done") is not True or len(board_posts()) != before or t.load_state().get("owner_merge"):
+    sys.exit(f"FAIL owner-merge-done without a message: {d}")
+os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
+# オーナーが Board で「merge して」と返したら、Lead は merge --owner-approved で merge する。
+# 外すのは lane=hold だけで、聞いた head が今の head と同じときに限る
+def merge(owner_approved=None):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        t._cmd_merge(argparse.Namespace(repo=REPO, number=N, via="lane", sha=H,
+                                        owner_approved=owner_approved))
+    return json.loads(out.getvalue())
+merged = os.path.join(os.environ["FAKE"], "merged")
+t.pr_facts = lambda repo, number, cache: facts(files=hp)
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                                  "message": "msg_1"}}})
+d = merge()
+if d["merged"] or not any(r.startswith("lane=hold: ") for r in d["blocked"]):
+    sys.exit(f"FAIL merge of an always-hold PR without approval: {d}")
+t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
+d = merge("msg_2")
+if d["merged"] or not any("unaddressed" in r for r in d["blocked"]):
+    sys.exit(f"FAIL owner-approved merge skipped the other gates: {d}")
+t.pr_facts = lambda repo, number, cache: facts(files=hp)
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": OLD,
+                                                  "message": "msg_1"}}})
+d = merge("msg_2")
+if d["merged"] or not any("オーナーに聞いた head" in r for r in d["blocked"]):
+    sys.exit(f"FAIL owner-approved merge for a head the owner was not asked about: {d}")
+if os.path.exists(merged):
+    sys.exit("FAIL blocked merges called gh pr merge")
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                                  "message": "msg_1"}}})
+d = merge("msg_2")
+if d["merged"] is not True or f"--match-head-commit {H}" not in open(merged).read():
+    sys.exit(f"FAIL owner-approved merge: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
 for repo, channel in (("fudoki-hensansitu/fudoki", "fudoki-hensansitu/home"),
                       ("fudoki-hensansitu/prototype", "fudoki-hensansitu/home"),
