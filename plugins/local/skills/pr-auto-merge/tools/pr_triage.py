@@ -99,8 +99,11 @@ PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
                      "merge", "owner-merge", "owner-merge-done", "hold")
 PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge",
                      "owner-merge", "owner-merge-done")
-# 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
-NOTIFY_MENTION = "@yuito118"
+# 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）。
+# 相手はオーナーの principal で書く。handle（@yuito118 → @wwwyo）は Vercel のユーザー名に付いて変わり、
+# Board の actor の handle はその actor が書くまで追従しない。handle で書くと、変更の前後どちらかで
+# mention にならず素のテキストで残る（2026-12-13 に @wwwyo が ambiguous_mention で text になった）
+NOTIFY_MENTION = "@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY]"
 NOTIFY_AS = "lead"
 # merge 待ちを聞く item の持ち主（Orca の bot 名）
 OWNER_MERGE_BOT = "Lead"  # merge 待ちの item を持つ bot
