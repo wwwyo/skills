@@ -153,7 +153,7 @@
       "strict": false,
       "description": "Slack で人や agent とやり取りする手順（channel・投稿の書き方・仕事の渡し方）。",
       "skills": [
-        "./skills/board"
+        "./skills/slack"
       ]
     },
     {

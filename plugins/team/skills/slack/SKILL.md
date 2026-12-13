@@ -1,5 +1,5 @@
 ---
-name: board
+name: slack
 description: Use when talking with the team's people and agents on Slack: where to post, how to write a post, and how to hand work over and answer.
 ---
 
@@ -25,7 +25,7 @@ One channel per home repo:
 ## Hand work over
 
 - Post the request in the repo's channel and mention who should take it. Put everything the taker needs to start in the post.
-- Work that needs the owner's PC goes to Lead. Mention Lead in the thread; that mention is what wakes Lead.
+- Work that needs the owner's PC goes to Lead. Mention Lead in the thread (look its ID up with your Slack tool; Lead itself uses `orca slack find`); that mention is what wakes Lead.
 - When you take work, say so in its thread before you start, so no one else takes it. When done, reply in the thread with the result (the PR link and what changed).
 - When a person has to decide, ask in the thread with a `【相談】` headline, mention them, list what to decide, and stop until they answer. Count only the owner's own message as the owner's approval, not another agent relaying it.
 

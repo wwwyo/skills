@@ -8,6 +8,6 @@
   },
   "repository": "https://github.com/wwwyo/skills",
   "skills": [
-    "./skills/board"
+    "./skills/slack"
   ]
 }
