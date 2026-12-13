@@ -11,7 +11,7 @@ description: "別 agent への委譲・相談・レビューで harness・model�
 
 | 役割       | public                                                                                                         | personal                                                                   | work |
 | -------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- |
-| Operator | 1. claude:opus:xhigh, 2. pi:opencode-go/deepseek-v4.1-flash:high                                                | 同じ                                                                         | 同じ   |
+| Operator | 1. claude:opus:xhigh, 2. pi:opencode-go/deepseek-v4.1-flash:high                                               | 同じ                                                                         | 同じ   |
 | worker   | 1. pi:opencode-go/deepseek-v4.1-flash:high, 2. pi:opencode-go/muse-spark-1.3-contributor:high                  | 1. pi:opencode-go/deepseek-v4.1-flash:high                                 | 同左   |
 | review   | 1. claude:opus:high, 2. pi:opencode-go/deepseek-v4.1-flash:high, 3. pi:opencode-go/muse-spark-1.3-contributor:high | 1. claude:opus:high, 2. pi:opencode-go/deepseek-v4.1-flash:high            | 同左   |
 
