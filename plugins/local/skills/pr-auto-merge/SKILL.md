@@ -32,7 +32,8 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - Lead は指摘を must・should・nit のすべて thread にする
 - 実装者は nit を含むすべての thread に返答する（直した・見送る理由）。返答の無い thread は、
   コードが直っていても未解消として merge を止める
-- 直した thread は、Lead・review bot のどちらが始めたものでも実装者が自分で resolve してよい
+- 直した thread は、Lead・review bot のどちらが始めたものでも実装者は返答（直した commit の SHA）だけを書き、
+  resolve は Lead が再レビューで確かめてから行う
 - 見送る thread は、Lead の nit なら実装者が「対応しない」と書いて自分で resolve してよい。Lead の
   must・should と CodeRabbit 等の review bot の thread を見送るときは、実装者は resolve せず
   Lead の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
