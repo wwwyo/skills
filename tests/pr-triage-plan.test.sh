@@ -222,7 +222,7 @@ if len(posts) != 1:
 post = json.loads(posts[0])
 if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
         or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
-        or not post["text"].startswith("@wwwyo ") or "未解消の thread 1 件" not in post["text"]:
+        or not post["text"].startswith("@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY] ") or "未解消の thread 1 件" not in post["text"]:
     sys.exit(f"FAIL board post: {post}")
 # owner-merge は Lead に merge 待ちの item を頼み、(PR, head) ごとに 1 回だけ。閉じた PR は閉じるよう頼む
 t.ORCA = os.path.join(os.environ["FAKE"], "bin", "orca")
