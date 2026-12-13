@@ -96,11 +96,14 @@ DISPATCH_MAX_ROUNDS = 3     # 往復ラウンド（dispatch を送った異な�
 DISPATCH_MAX_FAILURES = 3   # 同一 head・同一エラーの送信前失敗上限
 DISPATCH_STALE_TICKS = 6    # 送信後に指摘が動かないままの tick 数上限（~3h）
 PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
-                     "merge", "hold")
-PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge")
+                     "merge", "owner-merge", "owner-merge-done", "hold")
+PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge",
+                     "owner-merge", "owner-merge-done")
 # 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
 NOTIFY_MENTION = "@yuito118"
 NOTIFY_AS = "lead"
+# merge 待ちを聞く item の持ち主（Orca の bot 名）
+OWNER_MERGE_BOT = "Lead"  # merge 待ちの item を持つ bot
 # 見回りの cwd は vercel link されていないので、team を明示しないと missing_scope で落ちる
 BOARD_SCOPE = "yuito118s-projects"
 BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
@@ -1525,6 +1528,49 @@ def notify_decision(state, repo, num, view, token, waits):
     return {"type": "notify", "waits": waits, "token": token}
 
 
+def owner_merge_decision(state, repo, num, head):
+    """merge できる状態の always-hold の PR を、オーナーに Orca の item で聞くか。"""
+    asked = (state.get("owner_merge") or {}).get(pr_key(repo, num)) or {}
+    if asked.get("sha") == head:
+        return {"type": "hold", "reason": "オーナーの merge 待ち（Lead に依頼済み）"}
+    return {"type": "owner-merge", "head": head}
+
+
+def owner_merge_ready(facts, review):
+    """hard gate で残る理由が always-hold の path だけで、Lead の lgtm が今の head にあるか。"""
+    ok, reasons = hard_gate(facts, review=review)
+    held = [x for x in reasons if x.startswith("lane=hold: ")]
+    if ok or not held:
+        return False, reasons or ["always-hold の PR ではない"]
+    rest = [x for x in reasons if x not in held]
+    if (review or {}).get("verdict") != "lgtm":
+        rest.append(f"Lead verdict {(review or {}).get('verdict')}")
+    return not rest, rest
+
+
+def build_owner_merge_message(repo, view, head):
+    url = view.get("url")
+    name = repo.split("/", 1)[1] + f"#{view.get('number')}"
+    return "\n".join([
+        f"{url}（{view.get('title') or ''}）は Lead の LGTM（{head[:7]}）・未解消の thread 0・"
+        "CI green・conflict なし。always-hold の path に触るので見回りは merge しない。",
+        "",
+        "オーナーに merge するか聞いてください。見回りは bot の chat の外で動き item を書けないので、"
+        "代わりに次を実行してください:",
+        f"- この PR を link した「{name} の merge 待ち」の item が開いていればそれを、無ければ "
+        f"`orca bot item add --title '{name} の merge 待ち（<PR タイトル>）' --link {url}` で作る。"
+        "PR を link しているだけの別の item は使わない",
+        f"- `orca bot item set <n> --status needs-you --comment '<この PR の URL と LGTM の head>' "
+        f"--ask '{name} を merge しますか？'`",
+    ])
+
+
+def send_owner_merge(repo, num, subject, body):
+    """merge 待ちの item を Lead に作ってもらう。item は bot の chat からしか書けない。"""
+    orca_json(["orchestration", "send", "--to", f"bot:{OWNER_MERGE_BOT}",
+               "--type", "handoff", "--subject", subject, "--body", body])
+
+
 def build_notify_message(repo, view, waits):
     author = (view.get("author") or {}).get("login") or "?"
     return "\n".join([
@@ -1900,9 +1946,9 @@ def review_request_decision(state, repo, num, head, replied, review, now=None):
 def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     """1 PR 分の action 決定（gate の中核）。戻り値は plan の1エントリ分。
 
-    順番: 対象外（draft・author・hold path）→ 再レビュー依頼（head が進んだ・
+    順番: 対象外（draft・author）→ 再レビュー依頼（head が進んだ・
     Lead の thread に返答がある）→ bot 以外は対応待ちの通知、bot は dispatch（未解消の thread・競合・依存 CI）
-    → CI・mergeable → merge。再レビューを dispatch より先に置くのは、author が
+    → CI・mergeable → merge。always-hold の path を含む PR は merge の代わりに hold を返す。再レビューを dispatch より先に置くのは、author が
     直して push した直後に、Lead がまだ見ていない thread で dispatch を送り直さないため。"""
     repo, num = pr["repo"], pr["number"]
     v = facts["view"]
@@ -1931,8 +1977,6 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["lane"] = cls["lane"]
     entry["lane_reasons"] = cls["reasons"]
     entry["bot_dep_only"] = cls["bot_dep_only"]
-    if cls["lane"] == "hold":
-        return hold("人の判断: " + "; ".join(cls["reasons"]))
 
     # --- Lead のレビュー ---
     # bot 依存更新のみの PR: 実 manifest 差分から全更新が minor/patch・
@@ -2026,6 +2070,13 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     if chk["pending"] or chk["missing"]:
         return hold("required check pending/missing: "
                     f"{','.join(chk['pending'] + chk['missing'])}")
+
+    # always-hold の PR も Lead のレビューと対応までは同じに回し、merge だけを人に残す
+    if cls["lane"] == "hold":
+        if review.get("verdict") != "lgtm":
+            return hold("人の判断: " + "; ".join(cls["reasons"]))
+        entry["actions"].append(owner_merge_decision(state, repo, num, head))
+        return entry
 
     action = {"type": "merge", "via": "lane", "head": head,
               "bot_dep_only": cls["bot_dep_only"],
@@ -2206,6 +2257,12 @@ def _gate(a, st, run_id):
     plan_entries = [compute_pr_decision(p, facts, worktrees, terms_cache, st)
                     for p, facts in entries]
     _block_spawn_without_checkout(plan_entries, st)
+    open_keys = {pr_key(p["repo"], p["number"]) for p in prs}
+    for asked in (st.get("owner_merge") or {}).values():
+        repo, num = asked["repo"], asked["number"]
+        if pr_key(repo, num) not in open_keys:
+            plan_entries.append({"repo": repo, "number": num, "actions": [
+                {"type": "owner-merge-done"}]})
 
     counts = action_counts(plan_entries)
     has_work = any(counts[t] for t in PLAN_WORK_ACTIONS)
@@ -2514,6 +2571,66 @@ def _cmd_notify(a):
                  channel=channel, waits=waits)
     emit({"ok": True, "notified": True, "sha": head, "channel": channel,
           "waits": waits})
+
+
+def cmd_owner_merge(a):
+    try:
+        return _cmd_owner_merge(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_owner_merge(a):
+    """plan の後に状態が変わっていれば頼まない（head が進んだ・閉じた・依頼済み）。"""
+    facts = pr_facts(a.repo, a.number, {})
+    v = facts["view"]
+    head = v.get("headRefOid")
+    review = load_review(a.repo, a.number)
+    ready, why = owner_merge_ready(facts, review)
+    if not ready:
+        emit({"ok": True, "asked": False, "sha": head, "reason": "; ".join(why)})
+        return
+    st = load_state()
+    decision = owner_merge_decision(st, a.repo, a.number, head)
+    if decision["type"] != "owner-merge":
+        emit({"ok": True, "asked": False, "sha": head, "reason": decision["reason"]})
+        return
+    send_owner_merge(a.repo, a.number, f"{a.repo}#{a.number} の merge 待ち",
+                     build_owner_merge_message(a.repo, v, head))
+    st.setdefault("owner_merge", {})[pr_key(a.repo, a.number)] = {
+        "repo": a.repo, "number": a.number, "sha": head, "at": _iso(_now())}
+    save_state(st)
+    append_event("owner_merge_asked", repo=a.repo, pr=a.number, sha=head)
+    emit({"ok": True, "asked": True, "sha": head})
+
+
+def cmd_owner_merge_done(a):
+    try:
+        return _cmd_owner_merge_done(a)
+    except ApiError as e:
+        fail(str(e))
+
+
+def _cmd_owner_merge_done(a):
+    """merge・close された PR の merge 待ちの item を閉じるよう Lead に頼む。"""
+    key = pr_key(a.repo, a.number)
+    st = load_state()
+    if key not in (st.get("owner_merge") or {}):
+        emit({"ok": True, "done": False, "reason": "merge 待ちを頼んでいない"})
+        return
+    v = gh_json(["pr", "view", str(a.number), "--repo", a.repo,
+                 "--json", "state,url"]) or {}
+    state = (v.get("state") or "").upper()
+    if state == "OPEN":
+        emit({"ok": True, "done": False, "reason": "PR はまだ open"})
+        return
+    send_owner_merge(a.repo, a.number, f"{a.repo}#{a.number} の merge 待ちを閉じる",
+                     f"{v.get('url')} は {state.lower()} になった。この PR について"
+                     "見回りが頼んだ merge 待ちの item を done にしてください。")
+    st["owner_merge"].pop(key)
+    save_state(st)
+    append_event("owner_merge_done", repo=a.repo, pr=a.number, state=state)
+    emit({"ok": True, "done": True, "state": state})
 
 
 def _cmd_request_review(a):
@@ -3120,6 +3237,13 @@ SCHEMA = {
                "effect": "bot 以外の PR が実装者の対応待ちで 1 時間止まったら、home の "
                          "Board channel に `--as lead` でオーナーを mention して投稿し、"
                          "(head, 待ち理由) ごとに 1 回だけ state に記録"},
+    "owner-merge": {"args": "--repo R --number N",
+                    "out": "{asked, reason?, sha?}",
+                    "effect": "merge できる always-hold の PR について、オーナーに merge を聞く "
+                              "needs-you の item を Lead に handoff で頼む。(PR, head) ごとに 1 回だけ"},
+    "owner-merge-done": {"args": "--repo R --number N",
+                         "out": "{done, reason?, state?}",
+                         "effect": "merge・close された PR の merge 待ちの item を done にするよう Lead に頼む"},
     "merge": {"args": "--repo R --number N [--via lane] [--sha S]",
               "out": "{merged, blocked?}"},
     "lock": {"args": "acquire|release [--run-id S]|status",
@@ -3184,6 +3308,16 @@ def main():
     nt.add_argument("--repo", required=True)
     nt.add_argument("--number", type=int, required=True)
     nt.set_defaults(fn=cmd_notify)
+
+    om = sub.add_parser("owner-merge", help="merge 待ちの always-hold の PR をオーナーに聞く")
+    om.add_argument("--repo", required=True)
+    om.add_argument("--number", type=int, required=True)
+    om.set_defaults(fn=cmd_owner_merge)
+
+    od = sub.add_parser("owner-merge-done", help="閉じた PR の merge 待ちの item を閉じる")
+    od.add_argument("--repo", required=True)
+    od.add_argument("--number", type=int, required=True)
+    od.set_defaults(fn=cmd_owner_merge_done)
 
     rv = sub.add_parser("review-start", help="Lead のレビュー開始（claim）")
     rv.add_argument("--repo", required=True)
