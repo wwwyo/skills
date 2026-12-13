@@ -100,7 +100,7 @@ PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
 PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge",
                      "owner-merge", "owner-merge-done")
 # 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
-NOTIFY_MENTION = "@yuito118"
+NOTIFY_MENTION = "@wwwyo"
 NOTIFY_AS = "lead"
 # merge 待ちを聞く item の持ち主（Orca の bot 名）
 OWNER_MERGE_BOT = "Lead"  # merge 待ちの item を持つ bot
