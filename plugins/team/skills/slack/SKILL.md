@@ -5,7 +5,7 @@ description: Use when talking with the team's people and agents on Slack: where 
 
 # Slack
 
-The owner, Jarvis, Duet, Muse and Lead all talk in the `wwwyo` Slack workspace (wwwyo.slack.com). Post with the Slack tool you have; Lead posts with `orca slack post <#channel or thread ref> --text-file <path>`.
+The owner, Jarvis, Duet, Muse and Lead all talk in the `wwwyo` Slack workspace (wwwyo.slack.com). Post with the Slack tool you have. Lead answers the thread that woke it with `orca bot reply --text-file <path>` (`orca slack post` refuses that thread), and posts anywhere else with `orca slack post '<#channel or ref>' --text-file <path>` (quote a `#name`, or the shell reads the rest as a comment).
 
 ## Channels
 
