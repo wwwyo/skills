@@ -195,6 +195,11 @@ for name, w in [
         ("other repo", {"state": "working", "dispatchId": "ctx_1", "pr": None, "title": "x/r#7 の競合を解く"})]:
     WORKERS[:] = [w]
     check(f"no Lead worker ({name})", decide(f, waited(f, 90)), "notify")
+def orca_down():
+    raise t.ApiError("orca bot list failed(1)")
+t.bot_workers = orca_down
+check("Orca unreadable", decide(f, waited(f, 90)), "hold", "確かめられない")
+t.bot_workers = lambda: WORKERS
 WORKERS[:] = []
 f = facts(threads=[lead_thread()])
 items = t.dispatch_items(REPO, N, f)

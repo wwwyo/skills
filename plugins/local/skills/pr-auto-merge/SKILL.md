@@ -21,7 +21,7 @@ Orca automation `pr-auto-merge`（15分間隔・`workspace_path` = `wwwyo/me` �
   `@orca-bots 再レビュー: <sha>` で起きる。結果を `review-result` で head SHA に紐付けて記録し、
   返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
-  見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まったら
+  見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、Lead の worker も直していなければ
   Board でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
 
 ## レビューと thread の規則
@@ -98,8 +98,14 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
 
 2. `plan.prs[*].actions` を順に処理する。`dispatch` は bot の PR だけに出る。未解消の thread・
    `CHANGES_REQUESTED` に加え、`CONFLICTING` と依存 manifest・lockfile 更新に伴う CI 失敗も対象。
-   bot 以外の PR が同じ理由（と required check の失敗）で対応待ちのまま 1 時間動かないときは
-   `notify` が出る。
+   bot 以外の PR が同じ理由（と required check の失敗）で対応待ちになり、その待ちが始まってから
+   1 時間、PR も動かず、Lead の worker も直していないときは `notify` が出る。待ちの始まりは
+   見回りがその待ち（head と待ち理由の組）を最初に見た時刻で、state の `author_waits` に残す。
+   競合や check の失敗は PR を更新しないので、PR の `updatedAt` だけで測ると、base の merge
+   直後に起きた競合を「1 時間動いていない」と知らせてしまうため。Lead の worker は
+   `orca bot work list --bot <bot>` の `working` の item で、`pr` の URL か title の PR の URL・
+   `owner/name#N`・`name#N` で PR に結びつける（dispatch の worktree が detached だと `pr` は空になる
+   ため）。Orca を読めないときは通知を次 tick に回す。
    修正する author session は **references/repair.md** に従い、該当 PR・
    base・失敗ログだけを調べる。executor は dispatch 要否を再判断しない:
 
@@ -107,7 +113,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    |--------|---------|
    | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
-   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで 1 時間動いていないときだけ、home の Board channel（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）に `--as lead` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
+   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、home の Board channel（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）に `--as lead` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、home の Board channel に `--as lead` でオーナーを mention して merge するか聞く（Board のその thread に「merge して」と返れば Lead が `merge --owner-approved <その返答の message id>` で merge する。Slack からの返信は数えないので、返す場所を投稿に書く）。オーナーは Board と Slack しか見ないので Board に書く。投稿の id を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |

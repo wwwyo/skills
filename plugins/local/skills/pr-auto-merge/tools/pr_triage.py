@@ -16,8 +16,9 @@ JSON を stdout に出す。
   request-review  PR に `@orca-bots 再レビュー: <sha>` を書いて Lead を呼ぶ
   dispatch        bot の PR 1 件分の dispatch を実行（revive / spawn の解決、
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
-  notify          bot 以外の PR が実装者の対応待ちで 1 時間止まったら、
-                  home の Board channel でオーナーに知らせる
+  notify          bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、
+                  Lead の worker も直していなければ、home の Board channel で
+                  オーナーに知らせる
   escalate        上限到達 PR へ escalation コメントを投稿して打ち切る
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
   review-start    Lead のレビュー開始。claim を取り、Lead の未解消と resolve 済みの thread を返す
@@ -51,6 +52,7 @@ dispatch 送信・Board への通知・escalate コメント・thread の resolv
 
 import argparse
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -1490,7 +1492,8 @@ def mark_dispatch_sent(state, repo, number, head, sig, handle=None):
 
 # ---------- 実装者の対応待ち（bot 以外の PR） ----------
 # bot 以外の PR は実装者（Duet・オーナー）が自分で判断して直すので、見回りは
-# dispatch しない。対応待ちのまま 1 時間動かない PR だけ Board でオーナーに知らせる。
+# dispatch しない。待ちが始まってから 1 時間、PR も動かず、Lead の worker も
+# 直していない PR だけ Board でオーナーに知らせる。
 
 def author_waits(view, items, required):
     """実装者が対応するまで merge できない理由の一覧（空なら待っていない）。"""
@@ -1520,15 +1523,60 @@ def board_channel(repo):
     return BOARD_CHANNELS.get(repo, BOARD_DEFAULT_CHANNEL)
 
 
-def notify_decision(state, repo, num, view, token, waits):
+def wait_since(state, repo, num, token, now=None):
+    """この待ち（token）を見回りが最初に見た時刻。競合・check の失敗は PR を
+    更新しないので、PR の updatedAt では待ちの長さを測れない。"""
+    rec = state.setdefault("author_waits", {})
+    key = pr_key(repo, num)
+    if (rec.get(key) or {}).get("token") != token or not _ts(rec[key].get("since")):
+        rec[key] = {"token": token, "since": _iso(now or _now())}
+    return _ts(rec[key]["since"])
+
+
+@functools.cache
+def bot_workers():
+    """Orca の bot が始めた worker（`orca bot work list` の item）。"""
+    out = []
+    for bot in orca_json(["bot", "list"]).get("bots") or []:
+        out += orca_json(["bot", "work", "list", "--bot", bot["name"]]).get("items") or []
+    return out
+
+
+def pr_worker(workers, repo, num, url):
+    """PR を直している（working の）worker。dispatch の worktree が detached だと pr は空なので、
+    title の PR の URL・`owner/name#N`・`name#N` でも見る。"""
+    owner, name = repo.split("/", 1)
+    ref = re.compile(rf"(?<![\w./-])(?:{re.escape(owner)}/)?{re.escape(name)}#{num}(?!\d)"
+                     + (rf"|{re.escape(url)}(?!\d)" if url else ""))
+    for w in workers:
+        if w.get("state") != "working":
+            continue
+        if (url and (w.get("pr") or {}).get("url") == url) or ref.search(w.get("title") or ""):
+            return w
+    return None
+
+
+def notify_decision(state, repo, num, view, token, waits, now=None):
     """通知を出すか。戻り値は plan の action。"""
+    now = now or _now()
+    head = "実装者の対応待ち（" + "、".join(waits) + "）"
     quiet = dispatch_quiet_reason(view)
     if quiet:
-        return {"type": "hold", "reason": "実装者の対応待ち（" + "、".join(waits)
-                                          + f"）: {quiet}"}
+        return {"type": "hold", "reason": f"{head}: {quiet}"}
+    waited = int((now - wait_since(state, repo, num, token, now)).total_seconds() // 60)
+    if waited * 60 < DISPATCH_QUIET_S:
+        return {"type": "hold", "reason": f"{head}: 待ちが始まって {waited} 分"}
     sent = (state.get("notified") or {}).get(pr_key(repo, num)) or {}
     if sent.get("token") == token:
         return {"type": "hold", "reason": "実装者の対応待ち（Board で通知済み）"}
+    try:
+        worker = pr_worker(bot_workers(), repo, num, view.get("url"))
+    except ApiError as e:
+        # Orca を読めないだけで gate 全体（merge を含む）を止めない。通知は次 tick に回す
+        return {"type": "hold", "reason": f"{head}: Lead の worker を確かめられない: {e}"}
+    if worker:
+        return {"type": "hold", "reason": f"{head}: Lead の worker が対応中"
+                                          f"（{worker.get('dispatchId') or worker.get('id')}）"}
     return {"type": "notify", "waits": waits, "token": token}
 
 
@@ -1614,7 +1662,7 @@ def build_notify_message(repo, view, waits):
         f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR が実装者の対応待ちで止まっている",
         f"- {repo}#{view.get('number')} {view.get('url')}（作成者 {author}）",
         "- 待っているもの: " + "、".join(waits),
-        "- 実装者が対応するまで merge できない。1 時間動いていない",
+        "- 実装者が対応するまで merge できない。待ちが始まってから 1 時間、PR も動いていない",
     ])
 
 
@@ -2040,13 +2088,14 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
 
     items = dispatch_items(repo, num, facts, state)
 
-    # --- bot 以外の PR: 直さず、1 時間止まっていたら Board で知らせる ---
+    # --- bot 以外の PR: 直さず、待ちのまま 1 時間止まっていたら Board で知らせる ---
     if not _is_bot(v.get("author")):
         waits = author_waits(v, items, facts["required"])
         if waits:
             entry["actions"].append(notify_decision(
                 state, repo, num, v, notify_token(head, items, waits), waits))
             return entry
+        (state.get("author_waits") or {}).pop(pr_key(repo, num), None)
         items = []
 
     sig = unaddressed_sig(items) if items else ""
@@ -2185,6 +2234,9 @@ def prune_state(st, days=30):
     for k, q in list((st.get("notified") or {}).items()):
         if old(q.get("at")):
             st["notified"].pop(k)
+    for k, q in list((st.get("author_waits") or {}).items()):
+        if old(q.get("since")):
+            st["author_waits"].pop(k)
     for k, d in list((st.get("prs") or {}).items()):
         if d.get("delivery_pending"):
             continue  # 未確認入力は日数・dispatch 実績によらず実査まで残す
@@ -3294,7 +3346,8 @@ SCHEMA = {
                        "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
     "notify": {"args": "--repo R --number N",
                "out": "{notified, reason?, sha?, channel?, waits?}",
-               "effect": "bot 以外の PR が実装者の対応待ちで 1 時間止まったら、home の "
+               "effect": "bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
+                         "直していなければ、home の "
                          "Board channel に `--as lead` でオーナーを mention して投稿し、"
                          "(head, 待ち理由) ごとに 1 回だけ state に記録"},
     "owner-merge": {"args": "--repo R --number N",
