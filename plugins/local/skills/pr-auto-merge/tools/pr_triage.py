@@ -107,11 +107,9 @@ BOARD_SCOPE = "yuito118s-projects"
 BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
                   "wwwyo/seahorse": "wwwyo/jarvis"}
 BOARD_DEFAULT_CHANNEL = "wwwyo/me"
-# merge 待ちに「merge して」と返せるオーナーの Board の author id（Board 直と、Slack から同期された返答）
-OWNER_BOARD_AUTHORS = (
-    "vercel:user:ks4x11s6bkf9DIuTfnPVPiYY",
-    "vercel:project:prj_lB4TxxDLWLjxVDZyxZ1tsW8xiryo:production+slack:user:U09M56H5NE7",
-)
+# merge 待ちに「merge して」と返せるオーナーの Board の author id（`vercel board actors` の @yuito118）。
+# Slack から同期された返答（@vboard/wwwyo）は、Board 待ち受けの規則と同じく本人の許可として数えない
+OWNER_BOARD_AUTHORS = ("vercel:user:ks4x11s6bkf9DIuTfnPVPiYY",)
 REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
 REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
@@ -1553,11 +1551,21 @@ def owner_merge_ready(facts, review):
 
 def build_owner_merge_message(repo, view, head):
     return "\n".join([
-        f"{NOTIFY_MENTION} merge 待ちです: {view.get('url')}",
-        f"{repo}#{view.get('number')}「{view.get('title') or ''}」は Lead の LGTM（{head[:7]}）・"
-        "未解消の thread 0・CI green・conflict なし。"
-        "見回りが merge しない path を触るので merge するか決めてください"
-        "（「merge して」と返せば Lead が merge する）",
+        f"{NOTIFY_MENTION} 【相談】{view.get('title') or ''} PR の merge 判断",
+        f"- {repo}#{view.get('number')} {view.get('url')}",
+        f"- Lead の LGTM: {head[:7]}",
+        "- CI green・未解消の thread 0・conflict なし",
+        "- 見回りが merge しない path を触るので、見回りは merge しない",
+        "- 「merge して」と返せば Lead が merge する",
+    ])
+
+
+def build_owner_merge_done_message(repo, view, state):
+    return "\n".join([
+        f"【報告】{view.get('title') or ''} PR を "
+        f"{ {'MERGED': 'merge', 'CLOSED': 'close'}.get(state, state.lower())} した",
+        f"- {repo}#{view.get('number')} {view.get('url')}",
+        "- 対応は不要です",
     ])
 
 
@@ -1599,9 +1607,10 @@ def owner_approval_error(asked, message_id):
 def build_notify_message(repo, view, waits):
     author = (view.get("author") or {}).get("login") or "?"
     return "\n".join([
-        f"{NOTIFY_MENTION} PR が実装者の対応待ちのまま 1 時間止まっています: {view.get('url')}",
-        f"{repo}#{view.get('number')}「{view.get('title') or ''}」（作成者 {author}）",
-        "待っているもの: " + "、".join(waits),
+        f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR が実装者の対応待ちで止まっている",
+        f"- {repo}#{view.get('number')} {view.get('url')}（作成者 {author}）",
+        "- 待っているもの: " + "、".join(waits),
+        "- 実装者が対応するまで merge できない。1 時間動いていない",
     ])
 
 
@@ -2645,7 +2654,7 @@ def _cmd_owner_merge_done(a):
         emit({"ok": True, "done": False, "reason": "merge 待ちを頼んでいない"})
         return
     v = gh_json(["pr", "view", str(a.number), "--repo", a.repo,
-                 "--json", "state,url"]) or {}
+                 "--json", "number,state,url,title"]) or {}
     state = (v.get("state") or "").upper()
     if state == "OPEN":
         emit({"ok": True, "done": False, "reason": "PR はまだ open"})
@@ -2653,7 +2662,7 @@ def _cmd_owner_merge_done(a):
     asked = st["owner_merge"][key]
     # 投稿の id が無い entry には reply 先が無い。channel に文脈の無い投稿を流さず state だけ落とす
     if asked.get("message"):
-        board_post(asked["message"], f"{v.get('url')} は {state.lower()} になった",
+        board_post(asked["message"], build_owner_merge_done_message(a.repo, v, state),
                    f"owner-merge-done:{key}:{asked.get('sha')}")
     st["owner_merge"].pop(key)
     save_state(st)

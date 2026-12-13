@@ -110,8 +110,10 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、home の Board channel に `--as lead` でオーナーを mention して merge するか聞く（「merge して」と返れば Lead が `merge --owner-approved <その返答の message id>` で merge する）。オーナーは Board と Slack しか見ないので Board に書く。投稿の id を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
-   | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿の thread に、merged / closed になったと reply する |
+   | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿の thread に、`【報告】<PR タイトル> PR を merge した`（close なら close した）と reply する |
    | `hold` | 何もしない。理由は report に載せる |
+
+   Board の投稿（notify・owner-merge・owner-merge-done）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（`@yuito118 【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
 
 3. report を書く（下記）
 4. 最後に必ず `pr_triage.py lock release --run-id <plan.run_id>`。
@@ -182,7 +184,7 @@ path 分類・Lead のレビュー@head と記録後の返答の有無 または
 実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
 always-hold の PR は、オーナーが Board の merge 待ちの投稿に「merge して」と返したら、Lead が
 `pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の message id>` で merge する。
-hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の id が Board でその投稿の thread にあるオーナーの返答（Board 直か Slack 経由）で、merge 待ちを聞いた head が今の head と同じときに限る。返答を照合するのは、event に残す承認が実際の返答と一致し、後から誰が何を承認したかを追えるようにするため。
+hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の id が Board でその投稿の thread にあるオーナーの返答（Board 直。Slack から同期された返答は Board 待ち受けの規則と同じく本人の許可として数えない）で、merge 待ちを聞いた head が今の head と同じときに限る。返答を照合するのは、event に残す承認が実際の返答と一致し、後から誰が何を承認したかを追えるようにするため。
 承認の対象はその head の中身で、聞いた後に積まれた commit は承認されていないため。
 それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した

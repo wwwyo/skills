@@ -19,7 +19,8 @@ fake = os.environ["FAKE"]
 args = sys.argv[1:]
 if args[:2] == ["pr", "view"]:
     st = os.path.join(fake, "pr_state")
-    print(json.dumps({"number": 7, "isDraft": False,
+    print(json.dumps({"number": 7, "isDraft": False, "url": "https://github.com/o/r/pull/7",
+                      "title": "レビュアーの thread を返信だけにする",
                       "state": open(st).read().strip() if os.path.exists(st) else "OPEN",
                       "mergeable": "MERGEABLE", "headRefOid": "h2" * 20}))
 elif args[:2] == ["pr", "comment"]:
@@ -72,6 +73,7 @@ spec.loader.exec_module(t)
 
 H, OLD = "h1" * 20, "h0" * 20
 REPO, N = "o/r", 7
+TITLE = "レビュアーの thread を返信だけにする"
 now = t._now()
 
 def iso(delta_min):
@@ -95,7 +97,7 @@ def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo",
                      "reviewDecision": "", "statusCheckRollup": [],
                      "reviews": [], "comments": [], "commits": [],
                      "updatedAt": iso(updated), "createdAt": iso(-180),
-                     "url": "https://github.com/o/r/pull/7", "title": "x"},
+                     "url": "https://github.com/o/r/pull/7", "title": TITLE},
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
 
@@ -234,7 +236,11 @@ if len(posts) != 1:
 post = json.loads(posts[0])
 if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
         or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
-        or not post["text"].startswith("@yuito118 ") or "未解消の thread 1 件" not in post["text"]:
+        or post["text"] != "\n".join([
+            f"@yuito118 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
+            "- o/r#7 https://github.com/o/r/pull/7（作成者 wwwyo）",
+            "- 待っているもの: 未解消の thread 1 件",
+            "- 実装者が対応するまで merge できない。1 時間動いていない"]):
     sys.exit(f"FAIL board post: {post}")
 # owner-merge は Board の repo の channel にオーナーを mention して投稿し、(PR, head) ごとに 1 回だけ。
 # merge・close されたらその投稿の thread に reply する。Orca の item（orchestration）は使わない
@@ -262,11 +268,13 @@ if len(posts) != 1 or args[:3] != ["board", "post", "wwwyo/me"] \
         or args[args.index("--as") + 1] != "lead" \
         or args[args.index("--scope") + 1] != t.BOARD_SCOPE \
         or args[args.index("--idempotency-key") + 1] != f"owner-merge:{REPO}#{N}:{H}" \
-        or not post["text"].startswith("@yuito118 ") \
-        or not all(x in post["text"] for x in (
-            "https://github.com/o/r/pull/7", "「x」", H[:7],
-            "見回りが merge しない path を触るので merge するか決めてください"
-            "（「merge して」と返せば Lead が merge する）")):
+        or post["text"] != "\n".join([
+            f"@yuito118 【相談】{TITLE} PR の merge 判断",
+            "- o/r#7 https://github.com/o/r/pull/7",
+            f"- Lead の LGTM: {H[:7]}",
+            "- CI green・未解消の thread 0・conflict なし",
+            "- 見回りが merge しない path を触るので、見回りは merge しない",
+            "- 「merge して」と返せば Lead が merge する"]):
     sys.exit(f"FAIL owner-merge post: {posts}")
 if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "msg_1":
     sys.exit(f"FAIL owner-merge state: {t.load_state()}")
@@ -286,7 +294,11 @@ open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
 reply = board_posts()[-1]
 if d.get("done") is not True or reply["args"][:3] != ["board", "post", "msg_9"] \
-        or "merged" not in reply["text"] or t.load_state().get("owner_merge"):
+        or reply["text"] != "\n".join([
+            f"【報告】{TITLE} PR を merge した",
+            "- o/r#7 https://github.com/o/r/pull/7",
+            "- 対応は不要です"]) \
+        or t.load_state().get("owner_merge"):
     sys.exit(f"FAIL owner-merge-done: {d} {reply}")
 # reply の出力に id が無くても投稿は済んでいるので done にする
 no_id = os.path.join(os.environ["FAKE"], "no_id")
@@ -325,11 +337,13 @@ def blocked(name, d, want):
         sys.exit(f"FAIL {name}: {d}")
 merged = os.path.join(os.environ["FAKE"], "merged")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
-thread([("msg_2", OWNER), ("msg_3", "u+lead")])
+SLACK = "vercel:project:prj_lB4TxxDLWLjxVDZyxZ1tsW8xiryo:production+slack:user:U09M56H5NE7"
+thread([("msg_2", OWNER), ("msg_3", "u+lead"), ("msg_4", SLACK)])
 asked_at(H)
 blocked("merge of an always-hold PR without approval", merge(), "lane=hold: ")
 blocked("approval by someone other than the owner", merge("msg_3"), "オーナーの返答ではない")
 blocked("approval not in the thread", merge("msg_9"), "オーナーの返答ではない")
+blocked("approval synced from Slack", merge("msg_4"), "オーナーの返答ではない")
 t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
 blocked("owner-approved merge skipped the other gates", merge("msg_2"), "unaddressed")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
