@@ -117,10 +117,10 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、home の Board channel に `--as lead` でオーナーを mention して merge するか聞く（Board のその thread に「merge して」と返れば Lead が `merge --owner-approved <その返答の message id>` で merge する。Slack からの返信は数えないので、返す場所を投稿に書く）。オーナーは Board と Slack しか見ないので Board に書く。投稿の id を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
-   | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿の thread に、`【報告】<PR タイトル> PR を merge した`（close なら close した）と reply する |
+   | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿に、reaction（merge は `white_check_mark`、close は `x`）を付ける。merge・close は見れば分かるので投稿はしない |
    | `hold` | 何もしない。理由は report に載せる |
 
-   Board の投稿（notify・owner-merge・owner-merge-done）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（オーナーの principal の mention（`NOTIFY_MENTION`）に続けて `【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
+   Board の投稿（notify・owner-merge）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（オーナーの principal の mention（`NOTIFY_MENTION`）に続けて `【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
 
 3. report を書く（下記）
 4. 最後に必ず `pr_triage.py lock release --run-id <plan.run_id>`。

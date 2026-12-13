@@ -364,23 +364,12 @@ if d.get("done") is not False or "open" not in d["reason"]:
     sys.exit(f"FAIL owner-merge-done while open: {d}")
 open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
-reply = board_posts()[-1]
-if d.get("done") is not True or reply["args"][:3] != ["board", "post", "msg_9"] \
-        or reply["text"] != "\n".join([
-            f"【報告】{TITLE} PR を merge した",
-            "- o/r#7 https://github.com/o/r/pull/7",
-            "- 対応は不要です"]) \
+react = board_posts()[-1]
+if d.get("done") is not True or react["args"][:4] != ["board", "react", "msg_9", "white_check_mark"] \
+        or react["args"][react["args"].index("--as") + 1] != "lead" \
+        or any(p["args"][1] == "post" for p in board_posts()[1:]) \
         or t.load_state().get("owner_merge"):
-    sys.exit(f"FAIL owner-merge-done: {d} {reply}")
-# reply の出力に id が無くても投稿は済んでいるので done にする
-no_id = os.path.join(os.environ["FAKE"], "no_id")
-open(no_id, "w").close()
-t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
-                                                  "message": "msg_9"}}})
-d = run(t._cmd_owner_merge_done)
-if d.get("done") is not True or t.load_state().get("owner_merge"):
-    sys.exit(f"FAIL owner-merge-done without a reply id: {d}")
-os.remove(no_id)
+    sys.exit(f"FAIL owner-merge-done: {d} {board_posts()}")
 # 投稿の id が無い entry は、何の話か分からない投稿をせずに state だけ落とす
 before = len(board_posts())
 t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}})
