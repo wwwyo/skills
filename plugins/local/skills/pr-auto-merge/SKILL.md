@@ -32,14 +32,15 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - Lead は指摘を must・should・nit のすべて thread にする
 - 実装者は nit を含むすべての thread に返答する（直した・見送る理由）。返答の無い thread は、
   コードが直っていても未解消として merge を止める
-- 直した thread は、Lead・review bot のどちらが始めたものでも実装者が自分で resolve してよい
+- 直した thread は、Lead・review bot のどちらが始めたものでも直した実装者が自分で resolve する。
+  実装者が閉じていなければ、Lead が再レビューで直ったことを確かめて resolve する
 - 見送る thread は、Lead の nit なら実装者が「対応しない」と書いて自分で resolve してよい。Lead の
   must・should と CodeRabbit 等の review bot の thread を見送るときは、実装者は resolve せず
   Lead の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
 - 人が始めた thread は、その人が resolve する。Lead は人の判断を代わりに閉じない
   （`resolve-threads` も人の thread を拒む）
-- Lead は再レビューで、自分と review bot の thread について「返答があるか」「その返答で良いか」を
-  見て、良ければ resolve する。
+- Lead は再レビューで、自分と review bot の thread を resolve 済みも含めてすべて確かめ、直っていなければ
+  指摘し直す。未解消の thread は「返答があるか」「その返答で良いか」を見て、良ければ resolve する。
   見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
   thread への返信は gh しか手段が無く、オーナーの名義になるため
 - 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
@@ -113,7 +114,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿の thread に、`【報告】<PR タイトル> PR を merge した`（close なら close した）と reply する |
    | `hold` | 何もしない。理由は report に載せる |
 
-   Board の投稿（notify・owner-merge・owner-merge-done）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（`@yuito118 【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
+   Board の投稿（notify・owner-merge・owner-merge-done）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（オーナーの principal の mention（`NOTIFY_MENTION`）に続けて `【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
 
 3. report を書く（下記）
 4. 最後に必ず `pr_triage.py lock release --run-id <plan.run_id>`。

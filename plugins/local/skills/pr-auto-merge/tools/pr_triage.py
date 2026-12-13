@@ -20,7 +20,7 @@ JSON を stdout に出す。
                   home の Board channel でオーナーに知らせる
   escalate        上限到達 PR へ escalation コメントを投稿して打ち切る
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
-  review-start    Lead のレビュー開始。claim を取り、Lead の未解消 thread を返す
+  review-start    Lead のレビュー開始。claim を取り、Lead の未解消と resolve 済みの thread を返す
   review-result   Lead のレビュー結果を head SHA に紐付けて記録する
   resolve-threads Lead か review bot が始めた thread だけを resolve する
   merge           merge の唯一の発行経路。発行直前に hard gate を全件引き直す
@@ -99,17 +99,20 @@ PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
                      "merge", "owner-merge", "owner-merge-done", "hold")
 PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge",
                      "owner-merge", "owner-merge-done")
-# 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）
-NOTIFY_MENTION = "@yuito118"
+# 実装者の対応待ちを知らせる相手と、repo ごとの Board channel（home repo ごとに 1 本）。
+# 相手はオーナーの principal で書く。handle（@yuito118 → @wwwyo）は Vercel のユーザー名に付いて変わり、
+# Board の actor の handle はその actor が書くまで追従しない。handle で書くと、変更の前後どちらかで
+# mention にならず素のテキストで残る（2026-12-13 に @wwwyo が ambiguous_mention で text になった）
+NOTIFY_MENTION = "@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY]"
 NOTIFY_AS = "lead"
 # 見回りの cwd は vercel link されていないので、team を明示しないと missing_scope で落ちる
 BOARD_SCOPE = "yuito118s-projects"
 BOARD_CHANNELS = {"wwwyo/jarvis": "wwwyo/jarvis", "wwwyo/jarvish": "wwwyo/jarvis",
                   "wwwyo/seahorse": "wwwyo/jarvis"}
 BOARD_DEFAULT_CHANNEL = "wwwyo/me"
-# merge 待ちに「merge して」と返せるオーナーの Board の author id（`vercel board actors` の @yuito118）。
+# merge 待ちに「merge して」と返せるオーナーの Board の author id（`vercel board actors` のオーナー。NOTIFY_MENTION と同じ principal）。
 # Slack から同期された返答（@vboard/wwwyo）は、Board 待ち受けの規則と同じく本人の許可として数えない
-OWNER_BOARD_AUTHORS = ("vercel:user:ks4x11s6bkf9DIuTfnPVPiYY",)
+OWNER_BOARD_AUTHORS = (NOTIFY_MENTION.removeprefix("@[").removesuffix("]"),)
 REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
 REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
@@ -1626,8 +1629,9 @@ def build_dispatch_message(repo, pr, items, review=None):
         "",
         "まず各指摘が妥当かを判断し、すべての thread に返答してください"
         "（直した・見送る理由）。返答の無い thread は未解消として merge を止めます。"
+        "直した thread は返答して自分で resolve する。見送るとき、"
         "Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と"
-        "CodeRabbit 等の bot の thread は自分で resolve せず、Lead の再レビューを待つ。"
+        "CodeRabbit 等の bot の thread を見送るときは自分で resolve せず、Lead の再レビューを待つ。"
         "人が始めた thread はその人が resolve する。merge はこちらで行うので不要です。",
         "",
         "push 後は CI を監視し、指摘対応が終わったら draft なら ready にしてください。"
@@ -2764,13 +2768,15 @@ def _comment_is_bot(c):
     return a.get("__typename") == "Bot" or a.get("login") in LEAD_LOGINS or _is_bot(a)
 
 
-def lead_threads(threads):
-    """Lead が resolve を受け持つ未解消の thread: Lead か review bot
-    （CodeRabbit 等）が始めたもの。人が始めた thread はその人が resolve する。"""
+def lead_threads(threads, resolved=False):
+    """Lead が受け持つ thread: Lead か review bot（CodeRabbit 等）が始めたもの。
+    resolved=False で未解消のもの、True で resolve 済みのもの（再レビューで直ったかを
+    確かめ直す）。人が始めた thread はその人が resolve する。"""
     out = []
     for t in threads:
         cs = ((t.get("comments") or {}).get("nodes")) or []
-        if t.get("isResolved") or not cs or not _comment_is_bot(cs[0]):
+        if bool(t.get("isResolved")) != resolved or not cs \
+                or not _comment_is_bot(cs[0]):
             continue
         out.append({"id": t.get("id"), "path": cs[0].get("path") or "",
                     "line": cs[0].get("line"),
@@ -2852,7 +2858,8 @@ def _cmd_review_start(a):
           "draft": bool(v.get("isDraft")),
           "previous": {k: rec.get(k) for k in ("sha", "verdict", "at")}
           if rec.get("sha") else None,
-          "replied": replied, "threads": mine})
+          "replied": replied, "threads": mine,
+          "resolved": lead_threads(threads, resolved=True)})
 
 
 def _require_claim(rec, claim_id):
@@ -3271,7 +3278,7 @@ SCHEMA = {
                          "送信回数と往復ラウンドを数え直す（旧値は resume event）。"
                          "未達を実査で確認したときだけ使う（送達済みなら二重送信）"},
     "review-start": {"args": "--repo R --number N [--force] [--claim C]",
-                     "out": "{start, claim?, sha, draft?, previous?, replied?, threads?, reason?}",
+                     "out": "{start, claim?, sha, draft?, previous?, replied?, threads?, resolved?, reason?}",
                      "effect": "30 分の claim を記録。claim が生きている、または同じ head を"
                                "レビュー済みで返答も無いときは start:false。--claim で自分の claim を"
                                "新しい head で取り直す"},

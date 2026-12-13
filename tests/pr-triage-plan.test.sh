@@ -74,6 +74,8 @@ spec.loader.exec_module(t)
 H, OLD = "h1" * 20, "h0" * 20
 REPO, N = "o/r", 7
 TITLE = "レビュアーの thread を返信だけにする"
+# Board の mention はオーナーの principal で書く（handle は変わると mention にならない）
+MENTION = "@[vercel:user:ks4x11s6bkf9DIuTfnPVPiYY]"
 now = t._now()
 
 def iso(delta_min):
@@ -237,7 +239,7 @@ post = json.loads(posts[0])
 if post["args"][:3] != ["board", "post", "wwwyo/me"] or "--as" not in post["args"] \
         or post["args"][post["args"].index("--scope") + 1] != t.BOARD_SCOPE \
         or post["text"] != "\n".join([
-            f"@yuito118 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
+            f"{MENTION} 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
             "- o/r#7 https://github.com/o/r/pull/7（作成者 wwwyo）",
             "- 待っているもの: 未解消の thread 1 件",
             "- 実装者が対応するまで merge できない。1 時間動いていない"]):
@@ -269,7 +271,7 @@ if len(posts) != 1 or args[:3] != ["board", "post", "wwwyo/me"] \
         or args[args.index("--scope") + 1] != t.BOARD_SCOPE \
         or args[args.index("--idempotency-key") + 1] != f"owner-merge:{REPO}#{N}:{H}" \
         or post["text"] != "\n".join([
-            f"@yuito118 【相談】{TITLE} PR の merge 判断",
+            f"{MENTION} 【相談】{TITLE} PR の merge 判断",
             "- o/r#7 https://github.com/o/r/pull/7",
             f"- Lead の LGTM: {H[:7]}",
             "- CI green・未解消の thread 0・conflict なし",
