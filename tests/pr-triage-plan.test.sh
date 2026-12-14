@@ -37,14 +37,15 @@ PY
 chmod +x "$work/bin/gh"
 
 # 偽の orca: slack post・react の引数と stdin の本文を $FAKE/slack に追記し、post には投稿の ref を返す。
-# slack read は $FAKE/thread.json を返す。それ以外は引数を $FAKE/orca に追記して ok を返す
+# slack read は $FAKE/thread.json を返す（仮の投稿の ref には、本物の ref を target に持つ $FAKE/posted.json）。それ以外は引数を $FAKE/orca に追記して ok を返す
 cat >"$work/bin/orca" <<'PY'
 #!/usr/bin/env python3
 import json, os, sys
 fake = os.environ["FAKE"]
 args = sys.argv[1:]
 if args[:2] == ["slack", "read"]:
-    print(json.dumps({"ok": True, "result": json.load(open(os.path.join(fake, "thread.json")))}))
+    name = "posted.json" if "::post-" in args[2] else "thread.json"
+    print(json.dumps({"ok": True, "result": json.load(open(os.path.join(fake, name)))}))
     sys.exit(0)
 if args[:1] == ["slack"]:
     path = os.path.join(fake, "slack")
@@ -440,6 +441,27 @@ if d["merged"] is not True or f"--match-head-commit {H}" not in open(merged).rea
 last = json.loads(t.jsonl_path().read_text().splitlines()[-1])
 if last["event"] != "merge" or last.get("approved_by") != "wwwyo":
     sys.exit(f"FAIL owner-approved merge event: {last}")
+os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
+# orca slack post は Slack に送る前の仮の ref（slack:<team>:<channel>::post-<uuid>）を返すことがある。
+# state にそれが残っていても、read で本物の投稿の ref に解いてから thread を照合する
+PROVISIONAL = "slack:T1:C1::post-0f0f"
+def posted(ref):
+    open(os.path.join(os.environ["FAKE"], "posted.json"), "w").write(json.dumps({
+        "target": {"ref": ref, "label": "#c"}, "messages": []}))
+t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                                  "message": PROVISIONAL}}})
+os.remove(merged)
+posted(PROVISIONAL)
+blocked("approval before the asked post reached Slack", merge(reply_ref(2)), "Slack にまだ届いていない")
+posted(ROOT)
+blocked("approval in another thread of a provisional post", merge("slack:T1:C1:5.000:6.000"),
+        "thread の返答ではない")
+blocked("a bot reply to a provisional post", merge(reply_ref(3)), "bot の投稿")
+if os.path.exists(merged):
+    sys.exit("FAIL blocked merges of a provisional post called gh pr merge")
+d = merge(reply_ref(2))
+if d["merged"] is not True:
+    sys.exit(f"FAIL owner-approved merge of a provisional post: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
 # orca slack が待ちきれなかったら、traceback ではなく ApiError として fail() に渡る
 real_run = t.subprocess.run
