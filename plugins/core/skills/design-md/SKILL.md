@@ -69,7 +69,7 @@ logomark と wordmark をセットで設計しても、同じ文字でも用途�
 
 ## design.md のフォーマット
 
-[references/format.md](references/format.md) を両モードで必ず読み、節と CSS block の形式を揃える。format と check の正本はこの skill。
+[references/format.md](references/format.md) を両モードで読み、節と CSS block の形式を揃える。format と check の正本はこの skill。
 
 ## 日本語タイポグラフィ
 

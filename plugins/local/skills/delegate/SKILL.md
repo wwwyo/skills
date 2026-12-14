@@ -11,7 +11,7 @@ description: "別 agent への委譲・相談・レビューで harness・model�
 
 | 役割       | public                                                                                                         | personal                                                                   | work |
 | -------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- |
-| Operator | 1. claude:opus:high, 2. pi:opencode-go/deepseek-v4.1-flash:high                                                | 同じ                                                                         | 同じ   |
+| Operator | 1. claude:opus:xhigh, 2. pi:opencode-go/deepseek-v4.1-flash:high                                               | 同じ                                                                         | 同じ   |
 | worker   | 1. pi:opencode-go/deepseek-v4.1-flash:high, 2. pi:opencode-go/muse-spark-1.3-contributor:high                  | 1. pi:opencode-go/deepseek-v4.1-flash:high                                 | 同左   |
 | review   | 1. claude:opus:high, 2. pi:opencode-go/deepseek-v4.1-flash:high, 3. pi:opencode-go/muse-spark-1.3-contributor:high | 1. claude:opus:high, 2. pi:opencode-go/deepseek-v4.1-flash:high            | 同左   |
 
@@ -127,7 +127,7 @@ commit / push / PR 作成 / merge / branch 削除は <委譲する操作を列�
 - **prompt の禁止事項は絶対の境界ではない。** 委譲先 session へのユーザー明示指示は prompt の禁止を上書きしうる。強い境界が必要なら再委譲と同じく設定で絞る
 - **委譲した PR を親が merge する運用では、merge 完了の確認まで委譲先に修正 push をさせない。** bot は ready 後も指摘を出し続け、委譲先が対応 push すると親の merge と head が競合する。停止条件を「ready 化まで」と prompt に明記し、以降の指摘対応は親か次の委譲に回す
 - **分割と起動は親が担当する。** 子に分割・起動を任せると、子同士の調整が発生して stall の温床になる
-- **worktree 内で動かしているときは絶対パスを必ず渡す。** 相対パスや repo 名だけだと、委譲先は main checkout 側を開く
+- **worktree 内で動かしているときは絶対パスを渡す。** 相対パスや repo 名だけだと、委譲先は main checkout 側を開く
 - **モデルは親が決める。** この skill の「Agent・モデルの共通設定」から役割・データ区分で harness・model・effort と fallback 順を選び、起動時に指定する。委譲先に選ばせない
 - **委譲元側の setup は委譲前に委譲元が完了する。** repo 作成・初回 push・wiki 登録のような SSOT 登録は「指示に含める」だけでは完了とみなさない — 未完了のまま委譲先が作業を始めると、後で漏れに気づいても差分の切り分けが付かない
 - **personal データ区分の委譲は境界を明記する。** 認証操作（ログイン・窓口・署名）は人間に残し、生成物は `.local.` 命名で git 管理外に置くことを brief に書く。login・署名を tool として公開する harness では tool/permission 設定でも閉じる
