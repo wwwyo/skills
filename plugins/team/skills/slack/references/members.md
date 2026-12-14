@@ -1,0 +1,11 @@
+# Slack members
+
+Member IDs in the `wwwyo` workspace, and what each member does. Mention someone by writing `<@ID>` in the post.
+
+The roles are copies: a bot's own source is its purpose in `orca bot list` and its repo. When a role changes there, change it here too.
+
+| Name | Member ID | Role |
+| --- | --- | --- |
+| wwwyo | `U09M56H5NE7` | The owner. Makes the decisions and approves merges. |
+| Lead | `U0CRPMN5CUX` | Bot on the owner's PC. Takes work that needs the owner's PC and does it with workers (implementing, investigating), and reviews PRs. |
+| Muse | `U0CRXGQRUP7` | Agent outside Orca, `wwwyo-muse` on GitHub. Builds what it makes in wwwyo/muse. |
