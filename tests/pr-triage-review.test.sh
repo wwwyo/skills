@@ -10,6 +10,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/state" "$work/me"
 export PR_WATCH_STATE_DIR="$work/state" PR_WATCH_ME_REPO="$work/me" FAKE="$work"
 export PATH="$work/bin:$PATH"
+# claim の会話の id は env から取るので、走らせた会話の id を混ぜない
+unset ORCA_AGENT_SESSION_ID
 
 # 偽の gh。PR の状態は $FAKE/*.json を読み、resolve の呼び出しは $FAKE/resolved に追記する
 cat >"$work/bin/gh" <<'PY'
@@ -68,6 +70,22 @@ r="$(python3 "$tool" review-start --repo o/r --number 7)"
 r="$(python3 "$tool" review-start --repo o/r --number 7 --claim "$claim")"
 [ "$(field 'd["start"]' <<<"$r") $(field 'd["claim"]' <<<"$r")" = "True $claim" ] || fail "renew own claim: $r"
 
+# 2d. 切れた claim を取り直すときは、見回りが数えられるよう expired_claims に残す。claim には会話の id を残す
+rec="$work/state/reviews/o__r__7.json"
+python3 - "$rec" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+if d.get("expired_claims"):
+    sys.exit("renewing a live claim kept it as expired")
+d["claim"]["at"] = "2026-01-01T00:00:00Z"
+json.dump(d, open(p, "w"))
+PY
+r="$(ORCA_AGENT_SESSION_ID=chat-9 python3 "$tool" review-start --repo o/r --number 7)"
+[ "$(field 'd["start"]' <<<"$r")" = True ] || fail "start after the claim expired: $r"
+[ "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print([c["id"] for c in d["expired_claims"]], d["claim"]["chat"])' "$rec")" = "['$claim'] chat-9" ] \
+  || fail "expired claim not kept: $(cat "$rec")"
+claim="$(field 'd["claim"]' <<<"$r")"
+
 # 2c. claim した head と違う sha は記録しない
 if python3 "$tool" review-result --repo o/r --number 7 --sha bbb222 --verdict changes --claim "$claim" >/dev/null; then
   fail "recorded a head that was not claimed"
@@ -92,6 +110,8 @@ r="$(python3 "$tool" resolve-threads --repo o/r --number 7 --claim "$claim" --id
 threads "$other_thread"
 r="$(python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lgtm --claim "$claim")"
 [ "$(field 'd["recorded"]["verdict"]' <<<"$r")" = lgtm ] || fail "result: $r"
+# 見回りが数える前に結果が来ても、退避した切れた claim は残る
+[ "$(field '[c["chat"] for c in d["recorded"]["expired_claims"]]' <<<"$r")" = "[None]" ] || fail "expired claims dropped by result: $r"
 
 # 6. 同じ head で返答も無ければ始めない。--force なら始める
 r="$(python3 "$tool" review-start --repo o/r --number 7)"

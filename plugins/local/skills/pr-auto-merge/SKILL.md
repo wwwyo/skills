@@ -47,7 +47,11 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 - 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
   thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、Lead が前回のレビューで残した thread を
   実装者が resolve したとき（resolve には返答が付かないことがあり、Lead が changes と言った head をそのまま merge しないため）。
-  同じ head・返答への依頼は 60 分待ち、2 回で打ち切って hold に残す
+  同じ head・返答への依頼は 60 分待つ。依頼の回数は、Lead がレビュー結果を返すまで head が進んでも
+  数え続け、結果を返さずに切れた claim（会話の turn が止まった）も 1 回に数える。2 回に達したら
+  再レビューを頼むのをやめ、`notify` でオーナーに Slack で 1 度知らせる。回数を head ごとに数えると、
+  Lead の会話が止まったまま head が進むたびに 1 回目に戻り、止まった会話へ依頼を送り続けるだけで
+  誰も気づかないため（止まった会話への `@orca-bots` は Orca に溜まり、Lead に届かない）
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
   （`threads_resolved`）に残る
 - 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
@@ -58,7 +62,9 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
 Lead の会話（`review-start`・`review-result`）だけにする。見回りの `state.json` と書き手を分け、
 同じファイルを 2 つの process が同時に書かないようにする。`review-start` は 30 分の claim を取り、
 claim が生きている間は別の会話も見回りも同じ PR のレビューを始めず、見回りは dispatch も
-merge も出さない（前の head の lgtm が残っていても、読み直しの結果を待つ）。
+merge も出さない（前の head の lgtm が残っていても、読み直しの結果を待つ）。claim には会話の id
+（`ORCA_AGENT_SESSION_ID`）を残し、Lead が止まったときの通知でどの会話かを示す。切れた claim を
+`review-start` が取り直すときは、見回りが数える前に消えないよう記録の `expired_claims` に残す。
 
 bot の依存更新のみの PR は、script が base/head の実 manifest 差分から全件の
 更新種別を判定し、**全更新が minor/patch または devDependencies（major 含む）なら
@@ -114,7 +120,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    |--------|---------|
    | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
-   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
+   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。Lead のレビュー待ちの PR では、再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が結果を返していないときだけ、止まっていそうな Lead の会話の id を添えて同じ channel に 1 回だけ知らせる（`kind: lead`）。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
    | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが Lead を mention して「merge して」と返すと Lead が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |

@@ -106,12 +106,12 @@ def facts(files=("src/a.py",), threads=(), draft=False, author="wwwyo",
             "files": list(files), "renamed_from": [],
             "threads": list(threads), "required": []}
 
-def review(sha=H, verdict="lgtm", at=-30, claim=None, open_threads=None):
+def review(sha=H, verdict="lgtm", at=-30, claim=None, open_threads=None, chat=None):
     rec = {"sha": sha, "verdict": verdict, "at": iso(at)}
     if open_threads is not None:
         rec["open_threads"] = open_threads
     if claim is not None:
-        rec["claim"] = {"id": "c", "sha": H, "at": iso(claim)}
+        rec["claim"] = {"id": "c", "sha": H, "at": iso(claim), "chat": chat}
     t.REVIEW_DIR.mkdir(parents=True, exist_ok=True)
     t.save_review(REPO, N, rec)
 
@@ -253,11 +253,14 @@ review(sha=OLD)
 state = {"review_requests": {t.pr_key(REPO, N): {
     "token": t.review_request_token(H, []), "at": iso(-10), "count": 1}}}
 check("already requested", decide(facts(), state), "hold", "依頼済み")
+# Lead が結果を返した後は、同じ head・返答でも 60 分たてば頼み直す（回数の上限は Lead が黙っている間だけ）
 state["review_requests"][t.pr_key(REPO, N)].update(at=iso(-90), count=2)
-check("request limit", decide(facts(), state), "hold", "届かない")
+check("Lead answered, same token, waited", decide(facts(), state), "request-review")
+review(sha=OLD, at=-200)
+check("request limit", decide(facts(), state), "notify")
 # always-hold の PR も Lead のレビューは回し、merge だけを人の判断に残す
 hp = ["src/auth/login.py"]
-check("always-hold path, request limit", decide(facts(files=hp), state), "hold", "届かない")
+check("always-hold path, request limit", decide(facts(files=hp), state), "notify")
 clear_review()
 check("always-hold path, no review", decide(facts(files=hp)), "request-review")
 review(sha=OLD)
@@ -485,6 +488,102 @@ for repo, channel in (("fudoki-hensansitu/fudoki", FUDOKI), ("fudoki-hensansitu/
                       ("wwwyo/apps", ME), ("wwwyo/skills", ME), ("wwwyo/me", ME)):
     if t.slack_channel(repo) != channel:
         sys.exit(f"FAIL slack channel {repo}: {t.slack_channel(repo)}")
+clear_review()
+
+# Lead が再レビューの結果を返さないまま head が進んでも、依頼の回数は 1 回目に戻らない。
+# 2 回（結果を返さずに切れた claim を含む）で依頼をやめ、Slack でオーナーに 1 度だけ知らせる
+def asked(sha=OLD, at=-20, count=1, **kw):
+    return {"review_requests": {t.pr_key(REPO, N): {
+        "token": t.review_request_token(sha, []), "sha": sha, "at": iso(at), "count": count, **kw}}}
+review(sha=OLD, at=-200)
+check("Lead silent, head moved after 1 request", decide(facts(), asked()), "request-review")
+check("Lead silent, head moved after 2 requests", decide(facts(), asked(count=2)), "notify")
+check("Lead silent, same head, 2 requests, waiting", decide(facts(), asked(sha=H, count=2)),
+      "hold", "依頼済み")
+check("Lead silent, same head, 2 requests, waited", decide(facts(), asked(sha=H, at=-70, count=2)),
+      "notify")
+check("Lead silent, already notified",
+      decide(facts(), asked(count=2, notified=iso(-5))), "hold", "通知済み")
+review(sha=OLD, at=-10)
+check("Lead answered after the requests", decide(facts(), asked(count=2)), "request-review")
+# Lead が始めたまま結果を返さずに claim が切れたら、それも 1 回に数え、会話の id を添える
+review(sha=OLD, at=-200, claim=-40, chat="chat-88")
+st = asked(at=-50)
+entry = t.compute_pr_decision({"repo": REPO, "number": N}, facts(), [], {}, st)
+a = entry["actions"][0]
+if a.get("type") != "notify" or a.get("kind") != "lead" or a.get("chat") != "chat-88" \
+        or a.get("dead_claims") != 1:
+    sys.exit(f"FAIL dead claim: {a}")
+if [d["id"] for d in st["lead_dead_claims"][t.pr_key(REPO, N)]] != ["c"]:
+    sys.exit(f"FAIL dead claim record: {st}")
+t.compute_pr_decision({"repo": REPO, "number": N}, facts(), [], {}, st)
+if len(st["lead_dead_claims"][t.pr_key(REPO, N)]) != 1:
+    sys.exit(f"FAIL dead claim recorded twice: {st}")
+# request-review は Lead が黙っている間、前の依頼の回数と最初の依頼の時刻を引き継ぐ
+import argparse, contextlib, io, os
+def run_cmd(fn):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        fn(argparse.Namespace(repo=REPO, number=N))
+    return json.loads(out.getvalue())
+real = (t.pr_view, t.pr_threads, t.gh, t.pr_facts)
+comments = []
+t.pr_view = lambda repo, number: facts()["view"]
+t.pr_threads = lambda repo, number: []
+t.gh = lambda args, timeout=120: comments.append(args)
+review(sha=OLD, at=-200)
+t.save_state(asked(at=-20))
+d = run_cmd(t._cmd_request_review)
+req = t.load_state()["review_requests"][t.pr_key(REPO, N)]
+if d.get("count") != 2 or req["first_at"] != iso(-20) or len(comments) != 1:
+    sys.exit(f"FAIL request-review count carry: {d} {req}")
+review(sha=OLD, at=-10)
+t.save_state(asked(sha=H, at=-90, count=2))
+d = run_cmd(t._cmd_request_review)
+if d.get("count") != 1:
+    sys.exit(f"FAIL request-review count after Lead answered: {d}")
+# 2 回黙っていたら request-review は頼まず、notify に回す
+review(sha=OLD, at=-200)
+t.save_state(asked(count=2))
+d = run_cmd(t._cmd_request_review)
+if d.get("requested") is not False or "notify" not in d["reason"]:
+    sys.exit(f"FAIL request-review after 2 silent requests: {d}")
+# 見回りの前に review-start が切れた claim を取り直しても、その claim を数える
+rec = {"sha": OLD, "verdict": "lgtm", "at": iso(-200),
+       "claim": {"id": "c2", "sha": H, "at": iso(-1), "chat": "chat-2"},
+       "expired_claims": [{"id": "c1", "sha": H, "at": iso(-40), "chat": "chat-1"}]}
+t.save_review(REPO, N, rec)
+st = asked(at=-50)
+t.compute_pr_decision({"repo": REPO, "number": N}, facts(), [], {}, st)
+if [d["id"] for d in st["lead_dead_claims"][t.pr_key(REPO, N)]] != ["c1"]:
+    sys.exit(f"FAIL expired claim kept by review-start: {st}")
+# notify は Lead が止まった PR を、会話の id 付きで 1 回だけ知らせる
+t.pr_facts = lambda repo, number, cache: facts()
+review(sha=OLD, at=-200, claim=-40, chat="chat-88")
+st = asked(at=-50)
+t.compute_pr_decision({"repo": REPO, "number": N}, facts(), [], {}, st)
+t.save_state(st)
+slack_log = os.path.join(os.environ["FAKE"], "slack")
+if os.path.exists(slack_log):
+    os.remove(slack_log)
+d = run_cmd(t._cmd_notify)
+if d.get("notified") is not True or d.get("kind") != "lead" or d.get("channel") != ME:
+    sys.exit(f"FAIL lead stall notify: {d}")
+d = run_cmd(t._cmd_notify)
+if d.get("notified") is not False or "通知済み" not in d["reason"]:
+    sys.exit(f"FAIL second lead stall notify: {d}")
+posts = [json.loads(x) for x in open(slack_log)]
+if len(posts) != 1 or posts[0]["text"] != "\n".join([
+        f"{MENTION} 【連絡】{TITLE} PR のレビューで Lead が止まっている",
+        "- <https://github.com/o/r/pull/7|o/r#7>",
+        f"- {t._jst_hm(iso(-50))} からの再レビューの依頼 1 回に、Lead のレビュー結果が無い",
+        "- 始めたまま結果を返さずに切れたレビュー: 1 回",
+        "- 止まっていそうな Lead の会話: chat-88",
+        "- 見回りはこの PR に再レビューを頼まない。Lead がレビュー結果を返すと再開する"]):
+    sys.exit(f"FAIL lead stall post: {posts}")
+os.remove(slack_log)
+t.pr_view, t.pr_threads, t.gh, t.pr_facts = real
+t.save_state({})
 clear_review()
 
 # run lock: 15 分前の lock は生きている（次の tick は飛ばす）。26 分前は回収する
