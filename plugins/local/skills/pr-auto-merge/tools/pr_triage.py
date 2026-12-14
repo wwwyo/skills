@@ -1604,10 +1604,15 @@ def owner_merge_ready(facts, review):
     return not rest, rest
 
 
+def slack_pr_link(repo, view):
+    """Slack の自動リンクは URL の後ろを空白まで取り込むので、URL を裸で置かず <url|label> にする。"""
+    return f"<{view.get('url')}|{repo}#{view.get('number')}>"
+
+
 def build_owner_merge_message(repo, view, head):
     return "\n".join([
         f"{NOTIFY_MENTION} 【相談】{view.get('title') or ''} PR の merge 判断",
-        f"- {repo}#{view.get('number')} {view.get('url')}",
+        f"- {slack_pr_link(repo, view)}",
         f"- Lead の LGTM: {head[:7]}",
         "- CI green・未解消の thread 0・conflict なし",
         "- 見回りが merge しない path を触るので、見回りは merge しない",
@@ -1687,7 +1692,7 @@ def build_notify_message(repo, view, waits):
     author = (view.get("author") or {}).get("login") or "?"
     return "\n".join([
         f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR が実装者の対応待ちで止まっている",
-        f"- {repo}#{view.get('number')} {view.get('url')}（作成者 {author}）",
+        f"- {slack_pr_link(repo, view)}（作成者 {author}）",
         "- 待っているもの: " + "、".join(waits),
         "- 実装者が対応するまで merge できない。待ちが始まってから 1 時間、PR も動いていない",
     ])
