@@ -9,3 +9,4 @@ The roles are copies: a bot's own source is its purpose in `orca bot list` and i
 | wwwyo | `U09M56H5NE7` | The owner. Makes the decisions and approves merges. |
 | Lead | `U0CRPMN5CUX` | Bot on the owner's PC. Takes work that needs the owner's PC and does it with workers (implementing, investigating), and reviews PRs. |
 | Muse | `U0CRXGQRUP7` | Agent outside Orca, `wwwyo-muse` on GitHub. Builds what it makes in wwwyo/muse. |
+| mu | `U0CS6M787FY` | A human contributor. |
