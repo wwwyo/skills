@@ -319,7 +319,7 @@ post = json.loads(posts[0])
 if post["args"] != ["slack", "post", ME, "--text-file", "-", "--json"] \
         or post["text"] != "\n".join([
             f"{MENTION} 【連絡】{TITLE} PR が実装者の対応待ちで止まっている",
-            "- o/r#7 https://github.com/o/r/pull/7（作成者 wwwyo）",
+            "- <https://github.com/o/r/pull/7|o/r#7>（作成者 wwwyo）",
             "- 待っているもの: 未解消の thread 1 件",
             "- 実装者が対応するまで merge できない。待ちが始まってから 1 時間、PR も動いていない"]):
     sys.exit(f"FAIL slack post: {post}")
@@ -348,12 +348,22 @@ args = post.get("args", [])
 if len(posts) != 1 or args != ["slack", "post", ME, "--text-file", "-", "--json"] \
         or post["text"] != "\n".join([
             f"{MENTION} 【相談】{TITLE} PR の merge 判断",
-            "- o/r#7 https://github.com/o/r/pull/7",
+            "- <https://github.com/o/r/pull/7|o/r#7>",
             f"- Lead の LGTM: {H[:7]}",
             "- CI green・未解消の thread 0・conflict なし",
             "- 見回りが merge しない path を触るので、見回りは merge しない",
             "- この thread で Lead を mention して「merge して」と返せば Lead が merge する"]):
     sys.exit(f"FAIL owner-merge post: {posts}")
+# Slack は裸の URL を空白まで自動リンクにするので、Slack への投稿で URL の直後に全角文字を続けない
+import re
+def glued_urls(text):
+    return re.findall(r"https?://\S*[^\x00-\x7f]\S*", re.sub(r"<[^<>]*>", "", text))
+view = {"number": 7, "url": "https://github.com/o/r/pull/7", "title": "題",
+        "author": {"login": "作成者名"}}
+for text in (t.build_notify_message(REPO, view, ["未解消の thread 1 件"]),
+             t.build_owner_merge_message(REPO, view, H)):
+    if glued_urls(text):
+        sys.exit(f"FAIL bare url glued to a non-ASCII char: {glued_urls(text)} in {text!r}")
 if t.load_state()["owner_merge"][t.pr_key(REPO, N)].get("message") != "slack:T1:C1::1.000":
     sys.exit(f"FAIL owner-merge state: {t.load_state()}")
 if os.path.exists(os.path.join(os.environ["FAKE"], "orca")):
