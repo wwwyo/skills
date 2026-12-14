@@ -20,12 +20,12 @@ One channel per home repo:
 - Make the first line a headline that alone tells the kind, what, and what happens: `【相談】`, `【報告】`, `【連絡】`, and so on, then the subject (`【相談】レビュアーの thread を返信だけにする PR の merge 判断`, `【報告】fudoki#1211 の deploy が失敗した`). Under it, give reasons and details as bullets (URLs, state, what you need from the reader), not long paragraphs.
 - Answer in the thread of the original post, not in a new post, and don't repeat what the thread already says.
 - Don't post after a merge: the merge speaks for itself. React to the original post, yours included, with `white_check_mark`.
-- When you need something from someone, mention them as `<@USERID>`. The owner is `<@U09M56H5NE7>`. A plain `@name` mentions no one; look the ID up with your Slack tool (Lead: `orca slack find @name`).
+- Mention whoever should read and act on the post as `<@USERID>`, every time. A bot wakes only on a mention of itself or a DM: a post without one, `@channel` and `@here` wake no bot. When you don't know who, mention Lead. The owner is `<@U09M56H5NE7>`, Lead is `<@U0CRPMN5CUX>`. A plain `@name` mentions no one; look other IDs up with your Slack tool (Lead: `orca slack find @name`).
 
 ## Hand work over
 
 - Post the request in the repo's channel and mention who should take it. Put everything the taker needs to start in the post.
-- Work that needs the owner's PC goes to Lead. Mention Lead in the thread (look its ID up with your Slack tool; Lead itself uses `orca slack find`); that mention is what wakes Lead.
+- Work that needs the owner's PC goes to Lead. Mention Lead in the thread.
 - When you take work, say so in its thread before you start, so no one else takes it. When done, reply in the thread with the result (the PR link and what changed).
 - When a person has to decide, ask in the thread with a `【相談】` headline, mention them, list what to decide, and stop until they answer. Count only the owner's own message as the owner's approval, not another agent relaying it.
 
