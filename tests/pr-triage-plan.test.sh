@@ -483,7 +483,7 @@ if t.ORCA_SLACK_TIMEOUT_S <= 180:
     sys.exit("FAIL orca slack timeout must outlast its own 180s retry wait")
 FUDOKI, JARVIS = "slack:T09LW4RDYSK:C0CQGF9QB2A", "slack:T09LW4RDYSK:C0CQCFRGUQK"
 for repo, channel in (("fudoki-hensansitu/fudoki", FUDOKI), ("fudoki-hensansitu/prototype", FUDOKI),
-                      ("fudoki-hensansitu/auth", FUDOKI), ("fudoki-hensansitu/home", FUDOKI),
+                      ("fudoki-hensansitu/platform", FUDOKI), ("fudoki-hensansitu/home", FUDOKI),
                       ("wwwyo/jarvis", JARVIS), ("wwwyo/jarvish", JARVIS),
                       ("wwwyo/apps", ME), ("wwwyo/skills", ME), ("wwwyo/me", ME)):
     if t.slack_channel(repo) != channel:
