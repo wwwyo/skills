@@ -4,7 +4,7 @@
 
 - API key / token は設定ファイルやリポジトリに平文で置かず、`mise set --age-encrypt` で age 暗号化して `mise.toml` の `[env]` に格納する。暗号文なので、自分の鍵だけで復号する場所（dotfiles・個人の repo）では commit / 同期してよい。
 - macOS では復号鍵（age secret key）を生ファイルとして持たず、Keychain（service=`mise-age-key`）にのみ置く。
-- Keychain の無い Linux（omarchy）は、そのマシン専用の鍵を `~/.config/mise/age.txt`（600 の平文の鍵 file、chezmoi 管理外）に置く。鍵は `age-keygen -pq=false` で作る。age 1.4.0 の既定は post-quantum の鍵で、mise はそれを identity として読めず復号に失敗する。mise はこの path を既定で読むので、非対話の spawn でも復号できる。Mac の鍵は持ち込まず、そのマシンで使う値だけをこの鍵宛てに暗号化する（`--age-key-file ~/.config/mise/age.txt` で宛先を絞る）。その暗号文は他のマシンも読む global の `config.toml` には置かず、そのマシンにだけ配る file（Linux だけに配る `MISE_ENV` の profile など）に置く。他のマシンでは復号できず、`age.strict` が有効なら mise が止まるため。
+- Keychain の無い Linux（omarchy）は、そのマシン専用の鍵を `~/.config/mise/age.txt`（600 の平文の鍵 file、chezmoi 管理外）に置く。鍵は `age-keygen -pq=false -o ~/.config/mise/age.txt` で作る（`-o` は file を 600 で作る。stdout を `>` で受けると umask しだいで 644 になる）。age 1.4.0 の既定は post-quantum の鍵で、mise はそれを identity として読めず復号に失敗する。mise はこの path を既定で読むので、非対話の spawn でも復号できる。Mac の鍵は持ち込まず、そのマシンで使う値だけをこの鍵宛てに暗号化する（`--age-key-file ~/.config/mise/age.txt` で宛先を絞る）。その暗号文は他のマシンも読む global の `config.toml` には置かず、そのマシンにだけ配る file（Linux だけに配る `MISE_ENV` の profile など）に置く。他のマシンでは復号できず、mise は既定でエラーで止まるため（`age.strict` を false にすると止まらず空値になる）。
 - Keychain の age key は shell 起動時に `MISE_AGE_KEY` env へ注入し、mise がそれを使って復号する。
 
 ## team 共有の repo
