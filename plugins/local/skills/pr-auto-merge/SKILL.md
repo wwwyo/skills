@@ -192,7 +192,7 @@ path 分類・Lead のレビュー@head と記録後の返答の有無 または
 実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
 always-hold の PR は、オーナーが Slack の merge 待ちの投稿の thread で Lead を mention して「merge して」と返したら、Lead が
 `pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の Slack の ref>` で merge する。
-hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の ref がその投稿の thread にあり（script が `orca slack read` で確かめる）、merge 待ちを聞いた head が今の head と同じときに限る。返答の ref を event に残すのは、後から誰が何を承認したかを追えるようにするため。返答の書き手がオーナーかは script では確かめられない（`orca slack read` は書き手を表示名でしか返さず、表示名は誰でも名乗れる）。オーナーの mention で起きた Lead が、Slack の出来事の書き手がオーナー（member ID `U09M56H5NE7`）であることを確かめてから `--owner-approved` を付ける。
+hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の ref がその投稿の thread にあり（script が `orca slack read` で確かめる）、merge 待ちを聞いた head が今の head と同じときに限る。bot・app の投稿（`orca slack read` の `app: true`）は返答として受け付けない。返答の ref と書き手の表示名（`approved_by`）を merge の event に残すのは、後から誰が何を承認したかを追えるようにするため。返答の書き手がオーナーかは script では確かめられない（`orca slack read` は書き手を表示名でしか返さず、表示名は誰でも名乗れる）。オーナーの mention で起きた Lead が、Slack の出来事の書き手がオーナー（member ID `U09M56H5NE7`）であることを確かめてから `--owner-approved` を付ける。
 承認の対象はその head の中身で、聞いた後に積まれた commit は承認されていないため。
 それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した

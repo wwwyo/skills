@@ -1569,7 +1569,8 @@ def notify_decision(state, repo, num, view, token, waits, now=None):
     if waited * 60 < DISPATCH_QUIET_S:
         return {"type": "hold", "reason": f"{why}: 待ちが始まって {waited} 分"}
     sent = (state.get("notified") or {}).get(pr_key(repo, num)) or {}
-    if sent.get("token") == token:
+    # Board の頃の entry（via が無い）はオーナーに届いていないので、Slack に 1 度出し直す
+    if sent.get("token") == token and sent.get("via") == "slack":
         return {"type": "hold", "reason": "実装者の対応待ち（Slack で通知済み）"}
     try:
         worker = pr_worker(bot_workers(), repo, num, view.get("url"))
@@ -1585,7 +1586,8 @@ def notify_decision(state, repo, num, view, token, waits, now=None):
 def owner_merge_decision(state, repo, num, head):
     """merge できる状態の always-hold の PR を、オーナーに Slack で聞くか。"""
     asked = (state.get("owner_merge") or {}).get(pr_key(repo, num)) or {}
-    if asked.get("sha") == head:
+    # message が Slack の投稿でない entry（Board の頃の分）は聞いていないものとして聞き直す
+    if asked.get("sha") == head and slack_thread(asked.get("message")):
         return {"type": "hold", "reason": "オーナーの merge 待ち（Slack に投稿済み）"}
     return {"type": "owner-merge", "head": head}
 
@@ -1617,10 +1619,17 @@ def build_owner_merge_message(repo, view, head):
 OWNER_MERGE_DONE_EMOJI = {"MERGED": "white_check_mark", "CLOSED": "x"}
 
 
+# orca slack は rate limit の Retry-After を最長 180 秒待って再試行するので、それより長く待つ
+ORCA_SLACK_TIMEOUT_S = 240
+
+
 def _orca_slack(args, text=None):
-    r = subprocess.run([ORCA, "slack", *args, "--json"], input=text,
-                       stdin=None if text is not None else subprocess.DEVNULL,
-                       capture_output=True, text=True, timeout=120)
+    try:
+        r = subprocess.run([ORCA, "slack", *args, "--json"], input=text,
+                           stdin=None if text is not None else subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=ORCA_SLACK_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        raise ApiError(f"orca slack {args[0]} timed out after {ORCA_SLACK_TIMEOUT_S}s")
     try:
         d = json.loads(r.stdout or "{}")
     except json.JSONDecodeError:
@@ -1652,22 +1661,26 @@ def slack_thread(ref):
     return ":".join(parts[:3] + [parts[4]])
 
 
-def owner_approval_error(asked, message_ref):
-    """message_ref が merge 待ちの投稿の thread にある返答か。違えば理由を返す。
-    orca slack read は書き手を表示名でしか返さず、本人を確かめられない。書き手がオーナーかは、
-    オーナーの mention で起きた Lead が Slack の出来事の書き手で確かめてから --owner-approved を付ける。"""
+def owner_approval(asked, message_ref):
+    """message_ref が merge 待ちの投稿の thread にある、人の返答か。(返答, 拒む理由) を返す。
+    orca slack read は書き手を表示名でしか返さず、本人を確かめられない。script は bot・app の
+    投稿だけを弾き、書き手がオーナーかは、オーナーの mention で起きた Lead が Slack の出来事の
+    書き手で確かめてから --owner-approved を付ける。"""
     thread = slack_thread(asked.get("message"))
     if not thread:
-        return "merge 待ちの Slack の投稿の ref が state に無い"
+        return None, "merge 待ちの Slack の投稿の ref が state に無い"
     if not message_ref.startswith(thread + ":") or message_ref == thread + ":" + thread.rsplit(":", 1)[1]:
-        return f"{message_ref} は merge 待ちの投稿（{asked['message']}）の thread の返答ではない"
+        return None, f"{message_ref} は merge 待ちの投稿（{asked['message']}）の thread の返答ではない"
     try:
         messages = _orca_slack(["read", thread, "--limit", "100"]).get("messages") or []
     except ApiError as e:
-        return f"Slack の thread を読めない: {e}"
-    if not any(m.get("ref") == message_ref for m in messages):
-        return f"{message_ref} が merge 待ちの投稿（{asked['message']}）の thread に無い"
-    return None
+        return None, f"Slack の thread を読めない: {e}"
+    reply = next((m for m in messages if m.get("ref") == message_ref), None)
+    if not reply:
+        return None, f"{message_ref} が merge 待ちの投稿（{asked['message']}）の thread に無い"
+    if reply.get("app"):
+        return reply, f"{message_ref} は bot の投稿（{reply.get('author')}）で、オーナーの返答ではない"
+    return reply, None
 
 
 def build_notify_message(repo, view, waits):
@@ -2662,7 +2675,7 @@ def _cmd_notify(a):
     channel = slack_channel(a.repo)
     slack_post(channel, build_notify_message(a.repo, v, waits))
     st.setdefault("notified", {})[pr_key(a.repo, a.number)] = {
-        "token": token, "sha": head, "at": _iso(_now())}
+        "token": token, "sha": head, "at": _iso(_now()), "via": "slack", "channel": channel}
     save_state(st)
     append_event("owner_notified", repo=a.repo, pr=a.number, sha=head,
                  channel=channel, waits=waits)
@@ -3051,12 +3064,13 @@ def _cmd_merge(a):
     facts = pr_facts(a.repo, a.number, {})
     ok, reasons = hard_gate(facts, review=load_review(a.repo, a.number),
                             via=a.via, expect_sha=a.sha or None)
+    reply = None
     if a.owner_approved:
         # オーナーが Slack で merge を決めた always-hold の PR。外すのは lane=hold だけで、
         # 聞いた head が今の head と同じときに限る（聞いた後に積まれた commit は承認していない）
         asked = (st.get("owner_merge") or {}).get(key) or {}
         head = facts["view"].get("headRefOid")
-        approval = owner_approval_error(asked, a.owner_approved)
+        reply, approval = owner_approval(asked, a.owner_approved)
         if asked.get("sha") != head:
             reasons = reasons + [f"オーナーに聞いた head（{str(asked.get('sha'))[:8]}）が今の head "
                                  f"（{(head or '')[:8]}）と違う"]
@@ -3111,6 +3125,7 @@ def _cmd_merge(a):
     dep_auto = facts.get("dep_auto_ok") or {}
     append_event("merge", repo=a.repo, pr=a.number, sha=head, via=a.via,
                  owner_approved=a.owner_approved or None,
+                 approved_by=(reply or {}).get("author"),
                  bot_dep_only=cls.get("bot_dep_only"),
                  dep_auto_ok=dep_auto.get("eligible") or None,
                  dep_updates=[u["name"] for u in dep_auto.get("updates", [])]
@@ -3358,7 +3373,7 @@ SCHEMA = {
     "notify": {"args": "--repo R --number N",
                "out": "{notified, reason?, sha?, channel?, waits?}",
                "effect": "bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
-                         "直していなければ、home の "
+                         "直していなければ、repo の "
                          "Slack channel にオーナーを mention して投稿し、"
                          "(head, 待ち理由) ごとに 1 回だけ state に記録"},
     "owner-merge": {"args": "--repo R --number N",

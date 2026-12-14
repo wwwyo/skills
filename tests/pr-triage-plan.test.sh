@@ -74,9 +74,10 @@ TITLE = "レビュアーの thread を返信だけにする"
 # オーナーは Slack の member ID で mention する（@name は mention にならない）
 MENTION = "<@U09M56H5NE7>"
 ME = "slack:T09LW4RDYSK:C0CQN6K3G92"
-# orca slack read の 1 message。書き手は表示名しか無い
-def SLACK_MESSAGE(ref, author):
-    return {"ref": ref, "label": "", "author": author, "at": 0, "text": "merge して"}
+# orca slack read の 1 message。書き手は表示名しか無く、bot・app の投稿にだけ app: true が付く
+def SLACK_MESSAGE(ref, author, app=False):
+    return {"ref": ref, "label": "", "author": author, "at": 0, "text": "merge して",
+            **({"app": True} if app else {})}
 now = t._now()
 
 def iso(delta_min):
@@ -229,8 +230,11 @@ if [w["dispatchId"] for w in got] != ["ctx_2"]:
 f = facts(threads=[lead_thread()])
 items = t.dispatch_items(REPO, N, f)
 token = t.notify_token(H, items, t.author_waits(f["view"], items, []))
-notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10)}}}
+notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10), "via": "slack"}}}
 check("already notified", decide(f, waited(f, 90, notified)), "hold", "通知済み")
+# Board の頃の通知はオーナーに届いていないので、Slack に 1 度出し直す
+board_notified = {"notified": {t.pr_key(REPO, N): {"token": token, "at": iso(-10)}}}
+check("notified on Board only", decide(f, waited(f, 90, board_notified)), "notify")
 f2 = facts(threads=[lead_thread(), dict(lead_thread(), id="T2")])
 check("new thread after notice", decide(f2, waited(f2, 90, notified)), "notify")
 check("bot PR is fixed by dispatch",
@@ -265,8 +269,14 @@ check("always-hold path, lgtm at head", decide(facts(files=hp)), "owner-merge")
 ok, reasons = t.hard_gate(facts(files=hp), review=t.load_review(REPO, N))
 if ok or not any(r.startswith("lane=hold: ") for r in reasons):
     sys.exit(f"FAIL hard gate passed an always-hold PR: {reasons}")
-asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H}}}
+asked = {"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H,
+                                             "message": "slack:T1:C1::1.000"}}}
 check("always-hold path, owner asked", decide(facts(files=hp), asked), "hold", "投稿済み")
+# Board の頃に聞いた分（message が Board の id か無い）は、Slack で聞き直す
+for old in ({"message": "msg_9"}, {"message": None}, {}):
+    check(f"always-hold path, owner asked on Board {old}",
+          decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": H, **old}}}),
+          "owner-merge")
 check("always-hold path, owner asked for an old head",
       decide(facts(files=hp), {"owner_merge": {t.pr_key(REPO, N): {"sha": OLD}}}),
       "owner-merge")
@@ -383,8 +393,8 @@ def reply_ref(n):
 def thread(replies):
     open(os.path.join(os.environ["FAKE"], "thread.json"), "w").write(json.dumps({
         "target": {"ref": "slack:T1:C1:1.000", "label": "thread"},
-        "messages": [SLACK_MESSAGE("slack:T1:C1:1.000:1.000", "lead (bot)")]
-                    + [SLACK_MESSAGE(reply_ref(n), who) for n, who in replies]}))
+        "messages": [SLACK_MESSAGE("slack:T1:C1:1.000:1.000", "Lead", app=True)]
+                    + [SLACK_MESSAGE(reply_ref(n), who, app=who == "Lead") for n, who in replies]}))
 def merge(owner_approved=None):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -399,12 +409,13 @@ def blocked(name, d, want):
         sys.exit(f"FAIL {name}: {d}")
 merged = os.path.join(os.environ["FAKE"], "merged")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
-thread([(2, "wwwyo")])
+thread([(2, "wwwyo"), (3, "Lead")])
 asked_at(H)
 blocked("merge of an always-hold PR without approval", merge(), "lane=hold: ")
 blocked("approval missing from the thread", merge(reply_ref(9)), "thread に無い")
 blocked("approval in another thread", merge("slack:T1:C1:5.000:6.000"), "thread の返答ではない")
 blocked("the asked post itself as approval", merge("slack:T1:C1:1.000:1.000"), "thread の返答ではない")
+blocked("a bot reply as approval", merge(reply_ref(3)), "bot の投稿")
 t.pr_facts = lambda repo, number, cache: facts(files=hp, threads=[lead_thread()])
 blocked("owner-approved merge skipped the other gates", merge(reply_ref(2)), "unaddressed")
 t.pr_facts = lambda repo, number, cache: facts(files=hp)
@@ -416,7 +427,25 @@ asked_at(H)
 d = merge(reply_ref(2))
 if d["merged"] is not True or f"--match-head-commit {H}" not in open(merged).read():
     sys.exit(f"FAIL owner-approved merge: {d}")
+last = json.loads(t.jsonl_path().read_text().splitlines()[-1])
+if last["event"] != "merge" or last.get("approved_by") != "wwwyo":
+    sys.exit(f"FAIL owner-approved merge event: {last}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
+# orca slack が待ちきれなかったら、traceback ではなく ApiError として fail() に渡る
+real_run = t.subprocess.run
+def slow(*args, **kw):
+    raise t.subprocess.TimeoutExpired(args[0], kw.get("timeout"))
+t.subprocess.run = slow
+try:
+    t.slack_post(ME, "x")
+    sys.exit("FAIL slack timeout did not raise")
+except t.ApiError as e:
+    if "timed out" not in str(e):
+        sys.exit(f"FAIL slack timeout: {e}")
+finally:
+    t.subprocess.run = real_run
+if t.ORCA_SLACK_TIMEOUT_S <= 180:
+    sys.exit("FAIL orca slack timeout must outlast its own 180s retry wait")
 FUDOKI, JARVIS = "slack:T09LW4RDYSK:C0CQGF9QB2A", "slack:T09LW4RDYSK:C0CQCFRGUQK"
 for repo, channel in (("fudoki-hensansitu/fudoki", FUDOKI), ("fudoki-hensansitu/prototype", FUDOKI),
                       ("fudoki-hensansitu/auth", FUDOKI), ("fudoki-hensansitu/home", FUDOKI),
