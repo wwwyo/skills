@@ -133,9 +133,8 @@ except ValueError:
 TUI_IDLE_TIMEOUT_MS = 300_000
 
 BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
-# team の agent の GitHub login。見回りは再レビューの依頼と、merge できる状態での
-# オーナーへの merge の相談（owner-merge）だけをし、機械 merge・dispatch・作者待ちの通知はしない。
-# 修正の依頼は GitHub のレビューの thread で agent に届き、merge は毎回オーナーが決める
+# team の agent の GitHub login。merge はオーナーの PR と同じ基準で進め、dispatch・作者待ちの通知はしない。
+# 修正の依頼は GitHub のレビューの thread で agent に届く（手元で直すと他人の branch に push することになる）
 TEAM_AGENT_AUTHORS = frozenset({"wwwyo-muse", "mu-wwwy"})
 # Lead のレビューの名義。GraphQL は Bot の login を [bot] 無しで返す
 LEAD_LOGINS = ("orca-bots", "orca-bots[bot]")
@@ -819,12 +818,10 @@ def classify_pr(files, meta, renamed_from=()):
                 "classes": classes, "bot_dep_only": False,
                 "skillctrl_update": True}
 
-    # 常に hold の path が1つでも、または team の agent の PR → lane では merge しない
-    team = _is_team_agent(meta.get("author"))
-    if holds or team:
+    # 常に hold の path が1つでも → lane では merge しない
+    if holds:
         return {"lane": "hold", "reasons":
-                [f"always-hold path: {f}" for f in holds[:10]] +
-                ([f"team agent author: {meta['author']['login']}"] if team else []),
+                [f"always-hold path: {f}" for f in holds[:10]],
                 "classes": classes, "bot_dep_only": False}
 
     # github-actions ecosystem の更新先（.github/workflows/）も依存置き場
@@ -1389,8 +1386,7 @@ def _dispatch_eligible(pr):
 
 
 def _author_eligible(pr):
-    """見回りの対象にする author: dispatch の対象と team の agent。
-    team の agent の PR は classify_pr が lane=hold にするので、merge はオーナーの承認だけで進む。"""
+    """見回りの対象にする author: dispatch の対象と team の agent。"""
     return _dispatch_eligible(pr) or _is_team_agent(pr.get("author"))
 
 
@@ -1631,9 +1627,7 @@ def build_owner_merge_message(repo, view, head):
         f"- {slack_pr_link(repo, view)}",
         f"- Lead の LGTM: {head[:7]}",
         "- CI green・未解消の thread 0・conflict なし",
-        f"- team の agent（{view['author']['login']}）の PR なので、見回りは merge しない"
-        if _is_team_agent(view.get("author"))
-        else "- 見回りが merge しない path を触るので、見回りは merge しない",
+        "- 見回りが merge しない path を触るので、見回りは merge しない",
         "- この thread で Lead を mention して「merge して」と返せば Lead が merge する",
     ])
 

@@ -286,20 +286,19 @@ check("always-hold path, owner asked for an old head",
       "owner-merge")
 fc = facts(files=hp, mergeable="CONFLICTING")
 check("always-hold path, conflict", decide(fc, waited(fc, 90)), "notify")
-# team の agent の PR は再レビューの依頼と owner-merge まで進め、機械 merge・dispatch・作者待ちの通知はしない
+# team の agent の PR はオーナーの PR と同じ基準で merge し、dispatch・作者待ちの通知はしない
 for agent in sorted(t.TEAM_AGENT_AUTHORS):
     review(sha=OLD)
     check(f"team agent {agent}, head moved", decide(facts(author=agent)), "request-review")
     review()
-    check(f"team agent {agent}, lgtm at head", decide(facts(author=agent)), "owner-merge")
+    check(f"team agent {agent}, lgtm at head", decide(facts(author=agent)), "merge")
     ok, reasons = t.hard_gate(facts(author=agent), review=t.load_review(REPO, N))
-    if ok or reasons != [f"lane=hold: team agent author: {agent}"]:
+    if not ok:
         sys.exit(f"FAIL hard gate on a team agent PR: {reasons}")
-    if not t.owner_merge_ready(facts(author=agent), t.load_review(REPO, N))[0]:
-        sys.exit("FAIL owner-merge not ready on a team agent PR")
+    check(f"team agent {agent}, always-hold path", decide(facts(author=agent, files=hp)), "owner-merge")
     view = {"number": N, "url": "https://github.com/o/r/pull/7", "title": TITLE,
             "author": {"login": agent}}
-    if f"- team の agent（{agent}）の PR なので、見回りは merge しない" \
+    if "- 見回りが merge しない path を触るので、見回りは merge しない" \
             not in t.build_owner_merge_message(REPO, view, H).splitlines():
         sys.exit("FAIL owner-merge message on a team agent PR")
     f = facts(author=agent, threads=[lead_thread()])
