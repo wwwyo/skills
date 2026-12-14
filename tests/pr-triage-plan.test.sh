@@ -168,7 +168,7 @@ cr["view"]["reviews"] = [{"author": {"login": "someone"}, "state": "CHANGES_REQU
 waits = t.author_waits(cr["view"], t.dispatch_items(REPO, N, cr), [])
 if any("thread" in w for w in waits) or "変更依頼のレビュー" not in waits:
     sys.exit(f"FAIL waits for a changes-requested review: {waits}")
-# bot 以外の PR は直さない。待ちが始まってから 1 時間、PR も動かなかったら Board で知らせる
+# bot 以外の PR は直さない。待ちが始まってから 1 時間、PR も動かなかったら Slack で知らせる
 f = facts(threads=[lead_thread()])
 check("open thread, quiet 1h", decide(f, waited(f, 90)), "notify")
 check("open thread, author active", decide(facts(threads=[lead_thread()], updated=-20), waited(f, 90)),
@@ -327,22 +327,22 @@ if post["args"] != ["slack", "post", ME, "--text-file", "-", "--json"] \
 # merge・close されたらその投稿に reaction を付ける。Orca の item（orchestration）は使わない
 review()
 t.pr_facts = lambda repo, number, cache: facts(files=["src/auth/login.py"])
-board = os.path.join(os.environ["FAKE"], "slack")
-os.remove(board)
+slack_log = os.path.join(os.environ["FAKE"], "slack")
+os.remove(slack_log)
 def run(fn):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         fn(argparse.Namespace(repo=REPO, number=N))
     return json.loads(out.getvalue())
-def board_posts():
-    return [json.loads(x) for x in open(board)] if os.path.exists(board) else []
+def slack_posts():
+    return [json.loads(x) for x in open(slack_log)] if os.path.exists(slack_log) else []
 d = run(t._cmd_owner_merge)
 if d.get("asked") is not True or d.get("message") != "slack:T1:C1::1.000":
     sys.exit(f"FAIL owner-merge: {d}")
 d = run(t._cmd_owner_merge)
 if d.get("asked") is not False or "投稿済み" not in d["reason"]:
     sys.exit(f"FAIL second owner-merge: {d}")
-posts = board_posts()
+posts = slack_posts()
 post = posts[0] if posts else {}
 args = post.get("args", [])
 if len(posts) != 1 or args != ["slack", "post", ME, "--text-file", "-", "--json"] \
@@ -380,18 +380,18 @@ if d.get("done") is not False or "open" not in d["reason"]:
     sys.exit(f"FAIL owner-merge-done while open: {d}")
 open(os.path.join(os.environ["FAKE"], "pr_state"), "w").write("MERGED")
 d = run(t._cmd_owner_merge_done)
-react = board_posts()[-1]
+react = slack_posts()[-1]
 if d.get("done") is not True \
         or react["args"] != ["slack", "react", "slack:T1:C1::9.000", "white_check_mark", "--json"] \
-        or any(p["args"][1] == "post" for p in board_posts()[1:]) \
+        or any(p["args"][1] == "post" for p in slack_posts()[1:]) \
         or t.load_state().get("owner_merge"):
-    sys.exit(f"FAIL owner-merge-done: {d} {board_posts()}")
+    sys.exit(f"FAIL owner-merge-done: {d} {slack_posts()}")
 # Slack の投稿の ref が無い entry（Board の頃の投稿の id を含む）は、reaction を付けずに state だけ落とす
 for old in ({}, {"message": "msg_9"}):
-    before = len(board_posts())
+    before = len(slack_posts())
     t.save_state({"owner_merge": {t.pr_key(REPO, N): {"repo": REPO, "number": N, "sha": H, **old}}})
     d = run(t._cmd_owner_merge_done)
-    if d.get("done") is not True or len(board_posts()) != before or t.load_state().get("owner_merge"):
+    if d.get("done") is not True or len(slack_posts()) != before or t.load_state().get("owner_merge"):
         sys.exit(f"FAIL owner-merge-done without a Slack ref {old}: {d}")
 os.remove(os.path.join(os.environ["FAKE"], "pr_state"))
 # オーナーが Slack で「merge して」と返したら、Lead は merge --owner-approved <返答の ref> で merge する。
