@@ -1666,12 +1666,31 @@ def slack_thread(ref):
     return ":".join(parts[:3] + [parts[4]])
 
 
+def is_unsent_ref(ref):
+    """orca slack post が Slack に送る前に返す仮の ref（slack:<team>:<channel>::post-<uuid>）か。"""
+    return str(ref or "").rsplit(":", 1)[-1].startswith("post-")
+
+
+def sent_ref(ref):
+    """仮の ref を、送られた投稿の本物の ref（ts を持つ形）に解く。orca slack read は仮の ref を
+    受けると、その投稿を target に返す。まだ送られていなければ仮の ref のまま返す。"""
+    if not is_unsent_ref(ref):
+        return ref
+    return (_orca_slack(["read", ref, "--limit", "1"]).get("target") or {}).get("ref") or ref
+
+
 def owner_approval(asked, message_ref):
     """message_ref が merge 待ちの投稿の thread にある、人の返答か。(返答, 拒む理由) を返す。
     orca slack read は書き手を表示名でしか返さず、本人を確かめられない。script は bot・app の
     投稿だけを弾き、書き手がオーナーかは、オーナーの mention で起きた Lead が Slack の出来事の
     書き手で確かめてから --owner-approved を付ける。"""
-    thread = slack_thread(asked.get("message"))
+    try:
+        posted = sent_ref(asked.get("message"))
+    except ApiError as e:
+        return None, f"merge 待ちの投稿（{asked.get('message')}）を Slack で引けない: {e}"
+    if is_unsent_ref(posted):
+        return None, f"merge 待ちの投稿（{asked.get('message')}）が Slack にまだ届いていない"
+    thread = slack_thread(posted)
     if not thread:
         return None, "merge 待ちの Slack の投稿の ref が state に無い"
     if not message_ref.startswith(thread + ":") or message_ref == thread + ":" + thread.rsplit(":", 1)[1]:
