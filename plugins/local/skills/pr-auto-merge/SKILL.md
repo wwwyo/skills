@@ -1,12 +1,13 @@
 ---
 name: pr-auto-merge
-description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、Lead のレビュー結果・未解消の thread・CI・hard gate を確かめて、再レビューの依頼・bot の PR の修正依頼・止まった PR の Board 通知・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
+description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、Lead のレビュー結果・未解消の thread・CI・hard gate を確かめて、再レビューの依頼・bot の PR の修正依頼・止まった PR の Slack 通知・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
 ---
 
 # pr-auto-merge (pr-merge-lane)
 
-Orca automation `pr-auto-merge`（15分間隔・`workspace_path` = `wwwyo/me` 固定）
-が駆動する見回り。実装は `tools/pr_triage.py`。
+Lead の bot automation `pr-auto-merge`（15分間隔）が駆動する見回り。オーナーへの知らせを
+`orca slack` で Lead として出すので、bot の外（project automation や手元の terminal）からは
+notify・owner-merge・owner-merge-done が Slack に書けない。実装は `tools/pr_triage.py`。
 
 役割分担:
 
@@ -22,7 +23,7 @@ Orca automation `pr-auto-merge`（15分間隔・`workspace_path` = `wwwyo/me` �
   返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
   見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、Lead の worker も直していなければ
-  Board でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
+  Slack でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
 
 ## レビューと thread の規則
 
@@ -113,14 +114,14 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    |--------|---------|
    | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
-   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、home の Board channel（`wwwyo/me`・`wwwyo/jarvis`・`fudoki-hensansitu/home`）に `--as lead` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
+   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
-   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、home の Board channel に `--as lead` でオーナーを mention して merge するか聞く（Board のその thread に「merge して」と返れば Lead が `merge --owner-approved <その返答の message id>` で merge する。Slack からの返信は数えないので、返す場所を投稿に書く）。オーナーは Board と Slack しか見ないので Board に書く。投稿の id を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
+   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが Lead を mention して「merge して」と返すと Lead が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
    | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿に、reaction（merge は `white_check_mark`、close は `x`）を付ける。merge・close は見れば分かるので投稿はしない |
    | `hold` | 何もしない。理由は report に載せる |
 
-   Board の投稿（notify・owner-merge）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（オーナーの principal の mention（`NOTIFY_MENTION`）に続けて `【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
+   Slack の投稿（notify・owner-merge）の文面は script が組み立てる。1 行目は報連相の種別とオーナーにしてほしいことが分かる見出し（オーナーの member ID の mention（`NOTIFY_MENTION`）に続けて `【相談】<PR タイトル> PR の merge 判断` など）、その下は理由・補足の「- 」の箇条書きだけにし、長い地の文は書かない。オーナーが Slack の通知の 1 行目で、自分が何をすればよいかを判断できるようにするため。形は `tests/pr-triage-plan.test.sh` が固定している。
 
 3. report を書く（下記）
 4. 最後に必ず `pr_triage.py lock release --run-id <plan.run_id>`。
@@ -189,9 +190,9 @@ path 分類・Lead のレビュー@head と記録後の返答の有無 または
 全件引き直すので、`gh pr merge` 直叩きはこの再検証を迂回することになる。
 
 実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
-always-hold の PR は、オーナーが Board の merge 待ちの投稿に「merge して」と返したら、Lead が
-`pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の message id>` で merge する。
-hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の id が Board でその投稿の thread にあるオーナーの返答（Board 直。Slack から同期された返答は Board 待ち受けの規則と同じく本人の許可として数えない）で、merge 待ちを聞いた head が今の head と同じときに限る。返答を照合するのは、event に残す承認が実際の返答と一致し、後から誰が何を承認したかを追えるようにするため。
+always-hold の PR は、オーナーが Slack の merge 待ちの投稿の thread で Lead を mention して「merge して」と返したら、Lead が
+`pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の Slack の ref>` で merge する。
+hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の ref がその投稿の thread にあり（script が `orca slack read` で確かめる）、merge 待ちを聞いた head が今の head と同じときに限る。bot・app の投稿（`orca slack read` の `app: true`）は返答として受け付けない。返答の ref と書き手の表示名（`approved_by`）を merge の event に残すのは、後から誰が何を承認したかを追えるようにするため。返答の書き手がオーナーかは script では確かめられない（`orca slack read` は書き手を表示名でしか返さず、表示名は誰でも名乗れる）。オーナーの mention で起きた Lead が、Slack の出来事の書き手がオーナー（member ID `U09M56H5NE7`）であることを確かめてから `--owner-approved` を付ける。
 承認の対象はその head の中身で、聞いた後に積まれた commit は承認されていないため。
 それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した
@@ -281,7 +282,7 @@ dispatch ガードの延期も Hold に載せ、恒久的な保留と区別し�
 推測して付けず、worktree の確認不能だけから一時的・恒久的とも断定しない。
 
 dispatch と notify は修正依頼・通知を送った中間状態で、PR の決着ではない。その
-見出し・件数・成果一覧は md と最終返信に載せず、送信履歴は jsonl（`dispatch`・`board_notified`）に残す。
+見出し・件数・成果一覧は md と最終返信に載せず、送信履歴は jsonl（`dispatch`・`owner_notified`）に残す。
 修正待ちの open PR は Hold にまとめ、待っている理由を書く。Hold 表の行数が plan の hold 件数より多いのは正常（dispatch 済みで author 対応待ちの PR も Hold に載る）— tick-summary の `hold=` と突き合わせて不整合と読まない。
 
 ```markdown

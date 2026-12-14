@@ -21,10 +21,10 @@
     "grill-with-docs": "c09a9ee94f7699cf0619bb4204f62b01a9c6dbf7",
     "improve-animations": "8d6ed8841cac236e743bd84e1bd9435572f73170",
     "interrogate": "0a87d986f90e43f5274cb379b45e65cedd5b0a3b",
-    "learn": "52f853f3904770608559fdc649e343bb490b00da",
+    "learn": "981656ac431ab2fa237bf75d9421ecdc48b26ac8",
     "maintain-verification-skill": "98314b90313c13daab2b0ef090145ab94d176e04",
     "mobile-native": "481ee70884b5d131c62b8d01b04101ab35eabdc7",
-    "mode": "7ebd201e03f3e6e54534c534b600bdf984e312b5",
+    "mode": "662a5c5d4ceee1f0fdeae020c1f773a6b786d00b",
     "no-comments": "c60d05861c42f8321c3bc5e3d4865ad62f270e7e",
     "principle-build-the-lever": "a6cd8e457dc42717f300a6115aa8d8100ec3c803",
     "remove-animations": "8b538c635b67decd1c9778716ef87bc3dc3f7236",
@@ -173,6 +173,24 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git",
       "updatedAt": "2026-11-27T11:07:59.583Z"
+    },
+    "board": {
+      "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
+      "installedAt": "2026-12-07T02:52:35.553Z",
+      "native": {
+        "computedHash": "d7204fd04f624d77e77018387349cdb2348e00a7844f99534ae77bec9c81865b",
+        "skillPath": "skills/board/SKILL.md",
+        "source": "vercel/board",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/vercel/board.git"
+      },
+      "skillFolderHash": "b6ce420286d6c7382f621449b18bd26ba5ba3b49",
+      "skillPath": "skills/board/SKILL.md",
+      "source": "vercel/board",
+      "sourceCommit": "a4236f451eb368a0b04a10367ad6c4a37c0d63e7",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel/board.git",
+      "updatedAt": "2026-12-07T02:53:22.251Z"
     },
     "break-ui": {
       "computedHash": "47e87aba0aab7b277a648871c3b76e0da1631d50c45e3156f2eb0edc734ce114",
