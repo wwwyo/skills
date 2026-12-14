@@ -18,7 +18,8 @@ JSON を stdout に出す。
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
   notify          bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、
                   Lead の worker も直していなければ、repo の Slack channel で
-                  オーナーに知らせる
+                  オーナーに知らせる。再レビューを 2 回頼んでも Lead が結果を
+                  返さないときも、Lead の会話の id を添えて知らせる
   escalate        上限到達 PR へ escalation コメントを投稿して打ち切る
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
   review-start    Lead のレビュー開始。claim を取り、Lead の未解消と resolve 済みの thread を返す
@@ -1717,6 +1718,27 @@ def build_notify_message(repo, view, waits):
     ])
 
 
+def _jst_hm(ts):
+    t = _ts(ts or "")
+    return t.astimezone(JST).strftime("%m/%d %H:%M") if t else "?"
+
+
+def build_lead_stall_message(repo, view, decision):
+    lines = [
+        f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR のレビューで Lead が止まっている",
+        f"- {slack_pr_link(repo, view)}",
+        f"- {_jst_hm(decision.get('since'))} からの再レビューの依頼 {decision.get('requests')} 回に、"
+        "Lead のレビュー結果が無い",
+    ]
+    if decision.get("dead_claims"):
+        lines.append(f"- 始めたまま結果を返さずに切れたレビュー: {decision['dead_claims']} 回")
+    chat = decision.get("chat")
+    lines.append(f"- 止まっていそうな Lead の会話: {chat}" if chat
+                 else "- Lead の会話は分からない（`orca bot chats --bot Lead` で探す）")
+    lines.append("- 見回りはこの PR に再レビューを頼まない。Lead がレビュー結果を返すと再開する")
+    return "\n".join(lines)
+
+
 # ---------- dispatch message ----------
 
 def build_dispatch_message(repo, pr, items, review=None):
@@ -2065,15 +2087,62 @@ def review_request_token(head, replied):
     return head + "|" + ",".join(sorted(replied))
 
 
+def lead_silent(req, review):
+    """前の再レビュー依頼（req）の後に、Lead がレビューの結果を記録していないか。"""
+    asked = _ts(req.get("at"))
+    if not asked:
+        return False
+    done = _ts(review.get("at")) if review.get("verdict") else None
+    return not done or done < asked
+
+
+def dead_claims_since(state, repo, num, since):
+    """since より後に始まり、結果を返さずに切れた Lead の claim（turn が死んだ）。"""
+    return [d for d in (state.get("lead_dead_claims") or {}).get(pr_key(repo, num)) or ()
+            if since is None or (_ts(d.get("at")) or since) >= since]
+
+
+def note_dead_claim(state, repo, num, review, now=None):
+    """切れた claim を記録する。review-result は claim の無い記録で上書きするので、
+    記録に claim が残っていて生きていなければ、その会話は結果を返さずに止まった。"""
+    c = review.get("claim") or {}
+    if not c.get("id") or live_claim(review, now):
+        return
+    dead = state.setdefault("lead_dead_claims", {}).setdefault(pr_key(repo, num), [])
+    if any(d.get("id") == c["id"] for d in dead):
+        return
+    dead.append({"id": c["id"], "sha": c.get("sha"), "at": c.get("at"), "chat": c.get("chat")})
+    append_event("review_claim_expired", repo=repo, pr=num, sha=c.get("sha"),
+                 claim=c["id"], claimed_at=c.get("at"), chat=c.get("chat"))
+
+
 def review_request_decision(state, repo, num, head, replied, review, now=None):
-    """再レビュー依頼を出すか。戻り値は plan の action。"""
+    """再レビュー依頼を出すか、Lead が応えないのをオーナーに知らせるか。戻り値は plan の action。
+
+    依頼の回数は、Lead が結果を返すまで head が進んでも数え続ける。token（head と返答）ごとに
+    数えると、Lead の会話が止まったまま head が進むたびに 1 回目に戻り、止まった会話へ依頼を
+    送り続けるだけで誰にも知らせないため。結果を返さずに切れた claim も 1 回に数える。"""
+    now = now or _now()
     if live_claim(review, now):
         return {"type": "hold", "reason": "Lead がレビュー中"}
     req = (state.get("review_requests") or {}).get(pr_key(repo, num)) or {}
-    if req.get("token") != review_request_token(head, replied):
-        return {"type": "request-review", "head": head, "replied": replied}
+    fresh = req.get("token") != review_request_token(head, replied)
     at = _ts(req.get("at"))
-    if at and ((now or _now()) - at).total_seconds() < REVIEW_REQUEST_WAIT_S:
+    waiting = bool(at and (now - at).total_seconds() < REVIEW_REQUEST_WAIT_S)
+    if lead_silent(req, review):
+        if req.get("notified"):
+            return {"type": "hold", "reason": "Lead が再レビューを返さない（Slack で通知済み）"}
+        since = req.get("first_at") or req.get("at")
+        dead = dead_claims_since(state, repo, num, _ts(since))
+        tries = int(req.get("count") or 0) + len(dead)
+        if tries >= REVIEW_REQUEST_MAX and (fresh or not waiting):
+            chat = next((d.get("chat") for d in reversed(dead) if d.get("chat")), None) \
+                or (review.get("claim") or {}).get("chat") or review.get("chat")
+            return {"type": "notify", "kind": "lead", "requests": int(req.get("count") or 0),
+                    "dead_claims": len(dead), "since": since, "chat": chat}
+    if fresh:
+        return {"type": "request-review", "head": head, "replied": replied}
+    if waiting:
         return {"type": "hold", "reason": "再レビュー依頼済み（Lead の結果待ち）"}
     if int(req.get("count") or 0) >= REVIEW_REQUEST_MAX:
         return {"type": "hold", "reason": f"Lead のレビューが届かない"
@@ -2129,6 +2198,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     if not auto_ok:
         # Lead がこの PR を読んでいる間は、記録の新旧にかかわらず dispatch も merge も出さない。
         # 前の head の lgtm が残っていても、読み直しの結果を待つ
+        note_dead_claim(state, repo, num, review)
         if live_claim(review):
             return hold("Lead がレビュー中")
         replied = lead_recheck(facts["threads"], review)
@@ -2282,6 +2352,9 @@ def prune_state(st, days=30):
     for k, q in list((st.get("review_requests") or {}).items()):
         if old(q.get("at")):
             st["review_requests"].pop(k)
+    for k, q in list((st.get("lead_dead_claims") or {}).items()):
+        if all(old(d.get("at")) for d in q):
+            st["lead_dead_claims"].pop(k)
     for k, q in list((st.get("notified") or {}).items()):
         if old(q.get("at")):
             st["notified"].pop(k)
@@ -2671,13 +2744,18 @@ def cmd_notify(a):
 
 
 def _cmd_notify(a):
-    """plan の後に状態が変わっていれば知らせない（実装者が動いた・閉じた・通知済み）。"""
+    """plan の後に状態が変わっていれば知らせない（実装者・Lead が動いた・閉じた・通知済み）。"""
     facts = pr_facts(a.repo, a.number, {})
     v = facts["view"]
     head = v.get("headRefOid")
     if (v.get("state") or "").upper() != "OPEN" or v.get("isDraft"):
         emit({"ok": True, "notified": False, "sha": head,
               "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
+        return
+    review = load_review(a.repo, a.number)
+    replied = lead_recheck(facts["threads"], review)
+    if not review_bound(review, head) or replied:
+        _notify_lead_stall(a, v, head, replied, review)
         return
     if _is_bot(v.get("author")):
         emit({"ok": True, "notified": False, "sha": head,
@@ -2705,6 +2783,24 @@ def _cmd_notify(a):
                  channel=channel, waits=waits)
     emit({"ok": True, "notified": True, "sha": head, "channel": channel,
           "waits": waits})
+
+
+def _notify_lead_stall(a, v, head, replied, review):
+    st = load_state()
+    decision = review_request_decision(st, a.repo, a.number, head, replied, review)
+    if decision["type"] != "notify":
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": decision.get("reason") or "Lead のレビュー待ち（まだ知らせない）"})
+        return
+    channel = slack_channel(a.repo)
+    slack_post(channel, build_lead_stall_message(a.repo, v, decision))
+    st["review_requests"][pr_key(a.repo, a.number)]["notified"] = _iso(_now())
+    save_state(st)
+    append_event("lead_stall_notified", repo=a.repo, pr=a.number, sha=head, channel=channel,
+                 requests=decision["requests"], dead_claims=decision["dead_claims"],
+                 chat=decision["chat"])
+    emit({"ok": True, "notified": True, "sha": head, "channel": channel, "kind": "lead",
+          "chat": decision["chat"]})
 
 
 def cmd_owner_merge(a):
@@ -2798,12 +2894,15 @@ def _cmd_request_review(a):
     key = pr_key(a.repo, a.number)
     token = review_request_token(head, replied)
     prev = (st.get("review_requests") or {}).get(key) or {}
-    count = int(prev.get("count") or 0) + 1 if prev.get("token") == token else 1
+    silent = lead_silent(prev, review)
+    count = int(prev.get("count") or 0) + 1 if silent or prev.get("token") == token else 1
+    now = _iso(_now())
     why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
     gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
         f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）"])
     st.setdefault("review_requests", {})[key] = {
-        "token": token, "sha": head, "at": _iso(_now()), "count": count}
+        "token": token, "sha": head, "at": now, "count": count,
+        "first_at": (prev.get("first_at") or prev.get("at")) if silent else now}
     save_state(st)
     append_event("review_requested", repo=a.repo, pr=a.number, sha=head,
                  replied=replied or None, count=count)
@@ -2950,8 +3049,10 @@ def _cmd_review_start(a):
             emit({"ok": True, "start": False, "sha": head,
                   "reason": "already reviewed this head and no reply since"})
             return
+        # 会話の id（Orca の chat の id）を残し、止まったときにオーナーへどの会話かを示す
         claim = {"id": a.claim if held else uuid.uuid4().hex[:12],
-                 "sha": head, "at": _iso(now)}
+                 "sha": head, "at": _iso(now),
+                 "chat": os.environ.get("ORCA_AGENT_SESSION_ID") or None}
         rec["claim"] = claim
         save_review(a.repo, a.number, rec)
     emit({"ok": True, "start": True, "claim": claim["id"], "sha": head,
@@ -3001,7 +3102,7 @@ def _cmd_review_result(a):
                      threads=[t["id"] for t in left])
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
                "verdict": a.verdict, "at": _iso(_now()),
-               "seen_at": claim.get("at"), "body": body,
+               "seen_at": claim.get("at"), "chat": claim.get("chat"), "body": body,
                "open_threads": [t["id"] for t in left]}
         save_review(a.repo, a.number, rec)
     append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
@@ -3140,6 +3241,7 @@ def _cmd_merge(a):
         raise ApiError("merge command succeeded but state != MERGED")
     st.get("merge_intents", {}).pop(key, None)
     st.get("review_requests", {}).pop(key, None)
+    st.get("lead_dead_claims", {}).pop(key, None)
     # merge 済み PR の dispatch 状態（失敗記録・往復履歴）は以後使わない
     st.get("prs", {}).pop(key, None)
     chk = required_check_state(check_rollup(v), facts["required"])
@@ -3395,11 +3497,13 @@ SCHEMA = {
                        "out": "{requested, reason?, sha?}",
                        "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
     "notify": {"args": "--repo R --number N",
-               "out": "{notified, reason?, sha?, channel?, waits?}",
+               "out": "{notified, reason?, sha?, channel?, waits?, kind?, chat?}",
                "effect": "bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
                          "直していなければ、repo の "
                          "Slack channel にオーナーを mention して投稿し、"
-                         "(head, 待ち理由) ごとに 1 回だけ state に記録"},
+                         "(head, 待ち理由) ごとに 1 回だけ state に記録。Lead のレビュー待ちの PR では、"
+                         "再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が"
+                         "結果を返していなければ、Lead の会話の id を添えて 1 回だけ知らせる（kind: lead）"},
     "owner-merge": {"args": "--repo R --number N",
                     "out": "{asked, reason?, sha?, channel?, message?}",
                     "effect": "merge できる always-hold の PR について、repo の Slack channel に "
