@@ -17,7 +17,12 @@ One channel per home repo:
 
 ## Write
 
-- Make the first line a headline that alone tells the kind, what, and what happens: `【相談】`, `【報告】`, `【連絡】`, and so on, then the subject (`【相談】レビュアーの thread を返信だけにする PR の merge 判断`, `【報告】fudoki#1211 の deploy が失敗した`). Under it, give reasons and details as bullets (URLs, state, what you need from the reader), not long paragraphs.
+- Make the first line a headline that alone tells the kind, what, and what happens: `【相談】`, `【報告】`, `【連絡】`, and so on, then the subject (`【相談】レビュアーの thread を返信だけにする PR の merge 判断`, `【報告】fudoki#1211 の deploy が失敗した`).
+- Under the headline, put the conclusion first: what you found, decided or need. Then the details under **bold** headings (`**text**`; Slack's `*text*` comes out italic), as bullets (URLs, state, what you need from the reader), not long paragraphs.
+- Write lists in Markdown, which Orca turns into Slack lists. Never type `•` or `◦`: Slack shows them as plain characters that neither list nor indent.
+  - Steps in order: `1.`, `2.`, `3.`.
+  - Options to choose from: `-` items that start with `a.`, `b.`, `c.`.
+  - Anything else: `-`, nested by indenting two spaces. Keep the items at one level the same grain.
 - Answer in the thread of the original post, not in a new post, and don't repeat what the thread already says.
 - Don't post after a merge: the merge speaks for itself. React to the original post, yours included, with `white_check_mark`.
 - Mention whoever should read and act on a new post. A bot wakes only on a mention of itself or a DM: a post without one, `@channel` and `@here` wake no bot. When you don't know who, mention Lead. In a thread, mention someone only to make them act once more; a bot already called there hears every reply.
