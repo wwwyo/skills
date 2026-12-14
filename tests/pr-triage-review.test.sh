@@ -68,6 +68,22 @@ r="$(python3 "$tool" review-start --repo o/r --number 7)"
 r="$(python3 "$tool" review-start --repo o/r --number 7 --claim "$claim")"
 [ "$(field 'd["start"]' <<<"$r") $(field 'd["claim"]' <<<"$r")" = "True $claim" ] || fail "renew own claim: $r"
 
+# 2d. 切れた claim を取り直すときは、見回りが数えられるよう expired_claims に残す。claim には会話の id を残す
+rec="$work/state/reviews/o__r__7.json"
+python3 - "$rec" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+if d.get("expired_claims"):
+    sys.exit("renewing a live claim kept it as expired")
+d["claim"]["at"] = "2026-01-01T00:00:00Z"
+json.dump(d, open(p, "w"))
+PY
+r="$(ORCA_AGENT_SESSION_ID=chat-9 python3 "$tool" review-start --repo o/r --number 7)"
+[ "$(field 'd["start"]' <<<"$r")" = True ] || fail "start after the claim expired: $r"
+[ "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print([c["id"] for c in d["expired_claims"]], d["claim"]["chat"])' "$rec")" = "['$claim'] chat-9" ] \
+  || fail "expired claim not kept: $(cat "$rec")"
+claim="$(field 'd["claim"]' <<<"$r")"
+
 # 2c. claim した head と違う sha は記録しない
 if python3 "$tool" review-result --repo o/r --number 7 --sha bbb222 --verdict changes --claim "$claim" >/dev/null; then
   fail "recorded a head that was not claimed"

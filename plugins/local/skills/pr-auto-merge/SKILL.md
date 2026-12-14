@@ -63,7 +63,8 @@ Lead の会話（`review-start`・`review-result`）だけにする。見回り�
 同じファイルを 2 つの process が同時に書かないようにする。`review-start` は 30 分の claim を取り、
 claim が生きている間は別の会話も見回りも同じ PR のレビューを始めず、見回りは dispatch も
 merge も出さない（前の head の lgtm が残っていても、読み直しの結果を待つ）。claim には会話の id
-（`ORCA_AGENT_SESSION_ID`）を残し、Lead が止まったときの通知でどの会話かを示す。
+（`ORCA_AGENT_SESSION_ID`）を残し、Lead が止まったときの通知でどの会話かを示す。切れた claim を
+`review-start` が取り直すときは、見回りが数える前に消えないよう記録の `expired_claims` に残す。
 
 bot の依存更新のみの PR は、script が base/head の実 manifest 差分から全件の
 更新種別を判定し、**全更新が minor/patch または devDependencies（major 含む）なら

@@ -253,11 +253,14 @@ review(sha=OLD)
 state = {"review_requests": {t.pr_key(REPO, N): {
     "token": t.review_request_token(H, []), "at": iso(-10), "count": 1}}}
 check("already requested", decide(facts(), state), "hold", "依頼済み")
+# Lead が結果を返した後は、同じ head・返答でも 60 分たてば頼み直す（回数の上限は Lead が黙っている間だけ）
 state["review_requests"][t.pr_key(REPO, N)].update(at=iso(-90), count=2)
-check("request limit", decide(facts(), state), "hold", "届かない")
+check("Lead answered, same token, waited", decide(facts(), state), "request-review")
+review(sha=OLD, at=-200)
+check("request limit", decide(facts(), state), "notify")
 # always-hold の PR も Lead のレビューは回し、merge だけを人の判断に残す
 hp = ["src/auth/login.py"]
-check("always-hold path, request limit", decide(facts(files=hp), state), "hold", "届かない")
+check("always-hold path, request limit", decide(facts(files=hp), state), "notify")
 clear_review()
 check("always-hold path, no review", decide(facts(files=hp)), "request-review")
 review(sha=OLD)
@@ -535,10 +538,25 @@ req = t.load_state()["review_requests"][t.pr_key(REPO, N)]
 if d.get("count") != 2 or req["first_at"] != iso(-20) or len(comments) != 1:
     sys.exit(f"FAIL request-review count carry: {d} {req}")
 review(sha=OLD, at=-10)
-t.save_state(asked(at=-20, count=2))
+t.save_state(asked(sha=H, at=-90, count=2))
 d = run_cmd(t._cmd_request_review)
 if d.get("count") != 1:
     sys.exit(f"FAIL request-review count after Lead answered: {d}")
+# 2 回黙っていたら request-review は頼まず、notify に回す
+review(sha=OLD, at=-200)
+t.save_state(asked(count=2))
+d = run_cmd(t._cmd_request_review)
+if d.get("requested") is not False or "notify" not in d["reason"]:
+    sys.exit(f"FAIL request-review after 2 silent requests: {d}")
+# 見回りの前に review-start が切れた claim を取り直しても、その claim を数える
+rec = {"sha": OLD, "verdict": "lgtm", "at": iso(-200),
+       "claim": {"id": "c2", "sha": H, "at": iso(-1), "chat": "chat-2"},
+       "expired_claims": [{"id": "c1", "sha": H, "at": iso(-40), "chat": "chat-1"}]}
+t.save_review(REPO, N, rec)
+st = asked(at=-50)
+t.compute_pr_decision({"repo": REPO, "number": N}, facts(), [], {}, st)
+if [d["id"] for d in st["lead_dead_claims"][t.pr_key(REPO, N)]] != ["c1"]:
+    sys.exit(f"FAIL expired claim kept by review-start: {st}")
 # notify は Lead が止まった PR を、会話の id 付きで 1 回だけ知らせる
 t.pr_facts = lambda repo, number, cache: facts()
 review(sha=OLD, at=-200, claim=-40, chat="chat-88")

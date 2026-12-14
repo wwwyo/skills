@@ -2104,16 +2104,18 @@ def dead_claims_since(state, repo, num, since):
 
 def note_dead_claim(state, repo, num, review, now=None):
     """切れた claim を記録する。review-result は claim の無い記録で上書きするので、
-    記録に claim が残っていて生きていなければ、その会話は結果を返さずに止まった。"""
-    c = review.get("claim") or {}
-    if not c.get("id") or live_claim(review, now):
-        return
+    記録に claim が残っていて生きていなければ、その会話は結果を返さずに止まった。
+    次の gate より先に review-start が取り直した分は、review-start が expired_claims に残す。"""
+    cs = list(review.get("expired_claims") or ())
+    if (review.get("claim") or {}).get("id") and not live_claim(review, now):
+        cs.append(review["claim"])
     dead = state.setdefault("lead_dead_claims", {}).setdefault(pr_key(repo, num), [])
-    if any(d.get("id") == c["id"] for d in dead):
-        return
-    dead.append({"id": c["id"], "sha": c.get("sha"), "at": c.get("at"), "chat": c.get("chat")})
-    append_event("review_claim_expired", repo=repo, pr=num, sha=c.get("sha"),
-                 claim=c["id"], claimed_at=c.get("at"), chat=c.get("chat"))
+    for c in cs:
+        if not c.get("id") or any(d.get("id") == c["id"] for d in dead):
+            continue
+        dead.append({"id": c["id"], "sha": c.get("sha"), "at": c.get("at"), "chat": c.get("chat")})
+        append_event("review_claim_expired", repo=repo, pr=num, sha=c.get("sha"),
+                     claim=c["id"], claimed_at=c.get("at"), chat=c.get("chat"))
 
 
 def review_request_decision(state, repo, num, head, replied, review, now=None):
@@ -2140,13 +2142,8 @@ def review_request_decision(state, repo, num, head, replied, review, now=None):
                 or (review.get("claim") or {}).get("chat") or review.get("chat")
             return {"type": "notify", "kind": "lead", "requests": int(req.get("count") or 0),
                     "dead_claims": len(dead), "since": since, "chat": chat}
-    if fresh:
-        return {"type": "request-review", "head": head, "replied": replied}
-    if waiting:
+    if waiting and not fresh:
         return {"type": "hold", "reason": "再レビュー依頼済み（Lead の結果待ち）"}
-    if int(req.get("count") or 0) >= REVIEW_REQUEST_MAX:
-        return {"type": "hold", "reason": f"Lead のレビューが届かない"
-                                          f"（依頼 {REVIEW_REQUEST_MAX} 回）"}
     return {"type": "request-review", "head": head, "replied": replied}
 
 
@@ -2889,13 +2886,13 @@ def _cmd_request_review(a):
     decision = review_request_decision(st, a.repo, a.number, head, replied, review)
     if decision["type"] != "request-review":
         emit({"ok": True, "requested": False, "sha": head,
-              "reason": decision["reason"]})
+              "reason": decision.get("reason") or "Lead が依頼に応えない（notify で知らせる）"})
         return
     key = pr_key(a.repo, a.number)
     token = review_request_token(head, replied)
     prev = (st.get("review_requests") or {}).get(key) or {}
     silent = lead_silent(prev, review)
-    count = int(prev.get("count") or 0) + 1 if silent or prev.get("token") == token else 1
+    count = int(prev.get("count") or 0) + 1 if silent else 1
     now = _iso(_now())
     why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
     gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
@@ -3049,6 +3046,9 @@ def _cmd_review_start(a):
             emit({"ok": True, "start": False, "sha": head,
                   "reason": "already reviewed this head and no reply since"})
             return
+        # 切れた claim を取り直すときは、見回りが記録する前に消えないよう残す
+        if (rec.get("claim") or {}).get("id") and not held:
+            rec["expired_claims"] = ((rec.get("expired_claims") or []) + [rec["claim"]])[-5:]
         # 会話の id（Orca の chat の id）を残し、止まったときにオーナーへどの会話かを示す
         claim = {"id": a.claim if held else uuid.uuid4().hex[:12],
                  "sha": head, "at": _iso(now),
