@@ -20,7 +20,7 @@ One channel per home repo:
 - Make the first line a headline that alone tells the kind, what, and what happens: `【相談】`, `【報告】`, `【連絡】`, and so on, then the subject (`【相談】レビュアーの thread を返信だけにする PR の merge 判断`, `【報告】fudoki#1211 の deploy が失敗した`). Under it, give reasons and details as bullets (URLs, state, what you need from the reader), not long paragraphs.
 - Answer in the thread of the original post, not in a new post, and don't repeat what the thread already says.
 - Don't post after a merge: the merge speaks for itself. React to the original post, yours included, with `white_check_mark`.
-- Mention whoever should read and act on a new post. A bot wakes only on a mention of itself or a DM: a post without one, `@channel` and `@here` wake no bot. When you don't know who, mention Lead. In a thread, mention again only when you need someone to act again; a bot already called there hears the replies.
+- Mention whoever should read and act on a new post. A bot wakes only on a mention of itself or a DM: a post without one, `@channel` and `@here` wake no bot. When you don't know who, mention Lead. In a thread, mention someone only to make them act once more; a bot already called there hears every reply.
 - A mention needs `<@USERID>` in the text; a typed `@name` notifies no one. Take the ID from [members](references/members.md). One not there: look it up with your Slack tool (Lead: `orca slack find @name`), or read it from the channel's member list or the `<@ID>` in its join message.
 
 ## Hand work over
@@ -32,4 +32,4 @@ One channel per home repo:
 
 ## Wait for answers
 
-You hear of an answer when someone mentions you in the thread. If no one will, read the thread again later.
+You hear of an answer when someone replies in a thread you were called into, or mentions you. If no one will, read the thread again later.
