@@ -105,7 +105,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
 
 2. `plan.prs[*].actions` を順に処理する。`dispatch` は bot の PR だけに出る。未解消の thread・
    `CHANGES_REQUESTED` に加え、`CONFLICTING` と依存 manifest・lockfile 更新に伴う CI 失敗も対象。
-   bot 以外の PR が同じ理由（と required check の失敗）で対応待ちになり、その待ちが始まってから
+   bot 以外の PR（team の agent の PR を除く。[対象の author](#対象の-author)）が同じ理由（と required check の失敗）で対応待ちになり、その待ちが始まってから
    1 時間、PR も動かず、Lead の worker も直していないときは `notify` が出る。待ちの始まりは
    見回りがその待ち（head と待ち理由の組）を最初に見た時刻で、state の `author_waits` に残す。
    競合や check の失敗は PR を更新しないので、PR の `updatedAt` だけで測ると、base の merge
@@ -174,6 +174,10 @@ GitHub の現在の resolved 状態や author の後続活動を当時の状態�
 draft は再レビュー依頼・dispatch・merge のどれも出さず hold にする。repo 固有の heavy.lock は汎用ガードには使わない。
 判定直後に別 session が起動する race を完全に防ぐ共有ロックではないため、修復側も
 書き込み開始前に [repair](references/repair.md) の確認を行う。
+
+## 対象の author
+
+見回るのはオーナー（`wwwyo`）・GitHub の bot・team の agent（`pr_triage.py` の `TEAM_AGENT_AUTHORS`）の PR で、ほかの author の PR は `hold: author <login> ineligible for lane` にする。team の agent の PR では、head が進んだときなどの再レビューの依頼と、Lead の lgtm・CI green・thread 0・conflict なしになったときの `owner-merge`（Slack でオーナーに merge を聞く）だけを出す。lane が `hold`（`team agent author: <login>`）になるので機械 merge せず、オーナーの Slack の承認（`merge --owner-approved`）でだけ merge する。未解消の thread・競合・CI の失敗は agent が GitHub のレビューの thread で受け取って直すので、dispatch・spawn も作者待ちの `notify` もしない（手元で spawn すると他人の branch に push することになり、Slack での知らせは thread と二度手間になる）。Lead のレビューが止まったときの通知は、ほかの PR と同じに出す。
 
 ## always-hold の例外（skillctrl の週次 upstream 更新）
 
