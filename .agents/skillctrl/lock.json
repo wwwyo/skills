@@ -6,7 +6,6 @@
     "apple-design": "e4772393921173f3f2b1c05b75d5f9bf4f825030",
     "architect": "73337263abcb5ea580820c57c42358a66a32aaad",
     "blast-radius": "20cf68876b2047f77fdbd71ee73204faa52be4e0",
-    "board": "31b43c883e9a15738103e74249352bbe4f6200ee",
     "break-ui": "c3e19bdd0140f1f7be4f87f46d488778ee9fdd22",
     "catch-up": "0cdb1b2ae3bfd5d5816ff6741425b5af5286767c",
     "choreograph": "16f9fc84d18336850c0e0e30530b16a906add575",
@@ -25,7 +24,7 @@
     "learn": "52f853f3904770608559fdc649e343bb490b00da",
     "maintain-verification-skill": "98314b90313c13daab2b0ef090145ab94d176e04",
     "mobile-native": "481ee70884b5d131c62b8d01b04101ab35eabdc7",
-    "mode": "a69ecb57888654b9cc3c87113c48d5947b4e7d2f",
+    "mode": "7ebd201e03f3e6e54534c534b600bdf984e312b5",
     "no-comments": "c60d05861c42f8321c3bc5e3d4865ad62f270e7e",
     "principle-build-the-lever": "a6cd8e457dc42717f300a6115aa8d8100ec3c803",
     "remove-animations": "8b538c635b67decd1c9778716ef87bc3dc3f7236",
@@ -174,24 +173,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git",
       "updatedAt": "2026-11-27T11:07:59.583Z"
-    },
-    "board": {
-      "computedHash": "7d97b43531941e4a85d808bded7881575cb8c38f99310141fb961b35d6751d5e",
-      "installedAt": "2026-12-13T08:24:36.409Z",
-      "native": {
-        "computedHash": "7d97b43531941e4a85d808bded7881575cb8c38f99310141fb961b35d6751d5e",
-        "skillPath": "skills/board/SKILL.md",
-        "source": "vercel/board",
-        "sourceType": "github",
-        "sourceUrl": "https://github.com/vercel/board.git"
-      },
-      "skillFolderHash": "e58a8c62dc5f87bb1cdb029b3cad8a6851e8ec9d",
-      "skillPath": "skills/board/SKILL.md",
-      "source": "vercel/board",
-      "sourceCommit": "5917b54ac2026ddaac99e74edcb06dba34d072da",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/vercel/board.git",
-      "updatedAt": "2026-12-13T08:24:36.409Z"
     },
     "break-ui": {
       "computedHash": "47e87aba0aab7b277a648871c3b76e0da1631d50c45e3156f2eb0edc734ce114",

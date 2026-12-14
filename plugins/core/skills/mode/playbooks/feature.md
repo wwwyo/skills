@@ -12,7 +12,7 @@ Before step 1, settle what to build when it is unclear: **grill-with-docs** for 
    - Check **pick-ui-library** before hand-building a primitive.
    - Put the result in the same Artifact as the Design Doc. It is what the user sees, so the agreement gate in step 3 covers it.
 3. `architect` for the shape. When the shape includes a domain model, a database schema, or an agent-facing CLI, read **domain-modeling**, **database-design**, or **agent-friendly-cli** first.
-   - When the design is expensive to change later (what the user sees, a data model, a new interface), show it as an Artifact (in your reply where there is no Artifact tool) to whoever asked, for a Board task in that task's thread, and wait for a human's agreement before step 4, even where Autonomy or Never Block on the Human says to proceed. If the agreement does not come, stop with the design and say it is waiting.
+   - When the design is expensive to change later (what the user sees, a data model, a new interface), show it as an Artifact (in your reply where there is no Artifact tool) to whoever asked, for a request made in a Slack thread in that thread, and wait for a human's agreement before step 4, even where Autonomy or Never Block on the Human says to proceed. If the agreement does not come, stop with the design and say it is waiting.
 4. Write the throughput checkpoint as four todo items. A dimension that genuinely does not apply (single file, no fan-out) keeps its item with `n/a: <reason>` rather than being dropped:
    - **Blocking first steps.** Gates run before fan-out.
    - **Independent workstreams.** Disjoint files, services, or layers parallelize. Shared writes serialize.
