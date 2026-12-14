@@ -286,6 +286,36 @@ check("always-hold path, owner asked for an old head",
       "owner-merge")
 fc = facts(files=hp, mergeable="CONFLICTING")
 check("always-hold path, conflict", decide(fc, waited(fc, 90)), "notify")
+# team の agent の PR は再レビューの依頼と owner-merge まで進め、機械 merge・dispatch・作者待ちの通知はしない
+for agent in sorted(t.TEAM_AGENT_AUTHORS):
+    review(sha=OLD)
+    check(f"team agent {agent}, head moved", decide(facts(author=agent)), "request-review")
+    review()
+    check(f"team agent {agent}, lgtm at head", decide(facts(author=agent)), "owner-merge")
+    ok, reasons = t.hard_gate(facts(author=agent), review=t.load_review(REPO, N))
+    if ok or reasons != [f"lane=hold: team agent author: {agent}"]:
+        sys.exit(f"FAIL hard gate on a team agent PR: {reasons}")
+    if not t.owner_merge_ready(facts(author=agent), t.load_review(REPO, N))[0]:
+        sys.exit("FAIL owner-merge not ready on a team agent PR")
+    view = {"number": N, "url": "https://github.com/o/r/pull/7", "title": TITLE,
+            "author": {"login": agent}}
+    if f"- team の agent（{agent}）の PR なので、見回りは merge しない" \
+            not in t.build_owner_merge_message(REPO, view, H).splitlines():
+        sys.exit("FAIL owner-merge message on a team agent PR")
+    f = facts(author=agent, threads=[lead_thread()])
+    check(f"team agent {agent}, open thread", decide(f, waited(f, 90)), "hold", "GitHub のレビューの thread")
+    fc = facts(author=agent, mergeable="CONFLICTING")
+    check(f"team agent {agent}, conflict", decide(fc, waited(fc, 90)), "hold", "GitHub のレビューの thread")
+    if t.route_dispatch([], {}, REPO, facts(author=agent)["view"])["route"] != "none":
+        sys.exit("FAIL team agent PR routed to dispatch/spawn")
+review(sha=OLD)
+check("other author", decide(facts(author="someone")), "hold", "ineligible")
+# team の agent の login は team の slack の members.md（Slack の member ID の正本）に載る agent と一致させる
+import pathlib, re as _re
+members = (pathlib.Path(sys.argv[1]).parents[4] / "team/skills/slack/references/members.md").read_text()
+listed = set(_re.findall(r"^\| [^|]+ \| `U[0-9A-Z]+` \| [^|]*`([^`]+)` on GitHub", members, _re.M))
+if listed != set(t.TEAM_AGENT_AUTHORS):
+    sys.exit(f"FAIL TEAM_AGENT_AUTHORS {sorted(t.TEAM_AGENT_AUTHORS)} != members.md {sorted(listed)}")
 review(sha=OLD)
 check("draft", decide(facts(draft=True)), "hold", "draft")
 

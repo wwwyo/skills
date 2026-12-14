@@ -16,7 +16,7 @@ JSON を stdout に出す。
   request-review  PR に `@orca-bots 再レビュー: <sha>` を書いて Lead を呼ぶ
   dispatch        bot の PR 1 件分の dispatch を実行（revive / spawn の解決、
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
-  notify          bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、
+  notify          bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、
                   Lead の worker も直していなければ、repo の Slack channel で
                   オーナーに知らせる。再レビューを 2 回頼んでも Lead が結果を
                   返さないときも、Lead の会話の id を添えて知らせる
@@ -133,6 +133,10 @@ except ValueError:
 TUI_IDLE_TIMEOUT_MS = 300_000
 
 BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
+# team の agent の GitHub login。見回りは再レビューの依頼と、merge できる状態での
+# オーナーへの merge の相談（owner-merge）だけをし、機械 merge・dispatch・作者待ちの通知はしない。
+# 修正の依頼は GitHub のレビューの thread で agent に届き、merge は毎回オーナーが決める
+TEAM_AGENT_AUTHORS = frozenset({"wwwyo-muse", "mu-wwwy"})
 # Lead のレビューの名義。GraphQL は Bot の login を [bot] 無しで返す
 LEAD_LOGINS = ("orca-bots", "orca-bots[bot]")
 REVIEW_VERDICTS = ("lgtm", "changes", "draft")
@@ -727,6 +731,10 @@ def _is_bot(a):
         login.endswith("[bot]") or login in BOTS
 
 
+def _is_team_agent(a):
+    return ((a or {}).get("login") or "") in TEAM_AGENT_AUTHORS
+
+
 # wwwyo/skills の週次 upstream 更新（skillctrl-update workflow）。skill 本体
 # （plugins/<plugin>/skills/<name>/）は always-hold 領域だが、この PR は保存済み intent に照らした AI 審査と
 # repo テストを通った後に専用 App が出すもので、hold にすると誰も merge せず
@@ -811,10 +819,12 @@ def classify_pr(files, meta, renamed_from=()):
                 "classes": classes, "bot_dep_only": False,
                 "skillctrl_update": True}
 
-    # 常に hold の path が1つでも → lane では merge しない
-    if holds:
+    # 常に hold の path が1つでも、または team の agent の PR → lane では merge しない
+    team = _is_team_agent(meta.get("author"))
+    if holds or team:
         return {"lane": "hold", "reasons":
-                [f"always-hold path: {f}" for f in holds[:10]],
+                [f"always-hold path: {f}" for f in holds[:10]] +
+                ([f"team agent author: {meta['author']['login']}"] if team else []),
                 "classes": classes, "bot_dep_only": False}
 
     # github-actions ecosystem の更新先（.github/workflows/）も依存置き場
@@ -1372,11 +1382,16 @@ def dispatch_worktree_reason(worktree):
     return "dirty worktree" if dirty else None
 
 
-def _author_eligible(pr):
-    """dispatch/spawn の author 条件: wwwyo または bot のみ。
-    それ以外の author の PR には dispatch も spawn もしない（PRD）。"""
+def _dispatch_eligible(pr):
+    """dispatch/spawn の author 条件: wwwyo または bot のみ。"""
     a = pr.get("author") or {}
     return (a.get("login") or "") == OWNER or _is_bot(a)
+
+
+def _author_eligible(pr):
+    """見回りの対象にする author: dispatch の対象と team の agent。
+    team の agent の PR は classify_pr が lane=hold にするので、merge はオーナーの承認だけで進む。"""
+    return _dispatch_eligible(pr) or _is_team_agent(pr.get("author"))
 
 
 def route_dispatch(worktrees, terminals_by_wt, repo, pr):
@@ -1386,7 +1401,7 @@ def route_dispatch(worktrees, terminals_by_wt, repo, pr):
     戻り値: {"route": "revive"|"spawn"|"defer"|"none",
              "worktree": w|None, "handle": h|None, "reason": str}
     """
-    if not _author_eligible(pr):
+    if not _dispatch_eligible(pr):
         return {"route": "none", "worktree": None, "handle": None,
                 "reason": "author not eligible for dispatch/spawn"}
 
@@ -1616,7 +1631,9 @@ def build_owner_merge_message(repo, view, head):
         f"- {slack_pr_link(repo, view)}",
         f"- Lead の LGTM: {head[:7]}",
         "- CI green・未解消の thread 0・conflict なし",
-        "- 見回りが merge しない path を触るので、見回りは merge しない",
+        f"- team の agent（{view['author']['login']}）の PR なので、見回りは merge しない"
+        if _is_team_agent(view.get("author"))
+        else "- 見回りが merge しない path を触るので、見回りは merge しない",
         "- この thread で Lead を mention して「merge して」と返せば Lead が merge する",
     ])
 
@@ -2209,6 +2226,9 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     # --- bot 以外の PR: 直さず、待ちのまま 1 時間止まっていたら Slack で知らせる ---
     if not _is_bot(v.get("author")):
         waits = author_waits(v, items, facts["required"])
+        if waits and _is_team_agent(v.get("author")):
+            return hold("作者の対応待ち（" + "、".join(waits) + "）: team の agent は"
+                        " GitHub のレビューの thread で直す")
         if waits:
             entry["actions"].append(notify_decision(
                 state, repo, num, v, notify_token(head, items, waits), waits))
@@ -2757,6 +2777,10 @@ def _cmd_notify(a):
     if _is_bot(v.get("author")):
         emit({"ok": True, "notified": False, "sha": head,
               "reason": "bot PR は dispatch で直す"})
+        return
+    if _is_team_agent(v.get("author")):
+        emit({"ok": True, "notified": False, "sha": head,
+              "reason": "team の agent は GitHub のレビューの thread で直す"})
         return
     items = dispatch_items(a.repo, a.number, facts)
     waits = author_waits(v, items, facts["required"])
@@ -3500,7 +3524,7 @@ SCHEMA = {
                        "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
     "notify": {"args": "--repo R --number N",
                "out": "{notified, reason?, sha?, channel?, waits?, kind?, chat?}",
-               "effect": "bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
+               "effect": "bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
                          "直していなければ、repo の "
                          "Slack channel にオーナーを mention して投稿し、"
                          "(head, 待ち理由) ごとに 1 回だけ state に記録。Lead のレビュー待ちの PR では、"
