@@ -21,6 +21,6 @@ Before step 1, settle what to build when it is unclear: **grill-with-docs** for 
 8. If the design is contested, `interrogate` before shipping.
 9. Run **Opening a PR**.
 
-Code-coupled work (one feature, one migration) goes to a single owner with the split from step 4 inline. That owner fans out internally after the blocking phase. Parent-level fan-out is for slices that produce independent artifacts (audits, cross-subsystem investigations, competing experiments). Rewrite the split at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
+Code-coupled work (one feature, one migration) goes to a single owner with the split from step 4 inline. After the blocking phase, that owner fans out only the slices that step 5 would delegate. Parent-level fan-out is for slices that produce independent artifacts (audits, cross-subsystem investigations, competing experiments). Rewrite the split at phase boundaries. Spawn a fresh owner rather than chaining interrupts.
 
 **Reply:** what you built, what you chose and why, open decisions. Tables for design alternatives.
