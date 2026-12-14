@@ -10,6 +10,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/state" "$work/me"
 export PR_WATCH_STATE_DIR="$work/state" PR_WATCH_ME_REPO="$work/me" FAKE="$work"
 export PATH="$work/bin:$PATH"
+# claim の会話の id は env から取るので、走らせた会話の id を混ぜない
+unset ORCA_AGENT_SESSION_ID
 
 # 偽の gh。PR の状態は $FAKE/*.json を読み、resolve の呼び出しは $FAKE/resolved に追記する
 cat >"$work/bin/gh" <<'PY'
@@ -108,6 +110,8 @@ r="$(python3 "$tool" resolve-threads --repo o/r --number 7 --claim "$claim" --id
 threads "$other_thread"
 r="$(python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lgtm --claim "$claim")"
 [ "$(field 'd["recorded"]["verdict"]' <<<"$r")" = lgtm ] || fail "result: $r"
+# 見回りが数える前に結果が来ても、退避した切れた claim は残る
+[ "$(field '[c["chat"] for c in d["recorded"]["expired_claims"]]' <<<"$r")" = "[None]" ] || fail "expired claims dropped by result: $r"
 
 # 6. 同じ head で返答も無ければ始めない。--force なら始める
 r="$(python3 "$tool" review-start --repo o/r --number 7)"

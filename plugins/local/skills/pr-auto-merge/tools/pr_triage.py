@@ -3100,10 +3100,12 @@ def _cmd_review_result(a):
             if left:
                 fail("lgtm requires no unresolved Lead threads",
                      threads=[t["id"] for t in left])
+        # 退避した切れた claim は、見回りが数える前に結果が来ても残す（監査の履歴）
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
                "verdict": a.verdict, "at": _iso(_now()),
                "seen_at": claim.get("at"), "chat": claim.get("chat"), "body": body,
-               "open_threads": [t["id"] for t in left]}
+               "open_threads": [t["id"] for t in left],
+               **({"expired_claims": rec["expired_claims"]} if rec.get("expired_claims") else {})}
         save_review(a.repo, a.number, rec)
     append_event("review", repo=a.repo, pr=a.number, sha=a.sha,
                  verdict=a.verdict)
