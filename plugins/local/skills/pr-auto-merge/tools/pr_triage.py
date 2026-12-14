@@ -16,7 +16,7 @@ JSON を stdout に出す。
   request-review  PR に `@orca-bots 再レビュー: <sha>` を書いて Lead を呼ぶ
   dispatch        bot の PR 1 件分の dispatch を実行（revive / spawn の解決、
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
-  notify          bot 以外の PR が実装者の対応待ちになってから 1 時間止まり、
+  notify          bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、
                   Lead の worker も直していなければ、repo の Slack channel で
                   オーナーに知らせる。再レビューを 2 回頼んでも Lead が結果を
                   返さないときも、Lead の会話の id を添えて知らせる
