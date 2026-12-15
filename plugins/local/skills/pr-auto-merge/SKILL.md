@@ -128,7 +128,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
    | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。Lead のレビュー待ちの PR では、再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が結果を返していないときだけ、止まっていそうな Lead の会話の id を添えて同じ channel に 1 回だけ知らせる（`kind: lead`）。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
-   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR（team の agent の PR を含む。[対象の author](#対象の-author)）が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが Lead を mention して「merge して」と返すと Lead が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
+   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが Lead を mention して「merge して」と返すと Lead が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
    | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿に、reaction（merge は `white_check_mark`、close は `x`）を付ける。merge・close は見れば分かるので投稿はしない |
    | `hold` | 何もしない。理由は report に載せる |
 
@@ -182,7 +182,7 @@ draft は再レビュー依頼・dispatch・merge のどれも出さず hold に
 
 ## 対象の author
 
-見回るのはオーナー（`wwwyo`）・GitHub の bot・team の agent（`pr_triage.py` の `TEAM_AGENT_AUTHORS`）の PR で、ほかの author の PR は `hold: author <login> ineligible for lane` にする。team の agent の PR では、head が進んだときなどの再レビューの依頼と、Lead の lgtm・CI green・thread 0・conflict なしになったときの `owner-merge`（Slack でオーナーに merge を聞く）だけを出す。lane が `hold`（`team agent author: <login>`）になるので機械 merge せず、オーナーの Slack の承認（`merge --owner-approved`）でだけ merge する。未解消の thread・競合・CI の失敗は agent が GitHub のレビューの thread で受け取って直すので、dispatch・spawn も作者待ちの `notify` もしない（手元で spawn すると他人の branch に push することになり、Slack での知らせは thread と二度手間になる）。Lead のレビューが止まったときの通知は、ほかの PR と同じに出す。
+見回るのはオーナー（`wwwyo`）・GitHub の bot・team の agent（`pr_triage.py` の `TEAM_AGENT_AUTHORS`）の PR で、ほかの author の PR は `hold: author <login> ineligible for lane` にする。team の agent の PR は、オーナーの PR と同じ基準で再レビューの依頼・merge・always-hold の path での `owner-merge` を出す。未解消の thread・競合・CI の失敗は agent が GitHub のレビューの thread で受け取って直すので、dispatch・spawn も作者待ちの `notify` もしない（手元で spawn すると他人の branch に push することになり、Slack での知らせは thread と二度手間になる）。Lead のレビューが止まったときの通知は、ほかの PR と同じに出す。
 
 ## always-hold の例外（skillctrl の週次 upstream 更新）
 
