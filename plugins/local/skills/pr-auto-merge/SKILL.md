@@ -17,9 +17,11 @@ notify・owner-merge・owner-merge-done が Slack に書けない。実装は `t
   action が無い tick では executor session を起こさない
 - **executor session（これを読んでいる agent）** — plan の action を順に実行する。
   script の判定を覆さず、plan にない action を足さない。内容の判断はしない
-- **Lead（dotfiles の `pr-review` automation の会話、orca-bots の名義）** — PR の内容をレビューする。
-  PR が開いたときは Orca の GitHub トリガーで、それ以降は見回りの `request-review` が書く
-  `@orca-bots 再レビュー: <sha>` で起きる。結果を `review-result` で head SHA に紐付けて記録し、
+- **Lead（orca-bots の名義）** — PR の内容を [pr-review](../pr-review/SKILL.md) の手順でレビューする。
+  PR が開いたときは Orca の GitHub トリガー（dotfiles の `pr-review` automation）で、それ以降は見回りの
+  `request-review` が書く `@orca-bots 再レビュー: <sha>` で起きる。mention は PR の automation の会話が
+  残っていなければ automation の prompt を持たない新しい会話で起きるので、依頼の本文に pr-review skill の
+  手順で記録まで行うことを書く。結果を `review-result` で head SHA に紐付けて記録し、
   返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
   見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、Lead の worker も直していなければ
@@ -51,7 +53,10 @@ review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit�
   数え続け、結果を返さずに切れた claim（会話の turn が止まった）も 1 回に数える。2 回に達したら
   再レビューを頼むのをやめ、`notify` でオーナーに Slack で 1 度知らせる。回数を head ごとに数えると、
   Lead の会話が止まったまま head が進むたびに 1 回目に戻り、止まった会話へ依頼を送り続けるだけで
-  誰も気づかないため（止まった会話への `@orca-bots` は Orca に溜まり、Lead に届かない）
+  誰も気づかないため（止まった会話への `@orca-bots` は Orca に溜まり、Lead に届かない）。
+  依頼の後に Lead が PR に返信（orca-bots の comment・review）しているのに記録が無いときは、止まったのではなく
+  手順（`review-start`・`review-result`）を飛ばしたので、通知の見出しを「Lead が返信したがレビューの記録が無い」に
+  書き分ける。返信から記録を補うことはしない（thread の確認・resolve を済ませたかが見回りには分からないため）
 - resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
   （`threads_resolved`）に残る
 - 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、

@@ -12,6 +12,7 @@
     "./skills/delegate",
     "./skills/ingest-to-markdown",
     "./skills/pr-auto-merge",
+    "./skills/pr-review",
     "./skills/secret-env",
     "./skills/skillctrl"
   ]
