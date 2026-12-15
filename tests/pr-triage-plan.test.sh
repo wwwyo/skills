@@ -612,6 +612,28 @@ if len(posts) != 1 or posts[0]["text"] != "\n".join([
         "- 見回りはこの PR に再レビューを頼まない。Lead がレビュー結果を返すと再開する"]):
     sys.exit(f"FAIL lead stall post: {posts}")
 os.remove(slack_log)
+# Lead が依頼の後に PR に返信したのに記録が無いときは、止まったのではなく手順を飛ばしたと知らせる
+replied_view = facts()["view"]
+replied_view["comments"] = [
+    {"author": {"login": "orca-bots"}, "createdAt": iso(-30), "body": "LGTM"},
+    {"author": {"login": "orca-bots"}, "createdAt": iso(-60), "body": "依頼より前"},
+    {"author": {"login": "wwwyo"}, "createdAt": iso(-20), "body": "人の返信"}]
+replied_view["reviews"] = [{"author": {"login": "orca-bots[bot]"}, "submittedAt": iso(-10),
+                            "state": "COMMENTED", "body": "LGTM"}]
+t.pr_facts = lambda repo, number, cache: dict(facts(), view=replied_view)
+review(sha=OLD, at=-200)
+t.save_state(asked(at=-50, count=2))
+d = run_cmd(t._cmd_notify)
+if d.get("notified") is not True or d.get("lead_posts") != 2:
+    sys.exit(f"FAIL lead replied without record notify: {d}")
+posts = [json.loads(x) for x in open(slack_log)]
+if len(posts) != 1 or posts[0]["text"].splitlines()[:3] != [
+        f"{MENTION} 【連絡】{TITLE} PR は Lead が返信したがレビューの記録が無い",
+        "- <https://github.com/o/r/pull/7|o/r#7>",
+        f"- {t._jst_hm(iso(-50))} からの再レビューの依頼 2 回に、Lead は PR に 2 回返信したが、"
+        "review-result の記録が無い（pr-review skill の手順を飛ばした）"]:
+    sys.exit(f"FAIL lead replied without record post: {posts}")
+os.remove(slack_log)
 t.pr_view, t.pr_threads, t.gh, t.pr_facts = real
 t.save_state({})
 clear_review()
@@ -637,7 +659,9 @@ r="$(python3 "$tool" request-review --repo o/r --number 7)"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["requested"] is True, d' "$r"
 r="$(python3 "$tool" request-review --repo o/r --number 7)"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["requested"] is False and "依頼済み" in d["reason"], d' "$r"
-[ "$(wc -l <"$work/comments" | tr -d ' ')" = 1 ] || { echo "FAIL: comments: $(cat "$work/comments")" >&2; exit 1; }
+[ "$(grep -c '^@orca-bots' "$work/comments")" = 1 ] || { echo "FAIL: comments: $(cat "$work/comments")" >&2; exit 1; }
 grep -q '^@orca-bots 再レビュー: h2h2h2h' "$work/comments" || { echo "FAIL: comment text: $(cat "$work/comments")" >&2; exit 1; }
+# mention で新しく起きた Lead の会話は依頼の本文しか持たないので、本文が記録まで含む手順の skill を名指す
+grep -q 'pr-review skill の手順で、review-start から review-result の記録まで行う' "$work/comments" || { echo "FAIL: comment does not name the skill: $(cat "$work/comments")" >&2; exit 1; }
 
 echo "ok: pr-triage-plan"

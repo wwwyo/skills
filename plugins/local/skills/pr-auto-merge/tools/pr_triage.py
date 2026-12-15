@@ -1740,13 +1740,36 @@ def _jst_hm(ts):
     return t.astimezone(JST).strftime("%m/%d %H:%M") if t else "?"
 
 
+def lead_posts_since(view, since):
+    """since より後に Lead（orca-bots）が PR に書いた comment・review の数。"""
+    t0 = _ts(since or "")
+    if not t0:
+        return 0
+    posts = [(c, "createdAt") for c in view.get("comments") or ()] + \
+            [(r, "submittedAt") for r in view.get("reviews") or ()]
+    return sum(1 for p, key in posts
+               if (p.get("author") or {}).get("login") in LEAD_LOGINS
+               and (_ts(p.get(key) or "") or t0) > t0)
+
+
 def build_lead_stall_message(repo, view, decision):
-    lines = [
-        f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR のレビューで Lead が止まっている",
-        f"- {slack_pr_link(repo, view)}",
-        f"- {_jst_hm(decision.get('since'))} からの再レビューの依頼 {decision.get('requests')} 回に、"
-        "Lead のレビュー結果が無い",
-    ]
+    since = _jst_hm(decision.get("since"))
+    posts = decision.get("lead_posts") or 0
+    if posts:
+        # 返信はしたが記録が無い: 会話は動いていて、手順（review-start・review-result）を飛ばした
+        lines = [
+            f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR は Lead が返信したがレビューの記録が無い",
+            f"- {slack_pr_link(repo, view)}",
+            f"- {since} からの再レビューの依頼 {decision.get('requests')} 回に、Lead は PR に "
+            f"{posts} 回返信したが、review-result の記録が無い（pr-review skill の手順を飛ばした）",
+        ]
+    else:
+        lines = [
+            f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR のレビューで Lead が止まっている",
+            f"- {slack_pr_link(repo, view)}",
+            f"- {since} からの再レビューの依頼 {decision.get('requests')} 回に、"
+            "Lead のレビュー結果が無い",
+        ]
     if decision.get("dead_claims"):
         lines.append(f"- 始めたまま結果を返さずに切れたレビュー: {decision['dead_claims']} 回")
     chat = decision.get("chat")
@@ -2813,15 +2836,16 @@ def _notify_lead_stall(a, v, head, replied, review):
         emit({"ok": True, "notified": False, "sha": head,
               "reason": decision.get("reason") or "Lead のレビュー待ち（まだ知らせない）"})
         return
+    decision["lead_posts"] = lead_posts_since(v, decision["since"])
     channel = slack_channel(a.repo)
     slack_post(channel, build_lead_stall_message(a.repo, v, decision))
     st["review_requests"][pr_key(a.repo, a.number)]["notified"] = _iso(_now())
     save_state(st)
     append_event("lead_stall_notified", repo=a.repo, pr=a.number, sha=head, channel=channel,
                  requests=decision["requests"], dead_claims=decision["dead_claims"],
-                 chat=decision["chat"])
+                 chat=decision["chat"], lead_posts=decision["lead_posts"])
     emit({"ok": True, "notified": True, "sha": head, "channel": channel, "kind": "lead",
-          "chat": decision["chat"]})
+          "chat": decision["chat"], "lead_posts": decision["lead_posts"]})
 
 
 def cmd_owner_merge(a):
@@ -2892,6 +2916,13 @@ def _cmd_owner_merge_done(a):
     emit({"ok": True, "done": True, "state": state})
 
 
+def review_request_body(head, why):
+    """依頼の本文。mention で新しく起きた Lead の会話は automation の prompt を持たず、
+    この本文だけを受け取るので、記録まで含む手順の在り処をここで名指す。"""
+    return (f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）\n\n"
+            "pr-review skill の手順で、review-start から review-result の記録まで行う。")
+
+
 def _cmd_request_review(a):
     """plan の後に状態が変わっていれば依頼しない（Lead が先にレビューした・閉じた）。"""
     v = pr_view(a.repo, a.number)
@@ -2920,7 +2951,7 @@ def _cmd_request_review(a):
     now = _iso(_now())
     why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
     gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
-        f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）"])
+        review_request_body(head, why)])
     st.setdefault("review_requests", {})[key] = {
         "token": token, "sha": head, "at": now, "count": count,
         "first_at": (prev.get("first_at") or prev.get("at")) if silent else now}
