@@ -174,6 +174,8 @@ updates:
 
 `update-types` は（cargo を除き）`x.y.z` の数字だけで判定するので、`2.0.0-rc.7` から `2.0.0-rc.10` や `2.0.0` のように数字の変わらない prerelease の更新はどれにも当たらず個別 PR になる。development は `update-types` を付けないので漏れず、production で rc を使う package だけが個別 PR で残る。
 
+ただし bun は `workspaces.catalog` に版を置いた依存を、devDependencies でしか使わなくても production と読む。catalog に dev 専用の依存があれば、その名前を `patterns` に並べた group（`catalog-development`、`update-types` なし）を `production` より前に置く。
+
 package ごとに PR を分けると、同じ lockfile の更新が merge のたびにずれて rebase 待ちになり、版を揃える必要のある `ai` と `@ai-sdk/*` 等が別 PR では型検査を通らないこともある。まとめることで、version update の open PR 上限（既定で ecosystem ごとに5件）に詰まって他の更新が出ない状況も減らす。
 
 生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記するようステップ 12 の handoff に含める。
