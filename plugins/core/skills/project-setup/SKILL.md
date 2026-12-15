@@ -153,7 +153,7 @@ mise exec -- gh secure status --repo <owner>/<repo>
 
 `.github/dependabot.yml`（`version: 2`）を生成する。実際の manifest・lock file に合わせて `updates` の ecosystem・directory を選び、各対象に `schedule.interval: weekly` と `cooldown.default-days: 7` を設定する。GitHub Actions を使う場合は `github-actions`（`directory: "/"`）を加える。[対応する設定値](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#package-ecosystem) を参照する。
 
-各 `updates` 対象に2つの `groups` を置き、version update をまとめる（bun・uv・github-actions 等すべて）。`development` は `dependency-type: development` だけを付けて major も含める。`production` は `dependency-type: production` と `update-types: [minor, patch]` を付け、production の major は破壊的変更を個別に見るため package ごとの PR のままにする。github-actions は依存がすべて production 扱いなので `production` だけを置く。uv では `[dependency-groups]` と `[build-system] requires` が development、`[project] dependencies` と `optional-dependencies` が production になる。security update は group の対象外とし、`applies-to` は既定値が `version-updates` なので書かない（[groups の仕様](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#groups)）。bun の例:
+各 `updates` 対象に2つの `groups` を置き、version update をまとめる（bun・uv・github-actions 等すべて）。`development` は `dependency-type: development` だけを付けて major も含める。`production` は `dependency-type: production` と `update-types: [minor, patch]` を付け、production の major は破壊的変更を個別に見るため package ごとの PR のままにする。github-actions と cargo は依存がすべて production 扱いなので `production` だけを置く。uv では `[dependency-groups]` と `[build-system] requires` が development、`[project] dependencies` と `optional-dependencies` が production になる。security update は group の対象外とし、`applies-to` は既定値が `version-updates` なので書かない（[groups の仕様](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#groups)）。bun の例:
 
 ```yaml
 version: 2
@@ -172,7 +172,7 @@ updates:
         update-types: [minor, patch]
 ```
 
-`update-types` は `x.y.z` の数字だけで判定するので、`2.0.0-rc.7` から `2.0.0-rc.10` や `2.0.0` のように数字の変わらない prerelease の更新はどれにも当たらず個別 PR になる。development は `update-types` を付けないので漏れず、production で rc を使う package だけが個別 PR で残る。
+`update-types` は（cargo を除き）`x.y.z` の数字だけで判定するので、`2.0.0-rc.7` から `2.0.0-rc.10` や `2.0.0` のように数字の変わらない prerelease の更新はどれにも当たらず個別 PR になる。development は `update-types` を付けないので漏れず、production で rc を使う package だけが個別 PR で残る。
 
 package ごとに PR を分けると、同じ lockfile の更新が merge のたびにずれて rebase 待ちになり、版を揃える必要のある `ai` と `@ai-sdk/*` 等が別 PR では型検査を通らないこともある。まとめることで、version update の open PR 上限（既定で ecosystem ごとに5件）に詰まって他の更新が出ない状況も減らす。
 
