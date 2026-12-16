@@ -5,7 +5,7 @@
 """pr_triage — PR の自動レビューから merge までの見回り（pr-merge-lane）の tool。
 
 orca automation `pr-auto-merge`（15分間隔）の precheck と、起動された
-executor session、Lead の PR レビューの会話から呼ばれる。全 subcommand は
+executor session、mu の PR レビューの会話から呼ばれる。全 subcommand は
 JSON を stdout に出す。
 
   gate            precheck 入口。事実収集 + 全 action 決定 + plan 書き出し。
@@ -13,31 +13,29 @@ JSON を stdout に出す。
                   session へ引き継ぐ）。なし → lock 解放して exit 1。
                   API 失敗 → lock 解放して exit 2（fail-closed）
   plan            現在の tick plan を返す（session はこれだけを見る）
-  request-review  PR に `@orca-bots 再レビュー: <sha>` を書いて Lead を呼ぶ
   dispatch        bot の PR 1 件分の dispatch を実行（revive / spawn の解決、
                   上限管理、delivery 検証、jsonl 記録まで script がやる）
   notify          bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、
-                  Lead の worker も直していなければ、repo の Slack channel で
-                  オーナーに知らせる。再レビューを 2 回頼んでも Lead が結果を
-                  返さないときも、Lead の会話の id を添えて知らせる
+                  bot の worker も直していなければ、repo の Slack channel で
+                  オーナーに知らせる
   escalate        上限到達 PR へ escalation コメントを投稿して打ち切る
   resume          人間の実査後に escalation を解除し、routine の対象へ戻す
-  review-start    Lead のレビュー開始。claim を取り、Lead の未解消と resolve 済みの thread を返す
-  review-result   Lead のレビュー結果を head SHA に紐付けて記録する
-  resolve-threads Lead か review bot が始めた thread だけを resolve する
+  review-start    mu のレビュー開始。claim を取り、mu の未解消と resolve 済みの thread を返す
+  review-result   mu のレビュー結果を head SHA に紐付けて記録する
+  resolve-threads mu か review bot が始めた thread だけを resolve する
   merge           merge の唯一の発行経路。発行直前に hard gate を全件引き直す
   lock            run lock の acquire/release/status（session 終了時に release）
   log             executor の根拠・確認・引き継ぎを jsonl に追記する
   events          当日（または指定日）の pr-watch.jsonl イベントを返す
   schema          subcommand の入出力スキーマを返す
 
-判定の所在: path の hold 分類・unaddressed 判定・再レビュー依頼・dispatch
-routing・hard gate・上限は全部このファイルにあり、executor session は
-script の決定を実行するだけ。内容の判断は Lead のレビュー（orca-bots の名義、
-review-result で head SHA に紐付けて記録）が持ち、merge には「現在の head を
-Lead がレビュー済み・未解消の thread が無い」が要る。bot の依存更新のみの PR で
+判定の所在: path の hold 分類・unaddressed 判定・dispatch routing・hard gate・
+上限は全部このファイルにあり、executor session は script の決定を実行するだけ。
+内容の判断は mu のレビュー（mu-wwwy の名義、review-result で head SHA に
+紐付けて記録）が持ち、merge には「現在の head を mu がレビュー済み・
+未解消の thread が無い」が要る。bot の依存更新のみの PR で
 全更新が minor/patch・devDependencies（major 含む）と base/head の実 manifest
-差分から確定できるものは script が自動 ok とし、Lead のレビューを待たない。
+差分から確定できるものは script が自動 ok とし、mu のレビューを待たない。
 mise の [tools] の固定 semver pin 更新は devDependencies 相当として扱う。
 
 lock は mkdir lock。fcntl.flock の fd は process 寿命に紐づくため、
@@ -45,10 +43,9 @@ precheck(gate) → executor session と process を跨ぐこの形には使え�
 mkdir の atomicity で single-runner が保たれ、stale は TTL 超の info.json で
 判定して取り直す。
 
-副作用の内訳: この script が持つのは merge・再レビュー依頼コメント・
-dispatch 送信・Slack への通知・escalate コメント・thread の resolve・state/plan/review
-記録/jsonl の書き込み。レビューの本文と行コメントは Lead の会話が
-`orca bot reply` で書く。
+副作用の内訳: この script が持つのは merge・dispatch 送信・Slack への通知・
+escalate コメント・thread の resolve・state/plan/review 記録/jsonl の書き込み。
+レビューの本文と行コメントは mu の会話が gh で書く。
 """
 
 import argparse
@@ -98,14 +95,14 @@ DISPATCH_MAX_PER_HEAD = 3   # 同一 (PR, head SHA) への送信上限
 DISPATCH_MAX_ROUNDS = 3     # 往復ラウンド（dispatch を送った異なる head 数）上限
 DISPATCH_MAX_FAILURES = 3   # 同一 head・同一エラーの送信前失敗上限
 DISPATCH_STALE_TICKS = 6    # 送信後に指摘が動かないままの tick 数上限（~3h）
-PLAN_ACTION_TYPES = ("request-review", "dispatch", "notify", "escalate",
+PLAN_ACTION_TYPES = ("review", "dispatch", "notify", "escalate",
                      "merge", "owner-merge", "owner-merge-done", "hold")
-PLAN_WORK_ACTIONS = ("request-review", "dispatch", "notify", "escalate", "merge",
+PLAN_WORK_ACTIONS = ("review", "dispatch", "notify", "escalate", "merge",
                      "owner-merge", "owner-merge-done")
 # 実装者の対応待ち・merge 待ちを知らせる相手（オーナーの Slack の member ID）と、repo ごとの
-# Slack channel（home repo ごとに 1 本）。投稿は `orca slack` で Lead として出すので、
+# Slack channel（home repo ごとに 1 本）。投稿は `orca slack` で mu として出すので、
 # この script の notify・owner-merge・owner-merge-done と --owner-approved の merge は
-# Lead の bot automation か Lead の chat の中で呼ぶ（bot の外では orca slack が拒む）
+# mu の bot automation か mu の chat の中で呼ぶ（bot の外では orca slack が拒む）
 OWNER_SLACK_USER = "U09M56H5NE7"
 NOTIFY_MENTION = f"<@{OWNER_SLACK_USER}>"
 SLACK_ME = "slack:T09LW4RDYSK:C0CQN6K3G92"      # #wwwyo-me（wwwyo/me と、どれにも当たらない repo）
@@ -113,8 +110,6 @@ SLACK_JARVIS = "slack:T09LW4RDYSK:C0CQCFRGUQK"  # #wwwyo-jarvis
 SLACK_FUDOKI = "slack:T09LW4RDYSK:C0CQGF9QB2A"  # #fudoki（fudoki-hensansitu の repo）
 SLACK_CHANNELS = {"wwwyo/jarvis": SLACK_JARVIS, "wwwyo/jarvish": SLACK_JARVIS,
                   "wwwyo/seahorse": SLACK_JARVIS}
-REVIEW_REQUEST_WAIT_S = 60 * 60  # 依頼から Lead の結果を待つ時間
-REVIEW_REQUEST_MAX = 2           # 同じ head・返答への依頼回数の上限
 THREADS_PAGE = 50           # reviewThreads の page size
 MAX_PAGES = 20              # ページング暴走の止血帯
 PR_ENUM_LIMIT = 100         # search の page size。total > limit*pages は fail-closed
@@ -136,8 +131,10 @@ BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
 # team の agent の GitHub login。merge はオーナーの PR と同じ基準で進め、dispatch・作者待ちの通知はしない。
 # 修正の依頼は GitHub のレビューの thread で agent に届く（手元で直すと他人の branch に push することになる）
 TEAM_AGENT_AUTHORS = frozenset({"wwwyo-muse", "mu-wwwy"})
-# Lead のレビューの名義。GraphQL は Bot の login を [bot] 無しで返す
-LEAD_LOGINS = ("orca-bots", "orca-bots[bot]")
+# レビューの名義。GraphQL は Bot の login を [bot] 無しで返す。
+# mu は gh の mu-wwwy 名義で投稿する。過去の Lead（orca-bots）の thread も確かめ直す
+REVIEWER_LOGINS = ("orca-bots", "orca-bots[bot]", "mu-wwwy")
+LEAD_LOGINS = REVIEWER_LOGINS  # 旧名
 REVIEW_VERDICTS = ("lgtm", "changes", "draft")
 REVIEW_CLAIM_TTL_S = 30 * 60
 REVIEW_BODY_MAX = 4000
@@ -577,7 +574,7 @@ def is_test_path(path):
 
 # ---------- path 分類 ----------
 
-# 常に hold — Lead のレビューがあっても lane では merge しない。
+# 常に hold — mu のレビューがあっても lane では merge しない。
 # 内容の良し悪しに関わらず本人の判断に残すポリシー領域。
 # .claude/.codex/.pi/.cursor: PRD には「symlink なので tracked file として
 # 現れず対象外」とあるが、実際には .claude/agents/reviewer.md のような実
@@ -679,8 +676,8 @@ def _suffix(base):
 
 def classify_path(path):
     """1 file path の分類。戻り値は "hold" | "review"。
-    hold は Lead のレビューがあっても lane では merge しない（人の判断）。
-    review は Lead のレビューと通常のゲート（CI・thread）で merge される。"""
+    hold は mu のレビューがあっても lane では merge しない（人の判断）。
+    review は mu のレビューと通常のゲート（CI・thread）で merge される。"""
     if not path or "\x00" in path:
         return "review"
     low = path.strip().lower()
@@ -738,12 +735,12 @@ def _is_team_agent(a):
 # （plugins/<plugin>/skills/<name>/）は always-hold 領域だが、この PR は保存済み intent に照らした AI 審査と
 # repo テストを通った後に専用 App が出すもので、hold にすると誰も merge せず
 # 更新が届かない（2026-11 に 2 週間止まった）。author・head branch・repo・
-# 変更 path の全部が一致するときだけ hold から外して Lead のレビューに回す。人の skill 編集や
+# 変更 path の全部が一致するときだけ hold から外して mu のレビューに回す。人の skill 編集や
 # 他の file を混ぜた PR は従来どおり hold。対象 skill は base の
 # `.agents/skillctrl/lock.json` の upstreams に載る skill だけ — 手書き skill
 # （この merge gate 自身を含む）を engine が書き換えても hold から外さない。
 # 許可した path は segment に加えて名前（auth 等）による hold も外す。
-# upstream の script 名で恒久的に止まるのを避け、内容は Lead が見る。
+# upstream の script 名で恒久的に止まるのを避け、内容は mu が見る。
 SKILLCTRL_UPDATE_REPO = "wwwyo/skills"
 SKILLCTRL_UPDATE_HEAD = "automation/skillctrl-update"
 SKILLCTRL_UPDATE_AUTHORS = {"app/wwwyo-skillctrl-update",
@@ -839,11 +836,11 @@ DEP_SECTIONS = ("dependencies", "devDependencies",
                 "peerDependencies", "optionalDependencies")
 DEV_DEP_SECTIONS = ("devDependencies",)
 # peerDependencies の変更は利用者側の依存解決に影響するため、minor/patch
-# でも自動 ok にはせず Lead のレビューに回す。optionalDependencies は optional
+# でも自動 ok にはせず mu のレビューに回す。optionalDependencies は optional
 # なので dependencies と同じ扱い（minor/patch のみ自動 ok）
 NO_AUTO_OK_SECTIONS = ("peerDependencies",)
 # package.json の写像として扱える npm 系 lockfile。対応する mise manifest
-# の mise.lock も除外する。それ以外は「未マッピング」として Lead のレビューに回す。
+# の mise.lock も除外する。それ以外は「未マッピング」として mu のレビューに回す。
 NPM_LOCKFILE_BASENAMES = {"package-lock.json", "npm-shrinkwrap.json",
                           "bun.lock", "bun.lockb", "yarn.lock",
                           "pnpm-lock.yaml", "pnpm-lock.yml"}
@@ -933,7 +930,7 @@ def dep_bump_kind(old, new):
     形は "unknown" — タイトルの自己申告ではなく実 spec の差だけを見る。
     0.x 台の minor・0.0.x 台の patch 更新は semver/caret 上
     breaking change を含みうるので
-    "major" に格上げする（runtime 依存は Lead のレビューに回る）。"""
+    "major" に格上げする（runtime 依存は mu のレビューに回る）。"""
     o, n = _parse_dep_spec(old), _parse_dep_spec(new)
     if o is None or n is None or o[0] != n[0] or o[2] != n[2]:
         return "unknown"
@@ -984,11 +981,11 @@ def package_json_updates(base_text, head_text):
 
 def dep_auto_ok(repo, facts):
     """bot 依存更新のみの PR が script 側の自動 ok 対象かを、base/head の
-    実 manifest 差分から判定する。Lead のレビューを待たず ok とみなせるのは
+    実 manifest 差分から判定する。mu のレビューを待たず ok とみなせるのは
     全更新が minor/patch または devDependencies（major 含む）と確定できた
     場合だけ — runtime major（0.x 台の minor・0.0.x 台の patch を含む）・peerDependencies
     の更新・確定不能・依存以外の差分を含むものは
-    eligible=False で Lead のレビューに残す。grouped PR は manifest の
+    eligible=False で mu のレビューに残す。grouped PR は manifest の
     直接更新を全件見る（1件でも対象外なら全体が対象外）。
     mise の固定 tool pin 更新は devDependencies 相当として扱う。
 
@@ -1219,7 +1216,7 @@ def required_check_state(checks, required):
 # ---------- hard gate ----------
 
 def review_bound(review, head):
-    """現在の head を Lead がレビュー済みか（draft としてのレビューは数えない）。"""
+    """現在の head を mu がレビュー済みか（draft としてのレビューは数えない）。"""
     return bool(head) and (review or {}).get("sha") == head and \
         (review or {}).get("verdict") in ("lgtm", "changes")
 
@@ -1229,7 +1226,7 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
 
     facts: {"view": pr_view, "files": [...], "renamed_from": [...],
             "threads": [...], "required": [...]}
-    review: load_review() の記録（Lead のレビュー結果）
+    review: load_review() の記録（mu のレビュー結果）
     via: "lane" のみ。
 
     戻り値: (ok, reasons)。reasons は NG 理由（ok 時は空）。"""
@@ -1277,13 +1274,13 @@ def hard_gate(facts, review=None, via="lane", expect_sha=None):
     if not (dep_auto and dep_auto["eligible"]):
         rv = review or {}
         if not review_bound(rv, head):
-            r.append("no Lead review bound to current head" if not rv.get("sha")
-                     else f"Lead review stale: {str(rv.get('sha'))[:8]} "
+            r.append("no mu review bound to current head" if not rv.get("sha")
+                     else f"mu review stale: {str(rv.get('sha'))[:8]} "
                           f"({rv.get('verdict')}) != head {(head or '')[:8]}")
         elif lead_recheck(facts["threads"], rv):
-            r.append("Lead thread has replies or was resolved after the last review")
+            r.append("mu thread has replies or was resolved after the last review")
         if live_claim(rv):
-            r.append("Lead review in progress")
+            r.append("mu review in progress")
     # review bot の approval は merge 条件にしない。指摘は unaddressed reviews で止める。
     return (not r), r
 
@@ -1501,7 +1498,7 @@ def mark_dispatch_sent(state, repo, number, head, sig, handle=None):
 
 # ---------- 実装者の対応待ち（bot 以外の PR） ----------
 # bot 以外の PR は実装者（Duet・オーナー）が自分で判断して直すので、見回りは
-# dispatch しない。待ちが始まってから 1 時間、PR も動かず、Lead の worker も
+# dispatch しない。待ちが始まってから 1 時間、PR も動かず、bot の worker も
 # 直していない PR だけ Slack でオーナーに知らせる。
 
 def author_waits(view, items, required):
@@ -1588,9 +1585,9 @@ def notify_decision(state, repo, num, view, token, waits, now=None):
         worker = pr_worker(bot_workers(), repo, num, view.get("url"))
     except ApiError as e:
         # Orca を読めないだけで gate 全体（merge を含む）を止めない。通知は次 tick に回す
-        return {"type": "hold", "reason": f"{why}: Lead の worker を確かめられない: {e}"}
+        return {"type": "hold", "reason": f"{why}: bot の worker を確かめられない: {e}"}
     if worker:
-        return {"type": "hold", "reason": f"{why}: Lead の worker が対応中"
+        return {"type": "hold", "reason": f"{why}: bot の worker が対応中"
                                           f"（{worker.get('dispatchId') or worker.get('id')}）"}
     return {"type": "notify", "waits": waits, "token": token}
 
@@ -1605,14 +1602,14 @@ def owner_merge_decision(state, repo, num, head):
 
 
 def owner_merge_ready(facts, review):
-    """hard gate で残る理由が always-hold の path だけで、Lead の lgtm が今の head にあるか。"""
+    """hard gate で残る理由が always-hold の path だけで、mu の lgtm が今の head にあるか。"""
     ok, reasons = hard_gate(facts, review=review)
     held = [x for x in reasons if x.startswith("lane=hold: ")]
     if ok or not held:
         return False, reasons or ["always-hold の PR ではない"]
     rest = [x for x in reasons if x not in held]
     if (review or {}).get("verdict") != "lgtm":
-        rest.append(f"Lead verdict {(review or {}).get('verdict')}")
+        rest.append(f"mu verdict {(review or {}).get('verdict')}")
     return not rest, rest
 
 
@@ -1625,10 +1622,10 @@ def build_owner_merge_message(repo, view, head):
     return "\n".join([
         f"{NOTIFY_MENTION} 【相談】{view.get('title') or ''} PR の merge 判断",
         f"- {slack_pr_link(repo, view)}",
-        f"- Lead の LGTM: {head[:7]}",
+        f"- mu の LGTM: {head[:7]}",
         "- CI green・未解消の thread 0・conflict なし",
         "- 見回りが merge しない path を触るので、見回りは merge しない",
-        "- この thread で Lead を mention して「merge して」と返せば Lead が merge する",
+        "- この thread で mu を mention して「merge して」と返せば mu が merge する",
     ])
 
 
@@ -1694,7 +1691,7 @@ def sent_ref(ref):
 def owner_approval(asked, message_ref):
     """message_ref が merge 待ちの投稿の thread にある、人の返答か。(返答, 拒む理由) を返す。
     orca slack read は書き手を表示名でしか返さず、本人を確かめられない。script は bot・app の
-    投稿だけを弾き、書き手がオーナーかは、オーナーの mention で起きた Lead が Slack の出来事の
+    投稿だけを弾き、書き手がオーナーかは、オーナーの mention で起きた mu が Slack の出来事の
     書き手で確かめてから --owner-approved を付ける。"""
     try:
         posted = sent_ref(asked.get("message"))
@@ -1734,45 +1731,6 @@ def _jst_hm(ts):
     return t.astimezone(JST).strftime("%m/%d %H:%M") if t else "?"
 
 
-def lead_posts_since(view, since):
-    """since より後に Lead（orca-bots）が PR に書いた comment・review の数。"""
-    t0 = _ts(since or "")
-    if not t0:
-        return 0
-    posts = [(c, "createdAt") for c in view.get("comments") or ()] + \
-            [(r, "submittedAt") for r in view.get("reviews") or ()]
-    return sum(1 for p, key in posts
-               if (p.get("author") or {}).get("login") in LEAD_LOGINS
-               and (_ts(p.get(key) or "") or t0) > t0)
-
-
-def build_lead_stall_message(repo, view, decision):
-    since = _jst_hm(decision.get("since"))
-    posts = decision.get("lead_posts") or 0
-    if posts:
-        # 返信はしたが記録が無い: 会話は動いていて、手順（review-start・review-result）を飛ばした
-        lines = [
-            f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR は Lead が返信したがレビューの記録が無い",
-            f"- {slack_pr_link(repo, view)}",
-            f"- {since} からの再レビューの依頼 {decision.get('requests')} 回に、Lead は PR に "
-            f"{posts} 回返信したが、review-result の記録が無い（pr-review skill の手順を飛ばした）",
-        ]
-    else:
-        lines = [
-            f"{NOTIFY_MENTION} 【連絡】{view.get('title') or ''} PR のレビューで Lead が止まっている",
-            f"- {slack_pr_link(repo, view)}",
-            f"- {since} からの再レビューの依頼 {decision.get('requests')} 回に、"
-            "Lead のレビュー結果が無い",
-        ]
-    if decision.get("dead_claims"):
-        lines.append(f"- 始めたまま結果を返さずに切れたレビュー: {decision['dead_claims']} 回")
-    chat = decision.get("chat")
-    lines.append(f"- 止まっていそうな Lead の会話: {chat}" if chat
-                 else "- Lead の会話は分からない（`orca bot chats --bot Lead` で探す）")
-    lines.append("- 見回りはこの PR に再レビューを頼まない。Lead がレビュー結果を返すと再開する")
-    return "\n".join(lines)
-
-
 # ---------- dispatch message ----------
 
 def build_dispatch_message(repo, pr, items, review=None):
@@ -1785,17 +1743,17 @@ def build_dispatch_message(repo, pr, items, review=None):
         "まず各指摘が妥当かを判断し、すべての thread に返答してください"
         "（直した・見送る理由）。返答の無い thread は未解消として merge を止めます。"
         "直した thread は返答して自分で resolve する。見送るとき、"
-        "Lead の nit は「対応しない」と書けば自分で resolve してよい。Lead の must・should と"
-        "CodeRabbit 等の bot の thread を見送るときは自分で resolve せず、Lead の再レビューを待つ。"
+        "mu の nit は「対応しない」と書けば自分で resolve してよい。mu の must・should と"
+        "CodeRabbit 等の bot の thread を見送るときは自分で resolve せず、mu の再レビューを待つ。"
         "人が始めた thread はその人が resolve する。merge はこちらで行うので不要です。",
         "",
         "push 後は CI を監視し、指摘対応が終わったら draft なら ready にしてください。"
-        "再レビューの依頼はこちらで出すので不要です。",
+        "見回りが次の tick で再レビューするので、再レビューの依頼は不要です。",
         "",
     ]
     body = re.sub(r"\s+", " ", (review or {}).get("body") or "").strip()
     if body:
-        lines += ["Lead の最新のレビュー（見送りを認めない理由を含む）:",
+        lines += ["mu の最新のレビュー（見送りを認めない理由を含む）:",
                   body[:800], ""]
     lines.append("未対応の指摘・障害:")
     if any(it["kind"] in ("conflict", "dependency_ci") for it in items):
@@ -2117,77 +2075,14 @@ def ensure_facts(repo, number, facts):
             repo, view.get("baseRefOid") or view.get("baseRefName") or "main")
 
 
-def review_request_token(head, replied):
-    return head + "|" + ",".join(sorted(replied))
-
-
-def lead_silent(req, review):
-    """前の再レビュー依頼（req）の後に、Lead がレビューの結果を記録していないか。"""
-    asked = _ts(req.get("at"))
-    if not asked:
-        return False
-    done = _ts(review.get("at")) if review.get("verdict") else None
-    return not done or done < asked
-
-
-def dead_claims_since(state, repo, num, since):
-    """since より後に始まり、結果を返さずに切れた Lead の claim（turn が死んだ）。"""
-    return [d for d in (state.get("lead_dead_claims") or {}).get(pr_key(repo, num)) or ()
-            if since is None or (_ts(d.get("at")) or since) >= since]
-
-
-def note_dead_claim(state, repo, num, review, now=None):
-    """切れた claim を記録する。review-result は claim の無い記録で上書きするので、
-    記録に claim が残っていて生きていなければ、その会話は結果を返さずに止まった。
-    次の gate より先に review-start が取り直した分は、review-start が expired_claims に残す。"""
-    cs = list(review.get("expired_claims") or ())
-    if (review.get("claim") or {}).get("id") and not live_claim(review, now):
-        cs.append(review["claim"])
-    dead = state.setdefault("lead_dead_claims", {}).setdefault(pr_key(repo, num), [])
-    for c in cs:
-        if not c.get("id") or any(d.get("id") == c["id"] for d in dead):
-            continue
-        dead.append({"id": c["id"], "sha": c.get("sha"), "at": c.get("at"), "chat": c.get("chat")})
-        append_event("review_claim_expired", repo=repo, pr=num, sha=c.get("sha"),
-                     claim=c["id"], claimed_at=c.get("at"), chat=c.get("chat"))
-
-
-def review_request_decision(state, repo, num, head, replied, review, now=None):
-    """再レビュー依頼を出すか、Lead が応えないのをオーナーに知らせるか。戻り値は plan の action。
-
-    依頼の回数は、Lead が結果を返すまで head が進んでも数え続ける。token（head と返答）ごとに
-    数えると、Lead の会話が止まったまま head が進むたびに 1 回目に戻り、止まった会話へ依頼を
-    送り続けるだけで誰にも知らせないため。結果を返さずに切れた claim も 1 回に数える。"""
-    now = now or _now()
-    if live_claim(review, now):
-        return {"type": "hold", "reason": "Lead がレビュー中"}
-    req = (state.get("review_requests") or {}).get(pr_key(repo, num)) or {}
-    fresh = req.get("token") != review_request_token(head, replied)
-    at = _ts(req.get("at"))
-    waiting = bool(at and (now - at).total_seconds() < REVIEW_REQUEST_WAIT_S)
-    if lead_silent(req, review):
-        if req.get("notified"):
-            return {"type": "hold", "reason": "Lead が再レビューを返さない（Slack で通知済み）"}
-        since = req.get("first_at") or req.get("at")
-        dead = dead_claims_since(state, repo, num, _ts(since))
-        tries = int(req.get("count") or 0) + len(dead)
-        if tries >= REVIEW_REQUEST_MAX and (fresh or not waiting):
-            chat = next((d.get("chat") for d in reversed(dead) if d.get("chat")), None) \
-                or (review.get("claim") or {}).get("chat") or review.get("chat")
-            return {"type": "notify", "kind": "lead", "requests": int(req.get("count") or 0),
-                    "dead_claims": len(dead), "since": since, "chat": chat}
-    if waiting and not fresh:
-        return {"type": "hold", "reason": "再レビュー依頼済み（Lead の結果待ち）"}
-    return {"type": "request-review", "head": head, "replied": replied}
-
-
 def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     """1 PR 分の action 決定（gate の中核）。戻り値は plan の1エントリ分。
 
-    順番: 対象外（draft・author）→ 再レビュー依頼（head が進んだ・
-    Lead の thread に返答がある）→ bot 以外は対応待ちの通知、bot は dispatch（未解消の thread・競合・依存 CI）
-    → CI・mergeable → merge。always-hold の path を含む PR は merge の代わりに hold を返す。再レビューを dispatch より先に置くのは、author が
-    直して push した直後に、Lead がまだ見ていない thread で dispatch を送り直さないため。"""
+    順番: 対象外（draft・author）→ review（head が進んだ・mu の thread に
+    返答がある）→ bot 以外は対応待ちの通知、bot は dispatch（未解消の thread・
+    競合・依存 CI）→ CI・mergeable → merge。always-hold の path を含む PR は
+    merge の代わりに hold を返す。review を dispatch より先に置くのは、author が
+    直して push した直後に、mu がまだ見ていない thread で dispatch を送り直さないため。"""
     repo, num = pr["repo"], pr["number"]
     v = facts["view"]
     head = v.get("headRefOid")
@@ -2216,9 +2111,9 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["lane_reasons"] = cls["reasons"]
     entry["bot_dep_only"] = cls["bot_dep_only"]
 
-    # --- Lead のレビュー ---
+    # --- mu のレビュー ---
     # bot 依存更新のみの PR: 実 manifest 差分から全更新が minor/patch・
-    # devDependencies（major 含む）と確定できるものは Lead のレビューを待たない。
+    # devDependencies（major 含む）と確定できるものは mu のレビューを待たない。
     dep_auto = dep_auto_ok(repo, facts) if cls["bot_dep_only"] else None
     auto_ok = bool(dep_auto and dep_auto["eligible"])
     if dep_auto is not None:
@@ -2227,15 +2122,14 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
     entry["review"] = {k: review.get(k) for k in ("sha", "verdict", "at")} \
         if review.get("sha") else None
     if not auto_ok:
-        # Lead がこの PR を読んでいる間は、記録の新旧にかかわらず dispatch も merge も出さない。
+        # mu がこの PR を読んでいる間は、記録の新旧にかかわらず dispatch も merge も出さない。
         # 前の head の lgtm が残っていても、読み直しの結果を待つ
-        note_dead_claim(state, repo, num, review)
         if live_claim(review):
-            return hold("Lead がレビュー中")
+            return hold("mu がレビュー中")
         replied = lead_recheck(facts["threads"], review)
         if not review_bound(review, head) or replied:
-            entry["actions"].append(review_request_decision(
-                state, repo, num, head, replied, review))
+            entry["actions"].append({"type": "review", "head": head,
+                                     "replied": replied})
             return entry
 
     items = dispatch_items(repo, num, facts, state)
@@ -2314,7 +2208,7 @@ def compute_pr_decision(pr, facts, worktrees, terms_cache, state):
         return hold("required check pending/missing: "
                     f"{','.join(chk['pending'] + chk['missing'])}")
 
-    # always-hold の PR も Lead のレビューと対応までは同じに回し、merge だけを人に残す
+    # always-hold の PR も mu のレビューと対応までは同じに回し、merge だけを人に残す
     if cls["lane"] == "hold":
         if review.get("verdict") != "lgtm":
             return hold("人の判断: " + "; ".join(cls["reasons"]))
@@ -2383,12 +2277,6 @@ def prune_state(st, days=30):
     # 旧 lane（judge・sweep）の記録は読む所が無い
     st.pop("merged", None)
     st.pop("judge", None)
-    for k, q in list((st.get("review_requests") or {}).items()):
-        if old(q.get("at")):
-            st["review_requests"].pop(k)
-    for k, q in list((st.get("lead_dead_claims") or {}).items()):
-        if all(old(d.get("at")) for d in q):
-            st["lead_dead_claims"].pop(k)
     for k, q in list((st.get("notified") or {}).items()):
         if old(q.get("at")):
             st["notified"].pop(k)
@@ -2527,7 +2415,7 @@ def _gate(a, st, run_id):
     # plan artifact は次 tick で上書きされるため、tick 単位の復元・窓確定の
     # 監査用に jsonl へ plan 生成の記録を残す（evaluator は plan の generated_at
     # と次 tick の generated_at で窓を確定する）。action 種別の件数も残す —
-    # tick-summary の request-review/dispatch/hold 等は plan の action 件数であり、
+    # tick-summary の review/dispatch/hold 等は plan の action 件数であり、
     # plan が上書きされた後に照合できるのはこの event だけになる。
     try:
         append_event("plan_generated",
@@ -2761,15 +2649,6 @@ def _cmd_resume(a):
           "state_file": str(STATE_FILE), "record": rec})
 
 
-# ---------- request-review ----------
-
-def cmd_request_review(a):
-    try:
-        return _cmd_request_review(a)
-    except ApiError as e:
-        fail(str(e))
-
-
 def cmd_notify(a):
     try:
         return _cmd_notify(a)
@@ -2778,18 +2657,13 @@ def cmd_notify(a):
 
 
 def _cmd_notify(a):
-    """plan の後に状態が変わっていれば知らせない（実装者・Lead が動いた・閉じた・通知済み）。"""
+    """plan の後に状態が変わっていれば知らせない（実装者が動いた・閉じた・通知済み）。"""
     facts = pr_facts(a.repo, a.number, {})
     v = facts["view"]
     head = v.get("headRefOid")
     if (v.get("state") or "").upper() != "OPEN" or v.get("isDraft"):
         emit({"ok": True, "notified": False, "sha": head,
               "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
-        return
-    review = load_review(a.repo, a.number)
-    replied = lead_recheck(facts["threads"], review)
-    if not review_bound(review, head) or replied:
-        _notify_lead_stall(a, v, head, replied, review)
         return
     if _is_bot(v.get("author")):
         emit({"ok": True, "notified": False, "sha": head,
@@ -2821,25 +2695,6 @@ def _cmd_notify(a):
                  channel=channel, waits=waits)
     emit({"ok": True, "notified": True, "sha": head, "channel": channel,
           "waits": waits})
-
-
-def _notify_lead_stall(a, v, head, replied, review):
-    st = load_state()
-    decision = review_request_decision(st, a.repo, a.number, head, replied, review)
-    if decision["type"] != "notify":
-        emit({"ok": True, "notified": False, "sha": head,
-              "reason": decision.get("reason") or "Lead のレビュー待ち（まだ知らせない）"})
-        return
-    decision["lead_posts"] = lead_posts_since(v, decision["since"])
-    channel = slack_channel(a.repo)
-    slack_post(channel, build_lead_stall_message(a.repo, v, decision))
-    st["review_requests"][pr_key(a.repo, a.number)]["notified"] = _iso(_now())
-    save_state(st)
-    append_event("lead_stall_notified", repo=a.repo, pr=a.number, sha=head, channel=channel,
-                 requests=decision["requests"], dead_claims=decision["dead_claims"],
-                 chat=decision["chat"], lead_posts=decision["lead_posts"])
-    emit({"ok": True, "notified": True, "sha": head, "channel": channel, "kind": "lead",
-          "chat": decision["chat"], "lead_posts": decision["lead_posts"]})
 
 
 def cmd_owner_merge(a):
@@ -2910,53 +2765,8 @@ def _cmd_owner_merge_done(a):
     emit({"ok": True, "done": True, "state": state})
 
 
-def review_request_body(head, why):
-    """依頼の本文。mention で新しく起きた Lead の会話は automation の prompt を持たず、
-    この本文だけを受け取るので、記録まで含む手順の在り処をここで名指す。"""
-    return (f"@orca-bots 再レビュー: {head[:7]}（見回り: {why}）\n\n"
-            "pr-review skill の手順で、review-start から review-result の記録まで行う。")
-
-
-def _cmd_request_review(a):
-    """plan の後に状態が変わっていれば依頼しない（Lead が先にレビューした・閉じた）。"""
-    v = pr_view(a.repo, a.number)
-    head = v.get("headRefOid")
-    if (v.get("state") or "").upper() != "OPEN" or v.get("isDraft"):
-        emit({"ok": True, "requested": False, "sha": head,
-              "reason": f"state {v.get('state')} draft={bool(v.get('isDraft'))}"})
-        return
-    review = load_review(a.repo, a.number)
-    replied = lead_recheck(pr_threads(a.repo, a.number), review)
-    if review_bound(review, head) and not replied:
-        emit({"ok": True, "requested": False, "sha": head,
-              "reason": "Lead already reviewed this head"})
-        return
-    st = load_state()
-    decision = review_request_decision(st, a.repo, a.number, head, replied, review)
-    if decision["type"] != "request-review":
-        emit({"ok": True, "requested": False, "sha": head,
-              "reason": decision.get("reason") or "Lead が依頼に応えない（notify で知らせる）"})
-        return
-    key = pr_key(a.repo, a.number)
-    token = review_request_token(head, replied)
-    prev = (st.get("review_requests") or {}).get(key) or {}
-    silent = lead_silent(prev, review)
-    count = int(prev.get("count") or 0) + 1 if silent else 1
-    now = _iso(_now())
-    why = "Lead の thread に返答があった・resolve された" if replied else "head が進んだ"
-    gh(["pr", "comment", str(a.number), "--repo", a.repo, "--body",
-        review_request_body(head, why)])
-    st.setdefault("review_requests", {})[key] = {
-        "token": token, "sha": head, "at": now, "count": count,
-        "first_at": (prev.get("first_at") or prev.get("at")) if silent else now}
-    save_state(st)
-    append_event("review_requested", repo=a.repo, pr=a.number, sha=head,
-                 replied=replied or None, count=count)
-    emit({"ok": True, "requested": True, "sha": head, "count": count})
-
-
 # ---------- review ----------
-# Lead のレビュー記録。PR ごとに 1 ファイルで、書くのは Lead の会話
+# mu のレビュー記録。PR ごとに 1 ファイルで、書くのは mu の会話
 # （review-start / review-result）だけ。見回りの state.json と書き手を分け、
 # 同じファイルを 2 つの process が同時に書かないようにする。
 
@@ -3014,9 +2824,10 @@ def _comment_is_bot(c):
 
 
 def lead_threads(threads, resolved=False):
-    """Lead が受け持つ thread: Lead か review bot（CodeRabbit 等）が始めたもの。
-    resolved=False で未解消のもの、True で resolve 済みのもの（再レビューで直ったかを
-    確かめ直す）。人が始めた thread はその人が resolve する。"""
+    """mu が受け持つ thread: mu（mu-wwwy / 過去の orca-bots）か review bot
+    （CodeRabbit 等）が始めたもの。resolved=False で未解消のもの、True で
+    resolve 済みのもの（再レビューで直ったかを確かめ直す）。人が始めた thread は
+    その人が resolve する。"""
     out = []
     for t in threads:
         cs = ((t.get("comments") or {}).get("nodes")) or []
@@ -3027,7 +2838,8 @@ def lead_threads(threads, resolved=False):
                     "line": cs[0].get("line"),
                     "outdated": bool(t.get("isOutdated")),
                     "comments": [{"author": _comment_author(c),
-                                  "bot": _comment_is_bot(c),
+                                  "bot": _comment_is_bot(c)
+                                  and _comment_author(c) != "mu-wwwy",
                                   "body": c.get("body") or "",
                                   "createdAt": c.get("createdAt")}
                                  for c in cs]})
@@ -3048,7 +2860,7 @@ def replied_since(threads, since):
 
 
 def lead_recheck(threads, rec):
-    """Lead が確かめ直す thread の id。返答のある Lead の thread と、Lead が前回の
+    """mu が確かめ直す thread の id。返答のある mu の thread と、mu が前回の
     レビューで残した thread のうち、その後に resolve されたもの（実装者の resolve）。
     resolve には返答が付かないこともあるので、返答だけを見ると確かめ直されない。"""
     mine = lead_threads(threads)
@@ -3098,7 +2910,7 @@ def _cmd_review_start(a):
         # 切れた claim を取り直すときは、見回りが記録する前に消えないよう残す
         if (rec.get("claim") or {}).get("id") and not held:
             rec["expired_claims"] = ((rec.get("expired_claims") or []) + [rec["claim"]])[-5:]
-        # 会話の id（Orca の chat の id）を残し、止まったときにオーナーへどの会話かを示す
+        # 会話の id（Orca の chat の id）を記録に残す
         claim = {"id": a.claim if held else uuid.uuid4().hex[:12],
                  "sha": head, "at": _iso(now),
                  "chat": os.environ.get("ORCA_AGENT_SESSION_ID") or None}
@@ -3141,13 +2953,13 @@ def _cmd_review_result(a):
         if a.sha != claim.get("sha"):
             fail("--sha differs from the claimed head; run review-start --claim again",
                  claimed=claim.get("sha"))
-        # 残した thread を控え、後で実装者が resolve したら再レビューを頼む（lead_recheck）
+        # 残した thread を控え、後で実装者が resolve したら再レビュー対象にする（lead_recheck）
         left = lead_threads(pr_threads(a.repo, a.number))
         if a.verdict == "lgtm":
-            # lgtm は「この head で Lead の未解消 thread が無い」。残したまま
+            # lgtm は「この head で mu の未解消 thread が無い」。残したまま
             # lgtm を記録すると、見回りが thread の残る PR を merge 候補に数える
             if left:
-                fail("lgtm requires no unresolved Lead threads",
+                fail("lgtm requires no unresolved mu threads",
                      threads=[t["id"] for t in left])
         # 退避した切れた claim は、見回りが数える前に結果が来ても残す（監査の履歴）
         rec = {"repo": a.repo, "number": a.number, "sha": a.sha,
@@ -3177,7 +2989,7 @@ def cmd_resolve_threads(a):
 
 
 def _cmd_resolve_threads(a):
-    """Lead か review bot が始めた thread だけを resolve する。人の thread は拒む。
+    """mu か review bot が始めた thread だけを resolve する。人の thread は拒む。
     呼ぶ順は review-start → resolve-threads → review-result（result が claim を閉じる）。
     claim の確認から resolve までを PR の lock の中で行い、claim が別の
     レビューに移った後に古い会話が resolve しないようにする。"""
@@ -3236,7 +3048,7 @@ def _cmd_merge(a):
     st = load_state()
     key = pr_key(a.repo, a.number)
     # 直前に state・mergeable・unaddressed・required check・
-    # path 分類・Lead のレビューを全件引き直す
+    # path 分類・mu のレビューを全件引き直す
     facts = pr_facts(a.repo, a.number, {})
     ok, reasons = hard_gate(facts, review=load_review(a.repo, a.number),
                             via=a.via, expect_sha=a.sha or None)
@@ -3291,8 +3103,6 @@ def _cmd_merge(a):
                            f"{r.stderr.strip()[:300]}")
         raise ApiError("merge command succeeded but state != MERGED")
     st.get("merge_intents", {}).pop(key, None)
-    st.get("review_requests", {}).pop(key, None)
-    st.get("lead_dead_claims", {}).pop(key, None)
     # merge 済み PR の dispatch 状態（失敗記録・往復履歴）は以後使わない
     st.get("prs", {}).pop(key, None)
     chk = required_check_state(check_rollup(v), facts["required"])
@@ -3521,7 +3331,7 @@ def cmd_events(a):
 SCHEMA = {
     "gate": {"out": "{run, plan?, reason?, actions_by_type?}", "exit":
              "0=session必要 1=skip(変化なし/locked) 2=API失敗(fail-closed)"},
-    "plan": {"out": "current tick plan"},
+    "plan": {"out": "current tick plan（action に review を含む）"},
     "dispatch": {"args": "--repo R --number N",
                  "out": "{dispatched, route?, reason?, defer?, needs_escalate?}"},
     "escalate": {"args": "--repo R --number N [--reason T]",
@@ -3540,21 +3350,16 @@ SCHEMA = {
     "review-result": {"args": "--repo R --number N --sha S --verdict lgtm|changes|draft "
                               "--claim C [--body-file F]",
                       "out": "{recorded}",
-                      "effect": "lgtm は Lead の未解消 thread が無いときだけ受け付ける"},
+                      "effect": "lgtm は mu の未解消 thread が無いときだけ受け付ける"},
     "resolve-threads": {"args": "--repo R --number N --claim C --id T [--id T ...]",
                         "out": "{resolved[], skipped[]}",
-                        "effect": "Lead か review bot が始めた thread だけを resolve する。claim が要るので review-start の後・review-result の前に呼ぶ"},
-    "request-review": {"args": "--repo R --number N",
-                       "out": "{requested, reason?, sha?}",
-                       "effect": "PR に `@orca-bots 再レビュー: <sha>` を書き、依頼を state に記録"},
+                        "effect": "mu か review bot が始めた thread だけを resolve する。claim が要るので review-start の後・review-result の前に呼ぶ"},
     "notify": {"args": "--repo R --number N",
-               "out": "{notified, reason?, sha?, channel?, waits?, kind?, chat?}",
-               "effect": "bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、Lead の worker も"
+               "out": "{notified, reason?, sha?, channel?, waits?}",
+               "effect": "bot・team の agent 以外の PR が実装者の対応待ちになってから 1 時間止まり、bot の worker も"
                          "直していなければ、repo の "
                          "Slack channel にオーナーを mention して投稿し、"
-                         "(head, 待ち理由) ごとに 1 回だけ state に記録。Lead のレビュー待ちの PR では、"
-                         "再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が"
-                         "結果を返していなければ、Lead の会話の id を添えて 1 回だけ知らせる（kind: lead）"},
+                         "(head, 待ち理由) ごとに 1 回だけ state に記録"},
     "owner-merge": {"args": "--repo R --number N",
                     "out": "{asked, reason?, sha?, channel?, message?}",
                     "effect": "merge できる always-hold の PR について、repo の Slack channel に "
@@ -3566,7 +3371,7 @@ SCHEMA = {
     "merge": {"args": "--repo R --number N [--via lane] [--sha S] [--owner-approved SLACK_REF]",
               "out": "{merged, blocked?}",
               "effect": "hard gate を全件引き直して merge する。--owner-approved は、オーナーが Slack の "
-                        "merge 待ちの投稿に「merge して」と返したとき Lead がその返答の ref を付ける。Slack で "
+                        "merge 待ちの投稿に「merge して」と返したとき mu がその返答の ref を付ける。Slack で "
                         "その thread のオーナーの返答だと確かめ、聞いた head が今の head なら lane=hold だけを外す"},
     "lock": {"args": "acquire|release [--run-id S]|status",
              "out": "{acquired, run_id?} | {released}"},
@@ -3621,11 +3426,6 @@ def main():
     rs.add_argument("--reason", required=True)
     rs.set_defaults(fn=cmd_resume)
 
-    rq = sub.add_parser("request-review", help="Lead に再レビューを依頼")
-    rq.add_argument("--repo", required=True)
-    rq.add_argument("--number", type=int, required=True)
-    rq.set_defaults(fn=cmd_request_review)
-
     nt = sub.add_parser("notify", help="止まった PR を Slack でオーナーに知らせる")
     nt.add_argument("--repo", required=True)
     nt.add_argument("--number", type=int, required=True)
@@ -3641,7 +3441,7 @@ def main():
     od.add_argument("--number", type=int, required=True)
     od.set_defaults(fn=cmd_owner_merge_done)
 
-    rv = sub.add_parser("review-start", help="Lead のレビュー開始（claim）")
+    rv = sub.add_parser("review-start", help="mu のレビュー開始（claim）")
     rv.add_argument("--repo", required=True)
     rv.add_argument("--number", type=int, required=True)
     rv.add_argument("--force", action="store_true",
@@ -3649,7 +3449,7 @@ def main():
     rv.add_argument("--claim", help="自分の claim を取り直す（読んでいる間に head が動いたとき）")
     rv.set_defaults(fn=cmd_review_start)
 
-    rr = sub.add_parser("review-result", help="Lead のレビュー結果を head に記録")
+    rr = sub.add_parser("review-result", help="mu のレビュー結果を head に記録")
     rr.add_argument("--repo", required=True)
     rr.add_argument("--number", type=int, required=True)
     rr.add_argument("--sha", required=True)
@@ -3658,7 +3458,7 @@ def main():
     rr.add_argument("--body-file", help="PR に送ったレビュー本文")
     rr.set_defaults(fn=cmd_review_result)
 
-    rt = sub.add_parser("resolve-threads", help="Lead か review bot が始めた thread を resolve（review-result の前に呼ぶ）")
+    rt = sub.add_parser("resolve-threads", help="mu か review bot が始めた thread を resolve（review-result の前に呼ぶ）")
     rt.add_argument("--repo", required=True)
     rt.add_argument("--number", type=int, required=True)
     rt.add_argument("--claim", required=True)

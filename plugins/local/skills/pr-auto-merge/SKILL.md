@@ -1,86 +1,81 @@
 ---
 name: pr-auto-merge
-description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、Lead のレビュー結果・未解消の thread・CI・hard gate を確かめて、再レビューの依頼・bot の PR の修正依頼・止まった PR の Slack 通知・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
+description: "wwwyo/*・fudoki-hensansitu/* の open PR を見回り、mu のレビュー結果・未解消の thread・CI・hard gate を確かめて、review・bot の PR の修正依頼・止まった PR の Slack 通知・merge を出す routine。Orca automation または /pr-auto-merge で実行する。通常の単一 PR 作成・レビューには使わない。"
 ---
 
 # pr-auto-merge (pr-merge-lane)
 
-Lead の bot automation `pr-auto-merge`（15分間隔）が駆動する見回り。オーナーへの知らせを
-`orca slack` で Lead として出すので、bot の外（project automation や手元の terminal）からは
+mu の bot automation `pr-auto-merge`（15分間隔）が駆動する見回り。オーナーへの知らせを
+`orca slack` で mu として出すので、bot の外（project automation や手元の terminal）からは
 notify・owner-merge・owner-merge-done が Slack に書けない。実装は `tools/pr_triage.py`。
 
 役割分担:
 
 - **`tools/pr_triage.py`（script）** — 全 open PR の事実収集と、機械的に判定できる条件を担当する
-  （path の hold 分類・unaddressed 判定・再レビュー依頼の要否・競合/依存 CI・dispatch routing・
+  （path の hold 分類・unaddressed 判定・review の要否・競合/依存 CI・dispatch routing・
   hard gate・送信上限）。`gate` が次の action を plan に出し、merge の発行直前にも条件を再検証する。
   action が無い tick では executor session を起こさない
 - **executor session（これを読んでいる agent）** — plan の action を順に実行する。
   script の判定を覆さず、plan にない action を足さない。内容の判断はしない
-- **Lead（orca-bots の名義）** — PR の内容を [pr-review](../pr-review/SKILL.md) の手順でレビューする。
-  PR が開いたときは Orca の GitHub トリガー（dotfiles の `pr-review` automation）で、それ以降は見回りの
-  `request-review` が書く `@orca-bots 再レビュー: <sha>` で起きる。mention は PR の automation の会話が
-  残っていなければ automation の prompt を持たない新しい会話で起きるので、依頼の本文に pr-review skill の
-  手順で記録まで行うことを書く。結果を `review-result` で head SHA に紐付けて記録し、
-  返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
+- **mu（レビューは見回りの executor 自身）** — PR の内容を [pr-review](../pr-review/SKILL.md) の手順でレビューする。
+  PR が開いたときは Orca の GitHub トリガー（dotfiles の `pr-review-mu` automation）で、それ以降は見回りの
+  plan の `review` action を executor session（mu）が実行する。`@orca-bots` に頼まない（全 Orca bot で共有する
+  GitHub app の mention は mu 自身に届き、mu はオーナー以外の依頼を受けないため、Lead には届かない）。
+  結果を `review-result` で head SHA に紐付けて記録し、返答を見て自分の thread を `resolve-threads` で resolve する。
+  merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
-  見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、Lead の worker も直していなければ
-  Slack でオーナーに知らせるだけにする（実装した人が判断して直すほうが良いため）
+  見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、
+  bot の worker（Lead など）も直していなければ Slack でオーナーに知らせるだけにする
+  （実装した人が判断して直すほうが良いため）
 
 ## レビューと thread の規則
 
-merge には、現在の head を Lead がレビュー済み（`lgtm` か `changes` の記録）で、未解消の
-review thread が 1 つも無いことが要る。thread は Lead・CodeRabbit・人のどれが始めたものも数える。
+merge には、現在の head を mu がレビュー済み（`lgtm` か `changes` の記録）で、未解消の
+review thread が 1 つも無いことが要る。thread は mu・CodeRabbit・人のどれが始めたものも数える。
 
-- Lead は指摘を must・should・nit のすべて thread にする
+- mu は指摘を must・should・nit のすべて thread にする
 - 実装者は nit を含むすべての thread に返答する（直した・見送る理由）。返答の無い thread は、
   コードが直っていても未解消として merge を止める
-- 直した thread は、Lead・review bot のどちらが始めたものでも直した実装者が自分で resolve する。
-  実装者が閉じていなければ、Lead が再レビューで直ったことを確かめて resolve する
-- 見送る thread は、Lead の nit なら実装者が「対応しない」と書いて自分で resolve してよい。Lead の
+- 直した thread は、mu・review bot のどちらが始めたものでも直した実装者が自分で resolve する。
+  実装者が閉じていなければ、mu が再レビューで直ったことを確かめて resolve する
+- 見送る thread は、mu の nit なら実装者が「対応しない」と書いて自分で resolve してよい。mu の
   must・should と CodeRabbit 等の review bot の thread を見送るときは、実装者は resolve せず
-  Lead の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
-- 人が始めた thread は、その人が resolve する。Lead は人の判断を代わりに閉じない
+  mu の再レビューを待つ（bot の thread は重さの区別が揃わないので must・should と同じに扱う）
+- 人が始めた thread は、その人が resolve する。mu は人の判断を代わりに閉じない
   （`resolve-threads` も人の thread を拒む）
-- Lead は再レビューで、自分と review bot の thread を resolve 済みも含めてすべて確かめ、直っていなければ
+- mu は再レビューで、自分と review bot の thread を resolve 済みも含めてすべて確かめ、直っていなければ
   指摘し直す。未解消の thread は「返答があるか」「その返答で良いか」を見て、良ければ resolve する。
-  見送りを認めないときは thread を残し、再レビューの本文（bot の名義）にリンクと理由を書く。
-  thread への返信は gh しか手段が無く、オーナーの名義になるため
-- 再レビューの依頼は見回りが出す。head が記録より進んだとき、または記録の後に Lead・review bot の
-  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、Lead が前回のレビューで残した thread を
-  実装者が resolve したとき（resolve には返答が付かないことがあり、Lead が changes と言った head をそのまま merge しないため）。
-  同じ head・返答への依頼は 60 分待つ。依頼の回数は、Lead がレビュー結果を返すまで head が進んでも
-  数え続け、結果を返さずに切れた claim（会話の turn が止まった）も 1 回に数える。2 回に達したら
-  再レビューを頼むのをやめ、`notify` でオーナーに Slack で 1 度知らせる。回数を head ごとに数えると、
-  Lead の会話が止まったまま head が進むたびに 1 回目に戻り、止まった会話へ依頼を送り続けるだけで
-  誰も気づかないため（止まった会話への `@orca-bots` は Orca に溜まり、Lead に届かない）。
-  依頼の後に Lead が PR に返信（orca-bots の comment・review）しているのに記録が無いときは、止まったのではなく
-  手順（`review-start`・`review-result`）を飛ばしたので、通知の見出しを「Lead が返信したがレビューの記録が無い」に
-  書き分ける。返信から記録を補うことはしない（thread の確認・resolve を済ませたかが見回りには分からないため）
-- resolve の表示は gh の名義（オーナー）になる。誰が確かめたかは Lead の本文と jsonl
+  見送りを認めないときは thread を残し、本文にリンクと理由を書く（thread には返信しない）
+- 再レビューは見回り自身（mu）が行う。head が記録より進んだとき、または記録の後に mu・review bot の
+  thread へ実装者の返答があったとき（bot が自分の thread に書く追記は返答に数えない）、mu が前回の
+  レビューで残した thread を実装者が resolve したとき（resolve には返答が付かないことがあり、
+  mu が changes と言った head をそのまま merge しないため）は、gate が plan の `review` action に出し、
+  executor session（mu）が [pr-review](../pr-review/SKILL.md) の手順でレビューする。
+  `@orca-bots` に依頼するコメントは書かない
+- resolve の表示は gh の名義（mu-wwwy）になる。誰が確かめたかは mu の本文と jsonl
   （`threads_resolved`）に残る
-- 今の head に Lead の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
+- 今の head に mu の `lgtm` が出ていて、未解消の thread が無く、required check が green なら、
   実装者が自分で merge してよい。見回りの merge を待つと最大 15 分かかるため。条件は見回りの
   merge と同じで、always-hold の path を含む PR は実装者も merge しない
 
 記録は `~/.local/state/pr-watch/reviews/<owner>__<repo>__<n>.json` に PR ごとに置き、書くのは
-Lead の会話（`review-start`・`review-result`）だけにする。見回りの `state.json` と書き手を分け、
+mu の会話（`review-start`・`review-result`）だけにする。見回りの `state.json` と書き手を分け、
 同じファイルを 2 つの process が同時に書かないようにする。`review-start` は 30 分の claim を取り、
 claim が生きている間は別の会話も見回りも同じ PR のレビューを始めず、見回りは dispatch も
 merge も出さない（前の head の lgtm が残っていても、読み直しの結果を待つ）。claim には会話の id
-（`ORCA_AGENT_SESSION_ID`）を残し、Lead が止まったときの通知でどの会話かを示す。切れた claim を
-`review-start` が取り直すときは、見回りが数える前に消えないよう記録の `expired_claims` に残す。
+（`ORCA_AGENT_SESSION_ID`）を記録に残す。切れた claim を `review-start` が取り直すときは、
+監査のため記録の `expired_claims` に残す。
 
 bot の依存更新のみの PR は、script が base/head の実 manifest 差分から全件の
 更新種別を判定し、**全更新が minor/patch または devDependencies（major 含む）なら
-Lead のレビューを待たず自動 ok** とする。runtime dependency の major、種別を確定
+mu のレビューを待たず自動 ok** とする。runtime dependency の major、種別を確定
 できない更新（range・タグ・downgrade・依存の追加削除・下記 mise を除く package.json 以外の
 manifest、workflow 変更、rename を含むもの）、0.x 台の minor・0.0.x 台の patch 更新
 （breaking の可能性があるため major 扱い）、peerDependencies の更新
 （consumer の依存解決に影響）、依存以外の差分を含む PR は
-Lead のレビューを待つ。判定の材料は PR タイトルの自己申告ではなく manifest の実差分。
+mu のレビューを待つ。判定の材料は PR タイトルの自己申告ではなく manifest の実差分。
 
-mise の `[tools]` は開発用依存（devDependencies 相当）として扱う。Renovate と Dependabot に同じ規則を適用し、`mise.toml`・`.mise.toml`・`.config/mise/config.toml`・`home/dot_config/mise/config.toml` の固定 semver pin 更新だけなら、major・0.x minor・prerelease の更新を含め script が自動 ok とする。同じ dir の `mise.lock` は対応 manifest の写像として除外する。tool の追加/削除・downgrade・range/alias・installer option・`[settings]`/`[env]` 等の変更が混ざるものは Lead のレビューに残す。CI・thread・always-hold・merge 直前の再検証は維持する。
+mise の `[tools]` は開発用依存（devDependencies 相当）として扱う。Renovate と Dependabot に同じ規則を適用し、`mise.toml`・`.mise.toml`・`.config/mise/config.toml`・`home/dot_config/mise/config.toml` の固定 semver pin 更新だけなら、major・0.x minor・prerelease の更新を含め script が自動 ok とする。同じ dir の `mise.lock` は対応 manifest の写像として除外する。tool の追加/削除・downgrade・range/alias・installer option・`[settings]`/`[env]` 等の変更が混ざるものは mu のレビューに残す。CI・thread・always-hold・merge 直前の再検証は維持する。
 
 ## tick の手順（executor session）
 
@@ -111,10 +106,10 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
 2. `plan.prs[*].actions` を順に処理する。`dispatch` は bot の PR だけに出る。未解消の thread・
    `CHANGES_REQUESTED` に加え、`CONFLICTING` と依存 manifest・lockfile 更新に伴う CI 失敗も対象。
    bot 以外の PR（team の agent の PR を除く。[対象の author](#対象の-author)）が同じ理由（と required check の失敗）で対応待ちになり、その待ちが始まってから
-   1 時間、PR も動かず、Lead の worker も直していないときは `notify` が出る。待ちの始まりは
+   1 時間、PR も動かず、bot の worker（Lead など）も直していないときは `notify` が出る。待ちの始まりは
    見回りがその待ち（head と待ち理由の組）を最初に見た時刻で、state の `author_waits` に残す。
    競合や check の失敗は PR を更新しないので、PR の `updatedAt` だけで測ると、base の merge
-   直後に起きた競合を「1 時間動いていない」と知らせてしまうため。Lead の worker は
+   直後に起きた競合を「1 時間動いていない」と知らせてしまうため。bot の worker は
    `orca bot work list --bot <bot>` の `working` で `idle` でない item で、`pr` の URL か title の PR の URL・
    `owner/name#N`・`name#N` で PR に結びつける（dispatch の worktree が detached だと `pr` は空になる
    ため）。`idle` の worker は入力待ちで止まっているので数えない。bot の一覧を読めないときは通知を次 tick に回し、work list を読めない bot は飛ばす。
@@ -123,12 +118,12 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
 
    | action | やること |
    |--------|---------|
-   | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
+   | `review` | executor session（mu）が [pr-review](../pr-review/SKILL.md) の手順をその PR の head に対して自分で行う（`review-start` → 読む → gh で投稿 → `resolve-threads` → `review-result`）。`review-start` が `start: false` なら何もしない（plan の後に記録された・閉じた・別の会話がレビュー中）。`@orca-bots` への依頼コメントは書かない |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
-   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。Lead のレビュー待ちの PR では、再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が結果を返していないときだけ、止まっていそうな Lead の会話の id を添えて同じ channel に 1 回だけ知らせる（`kind: lead`）。`notified: false` は失敗ではない |
+   | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、bot の worker（Lead など）も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
    | `merge` | `pr_triage.py merge --repo <r> --number <n>`。`merged: true` を確認する。`merged: false` / `blocked`・失敗・成功未確認なら理由を記録する。`ok: true` だけでは merge 成功ではない。**同じ tick の先行 merge で `CONFLICTING` になった、または plan 後に `mergeable` が復帰した PR は、同じ tick で再試行しない** — plan にない再実行を足さず次 tick の plan に委ねる。`merge` が書く `merge_blocked` は jsonl に残る |
-   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が Lead の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが Lead を mention して「merge して」と返すと Lead が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
+   | `owner-merge` | `pr_triage.py owner-merge --repo <r> --number <n>`。always-hold の PR が mu の lgtm・thread 0・CI green・conflict なしになったとき、オーナーしか merge できないので、repo の Slack channel にオーナーを mention して merge するか聞く（その投稿の thread でオーナーが mu を mention して「merge して」と返すと mu が起き、`merge --owner-approved <その返答の ref>` で merge する）。投稿の ref を state に残し、同じ PR・head へは 1 回だけ。`asked: false` は失敗ではない |
    | `owner-merge-done` | `pr_triage.py owner-merge-done --repo <r> --number <n>`。merge・close された PR の merge 待ちの投稿に、reaction（merge は `white_check_mark`、close は `x`）を付ける。merge・close は見れば分かるので投稿はしない |
    | `hold` | 何もしない。理由は report に載せる |
 
@@ -176,13 +171,13 @@ GitHub の現在の resolved 状態や author の後続活動を当時の状態�
 往復上限は terminal 閉鎖後に新しく修復を起動する場合も含めて適用する。
 
 延期は送信回数を消費しない。使い終えた terminal は利用者が閉じるまで占有として残る。
-draft は再レビュー依頼・dispatch・merge のどれも出さず hold にする。repo 固有の heavy.lock は汎用ガードには使わない。
+draft は review・dispatch・merge のどれも出さず hold にする。repo 固有の heavy.lock は汎用ガードには使わない。
 判定直後に別 session が起動する race を完全に防ぐ共有ロックではないため、修復側も
 書き込み開始前に [repair](references/repair.md) の確認を行う。
 
 ## 対象の author
 
-見回るのはオーナー（`wwwyo`）・GitHub の bot・team の agent（`pr_triage.py` の `TEAM_AGENT_AUTHORS`）の PR で、ほかの author の PR は `hold: author <login> ineligible for lane` にする。team の agent の PR は、オーナーの PR と同じ基準で再レビューの依頼・merge・always-hold の path での `owner-merge` を出す。未解消の thread・競合・CI の失敗は agent が GitHub のレビューの thread で受け取って直すので、dispatch・spawn も作者待ちの `notify` もしない（手元で spawn すると他人の branch に push することになり、Slack での知らせは thread と二度手間になる）。Lead のレビューが止まったときの通知は、ほかの PR と同じに出す。
+見回るのはオーナー（`wwwyo`）・GitHub の bot・team の agent（`pr_triage.py` の `TEAM_AGENT_AUTHORS`）の PR で、ほかの author の PR は `hold: author <login> ineligible for lane` にする。team の agent の PR は、オーナーの PR と同じ基準で review・merge・always-hold の path での `owner-merge` を出す。未解消の thread・競合・CI の失敗は agent が GitHub のレビューの thread で受け取って直すので、dispatch・spawn も作者待ちの `notify` もしない（手元で spawn すると他人の branch に push することになり、Slack での知らせは thread と二度手間になる）。
 
 ## always-hold の例外（skillctrl の週次 upstream 更新）
 
@@ -190,8 +185,8 @@ wwwyo/skills の週次 upstream 更新（skillctrl-update workflow の App が
 `automation/skillctrl-update` から出す PR）は、upstream 管理 skill（base の
 `.agents/skillctrl/lock.json` の upstreams にあるもの）の本体と
 `.agents/skillctrl/lock.json`・`skills-lock.json` だけを変えるときに限り、
-`.agents` の always-hold から外して Lead のレビューに回す。その配下では名前（auth 等）に
-よる hold も外す（upstream の script 名で恒久的に止まらないよう、内容は Lead が見る）。intent 審査と repo テストを
+`.agents` の always-hold から外して mu のレビューに回す。その配下では名前（auth 等）に
+よる hold も外す（upstream の script 名で恒久的に止まらないよう、内容は mu が見る）。intent 審査と repo テストを
 通った後に出る PR で、hold にすると誰も merge せず更新が届かないため。
 手書き skill（この pr-auto-merge を含む）や他の file（intent・workflow・plugin
 manifest 等）を含む、または author・branch が違う PR は hold のまま。
@@ -200,14 +195,14 @@ manifest 等）を含む、または author・branch が違う PR は hold の�
 
 この routine の merge の発行経路は `pr_triage.py merge` のみ。script は
 発行直前に hard gate（`state`・draft・`mergeable`・unaddressed・required check・
-path 分類・Lead のレビュー@head と記録後の返答の有無 または script の
+path 分類・mu のレビュー@head と記録後の返答の有無 または script の
 依存自動 ok・intent 永続化）を
 全件引き直すので、`gh pr merge` 直叩きはこの再検証を迂回することになる。
 
-実装者が Lead の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
-always-hold の PR は、オーナーが Slack の merge 待ちの投稿の thread で Lead を mention して「merge して」と返したら、Lead が
+実装者が mu の `lgtm` の後に自分で merge するのは規約どおり（[レビューと thread の規則](#レビューと-thread-の規則)）。
+always-hold の PR は、オーナーが Slack の merge 待ちの投稿の thread で mu を mention して「merge して」と返したら、mu が
 `pr_triage.py merge --repo <r> --number <n> --owner-approved <返答の Slack の ref>` で merge する。
-hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の ref がその投稿の thread にあり（script が `orca slack read` で確かめる）、merge 待ちを聞いた head が今の head と同じときに限る。bot・app の投稿（`orca slack read` の `app: true`）は返答として受け付けない。返答の ref と書き手の表示名（`approved_by`）を merge の event に残すのは、後から誰が何を承認したかを追えるようにするため。返答の書き手がオーナーかは script では確かめられない（`orca slack read` は書き手を表示名でしか返さず、表示名は誰でも名乗れる）。オーナーの mention で起きた Lead が、Slack の出来事の書き手がオーナー（member ID `U09M56H5NE7`）であることを確かめてから `--owner-approved` を付ける。
+hard gate は全件引き直し、外すのは `lane=hold` だけで、返答の ref がその投稿の thread にあり（script が `orca slack read` で確かめる）、merge 待ちを聞いた head が今の head と同じときに限る。bot・app の投稿（`orca slack read` の `app: true`）は返答として受け付けない。返答の ref と書き手の表示名（`approved_by`）を merge の event に残すのは、後から誰が何を承認したかを追えるようにするため。返答の書き手がオーナーかは script では確かめられない（`orca slack read` は書き手を表示名でしか返さず、表示名は誰でも名乗れる）。オーナーの mention で起きた mu が、Slack の出来事の書き手がオーナー（member ID `U09M56H5NE7`）であることを確かめてから `--owner-approved` を付ける。
 承認の対象はその head の中身で、聞いた後に積まれた commit は承認されていないため。
 それ以外で `gh pr merge` を直接使うのは規約外として扱う — 緊急時だけ、理由を PR に書く。**draft PR は lane では merge しない** — plan が draft を
 hold し、hard gate も `isDraft` を弾く（plan 後に author が draft 化した
@@ -257,10 +252,10 @@ script が構造化エラーで弾く。
   開かずに tick の判断を再構成するための要約。`plan` と当日の jsonl から作り、次の形を守る:
 
   ```text
-  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> request_review=<n> dispatch=<n> notify=<n> escalate=<n> merge=<n> owner_merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
+  tick-summary: date=<YYYY-MM-DD> run_id=<plan.run_id> review=<n> dispatch=<n> notify=<n> escalate=<n> merge=<n> owner_merge=<n> hold=<n> error=<n> blocked=[<理由>:<n>,...]
   ```
 
-  `request_review`・`dispatch`・`notify`・`escalate`・`merge`・`owner_merge`・`hold` は plan のその action 件数で
+  `review`・`dispatch`・`notify`・`escalate`・`merge`・`owner_merge`・`hold` は plan のその action 件数で
   （`owner_merge` は `owner-merge` と `owner-merge-done` の和）、
   同じ値が `plan_generated` の `actions_by_type` に残る — plan は次 tick で
   上書きされるので、事後に照合できるのはこの event になる。
@@ -309,12 +304,11 @@ dispatch と notify は修正依頼・通知を送った中間状態で、PR の
 
 ## Hold
 （merge されなかった open PR を 時刻（JST）|repo|PR|理由 の表で。always-hold path（人の判断）・
-Lead のレビュー待ち・thread の返答待ち・draft（author ready 待ち）・CI 待ち・dispatch 済みで author 対応待ちなど。
-Lead がレビュー済みで残りの機械的条件（CI・mergeable 等）を待っている PR は
-「Lead レビュー済み・<条件>待ち」と書き、「script判定待ち」のような曖昧な
+mu のレビュー待ち・thread の返答待ち・draft（author ready 待ち）・CI 待ち・dispatch 済みで author 対応待ちなど。
+mu がレビュー済みで残りの機械的条件（CI・mergeable 等）を待っている PR は
+「mu レビュー済み・<条件>待ち」と書き、「script判定待ち」のような曖昧な
 説明にしない。同じ PR は1行に集約する — jsonl は日ごとのファイルなので、
-日をまたいだ履歴は `daily/<date>/` を遡る。Lead のレビューが届かず打ち切った PR
-（依頼 2 回）は理由にそれを明記する）
+日をまたいだ履歴は `daily/<date>/` を遡る）
 
 ## Error
 （tick_error・script 失敗・dispatch の revive/spawn 失敗があった日だけ。
@@ -363,7 +357,7 @@ Lead がレビュー済みで残りの機械的条件（CI・mergeable 等）を
 - `orca file open` で開くのは merge があった日だけでよい（hold だけの日は開かない）
 
 file の分類は script が適用する。always-hold の path（お金・認証・agent の設定等）を含む PR も
-Lead のレビュー・再レビュー依頼・対応（通知・dispatch）は他と同じに回し、merge だけを出さず人の判断として hold する。
+mu のレビュー・対応（通知・dispatch）は他と同じに回し、merge だけを出さず人の判断として hold する。
 レビューを止めると、指摘に返答があっても再レビューされず、人が merge を判断する材料が揃わないため。
 merge できる状態になったら `owner-merge` でオーナーに聞く。依存・tool の manifest と lockfile は
 置き場所ではなく file 種別で分類する（GitHub Actions の `*.lock.yml` は生成物で常に hold）。
@@ -394,8 +388,8 @@ merge できる状態になったら `owner-merge` でオーナーに聞く。�
   リトライ後も失敗した tick は従来どおり `tick_error` を残して fail-closed で
   終わり、plan も merge も残らない（単発の瞬断で tick 全体を落とさないための
   分離で、失敗を隠すものではない）
-- review bot の approval は merge 条件にしない。Lead は approve を出さない（bot reply に approve が無く、
-  gh で出すとオーナーの名義になる）。Lead のレビューは `review-result` の記録で、CodeRabbit 等の
+- review bot の approval は merge 条件にしない。mu は approve を出さない（gh の review は COMMENT で送り、
+  `--approve` を出さない）。mu のレビューは `review-result` の記録で、CodeRabbit 等の
   指摘は unaddressed reviews・CHANGES_REQUESTED として hard gate が止める
 - script の失敗（API エラー）は fail-closed: その tick では merge しない。再試行は次の tick に任せる
 - dispatch の送信前失敗は送信上限とは別に数え、同一 head・同一エラーが3回続くと
@@ -414,7 +408,7 @@ merge できる状態になったら `owner-merge` でオーナーに聞く。�
   `handle` から実査して閉じる
 - 依存 manifest・lockfile は置き場所ではなく file 種別で分類する。
   `apps/api/package.json` のように hold path 配下にあっても always-hold には
-  ならず、bot の依存更新のみなら自動 ok 判定、それ以外は Lead のレビューに進む。
+  ならず、bot の依存更新のみなら自動 ok 判定、それ以外は mu のレビューに進む。
   manifest と同じ PR で hold path の非依存 file を触る場合は従来どおり hold
 - 送信上限（同一 head 3回・往復 3 ラウンド）に達した PR は escalate 済み
   として扱い、routine はそれ以上 dispatch しない。解除するのは人間の実査後の

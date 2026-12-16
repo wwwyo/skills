@@ -46,14 +46,14 @@ field() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.ar
 cat >"$work/view.json" <<'JSON'
 {"number":7,"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","headRefOid":"aaa111"}
 JSON
-lead_thread='{"id":"T1","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"orca-bots"},"body":"nit: x","createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}]}}'
+mu_thread='{"id":"T1","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"mu-wwwy"},"body":"nit: x","createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}]}}'
 other_thread='{"id":"T2","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"},"body":"y","createdAt":"2026-01-01T00:00:00Z","path":"b.py","line":1}]}}'
 cr_thread='{"id":"T3","isResolved":false,"isOutdated":false,"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"z","createdAt":"2026-01-01T00:00:00Z","path":"c.py","line":1},{"author":{"__typename":"Bot","login":"coderabbitai"},"body":"still open","createdAt":"2999-01-01T00:00:00Z"}]}}'
 threads() { printf '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[%s],"pageInfo":{"hasNextPage":false}}}}}}' "$1" >"$work/threads.json"; }
 done_thread='{"id":"T4","isResolved":true,"isOutdated":false,"comments":{"nodes":[{"author":{"login":"orca-bots"},"body":"should: w","createdAt":"2026-01-01T00:00:00Z","path":"d.py","line":2}]}}'
-threads "$lead_thread,$other_thread,$cr_thread,$done_thread"
+threads "$mu_thread,$other_thread,$cr_thread,$done_thread"
 
-# 1. 始めると claim が付き、Lead と review bot の thread が返る（人の thread は返さない）。
+# 1. 始めると claim が付き、mu と review bot の thread が返る（人の thread は返さない）。
 #    CodeRabbit が自分の thread に書いた追記は返答に数えない
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "first start: $r"
@@ -91,14 +91,14 @@ if python3 "$tool" review-result --repo o/r --number 7 --sha bbb222 --verdict ch
   fail "recorded a head that was not claimed"
 fi
 
-# 3. Lead の thread が残ったまま lgtm は記録できない
+# 3. mu の thread が残ったまま lgtm は記録できない
 if python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict lgtm --claim "$claim" >/dev/null; then
-  fail "lgtm accepted with an open Lead thread"
+  fail "lgtm accepted with an open mu thread"
 fi
 
-# 4. 人の thread は resolve せず、Lead と review bot の thread は resolve する
+# 4. 人の thread は resolve せず、mu と review bot の thread は resolve する
 printf '{"data":{"nodes":[%s,%s,%s]}}' \
-  '{"id":"T1","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"login":"orca-bots"}}]}}' \
+  '{"id":"T1","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"login":"mu-wwwy"}}]}}' \
   '{"id":"T2","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"User","login":"someone"}}]}}' \
   '{"id":"T3","isResolved":false,"pullRequest":{"number":7,"repository":{"nameWithOwner":"o/r"}},"comments":{"nodes":[{"author":{"__typename":"Bot","login":"coderabbitai"}}]}}' \
   >"$work/nodes.json"
@@ -121,8 +121,8 @@ r="$(python3 "$tool" review-start --repo o/r --number 7 --force)"
 claim="$(field 'd["claim"]' <<<"$r")"
 python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
 
-# 7. 同じ head でも、記録の後に author が Lead の thread に返答したら始める
-threads "$(sed 's/"createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}/&,{"author":{"login":"wwwyo"},"body":"見送る: 理由","createdAt":"2999-01-01T00:00:00Z"}/' <<<"$lead_thread")"
+# 7. 同じ head でも、記録の後に author が mu の thread に返答したら始める
+threads "$(sed 's/"createdAt":"2026-01-01T00:00:00Z","path":"a.py","line":3}/&,{"author":{"login":"wwwyo"},"body":"見送る: 理由","createdAt":"2999-01-01T00:00:00Z"}/' <<<"$mu_thread")"
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "start after reply: $r"
 [ "$(field 'd["replied"]' <<<"$r")" = "['T1']" ] || fail "replied: $r"
@@ -131,15 +131,15 @@ claim="$(field 'd["claim"]' <<<"$r")"
 python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
 
 # 7b. レビュー中（start と result の間）に来た返答は、次の start で拾う
-threads "$lead_thread"
+threads "$mu_thread"
 r="$(python3 "$tool" review-start --repo o/r --number 7 --force)"
 claim="$(field 'd["claim"]' <<<"$r")"
 sleep 1
 during="$(python3 -c 'from datetime import datetime,timezone;print(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))')"
 sleep 1
 python3 "$tool" review-result --repo o/r --number 7 --sha aaa111 --verdict changes --claim "$claim" >/dev/null
-# 返答は 51 件目以降（2 ページ目）にあり、その後に Lead のコメントが続く。全ページを読んで拾う
-threads "$(sed 's/"line":3}]}/"line":3}],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}/' <<<"$lead_thread")"
+# 返答は 51 件目以降（2 ページ目）にあり、その後に mu のコメントが続く。全ページを読んで拾う
+threads "$(sed 's/"line":3}]}/"line":3}],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}/' <<<"$mu_thread")"
 printf '{"data":{"node":{"comments":{"nodes":[{"author":{"__typename":"User","login":"wwwyo"},"body":"見送る: 理由","createdAt":"%s"},{"author":{"__typename":"Bot","login":"orca-bots"},"body":"ok","createdAt":"%s"}],"pageInfo":{"hasNextPage":false}}}}}' "$during" "$during" >"$work/comments.json"
 r="$(python3 "$tool" review-start --repo o/r --number 7)"
 [ "$(field 'd["start"]' <<<"$r")" = True ] || fail "reply during review on page 2 was missed: $r"
