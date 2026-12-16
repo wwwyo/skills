@@ -185,8 +185,8 @@ wwwyo/skills の週次 upstream 更新（skillctrl-update workflow の App が
 `automation/skillctrl-update` から出す PR）は、upstream 管理 skill（base の
 `.agents/skillctrl/lock.json` の upstreams にあるもの）の本体と
 `.agents/skillctrl/lock.json`・`skills-lock.json` だけを変えるときに限り、
-`.agents` の always-hold から外して mu のレビューに回す。その配下では名前（auth 等）に
-よる hold も外す（upstream の script 名で恒久的に止まらないよう、内容は mu が見る）。intent 審査と repo テストを
+skill 本体の always-hold から外して mu のレビューに回す。許可した path は
+skill 以外の always-hold（terraform 等）に該当する場合も含めて外す（upstream の script 名で恒久的に止まらないよう、内容は mu が見る）。intent 審査と repo テストを
 通った後に出る PR で、hold にすると誰も merge せず更新が届かないため。
 手書き skill（この pr-auto-merge を含む）や他の file（intent・workflow・plugin
 manifest 等）を含む、または author・branch が違う PR は hold のまま。
@@ -356,11 +356,17 @@ mu がレビュー済みで残りの機械的条件（CI・mergeable 等）を�
   修正依頼の送信だけではこの節に載せない。[セキュリティ修正の例外](references/repair.md#cooldown)で修正したものも `## 修正` に載せ、それ以外の cooldown 待ちは Hold に解除日時を書く
 - `orca file open` で開くのは merge があった日だけでよい（hold だけの日は開かない）
 
-file の分類は script が適用する。always-hold の path（お金・認証・agent の設定等）を含む PR も
-mu のレビュー・対応（通知・dispatch）は他と同じに回し、merge だけを出さず人の判断として hold する。
-レビューを止めると、指摘に返答があっても再レビューされず、人が merge を判断する材料が揃わないため。
-merge できる状態になったら `owner-merge` でオーナーに聞く。依存・tool の manifest と lockfile は
-置き場所ではなく file 種別で分類する（GitHub Actions の `*.lock.yml` は生成物で常に hold）。
+file の分類は script が適用する。always-hold の path は (1) skill（`plugins/<plugin>/skills/` の形、
+および `.agents`・`.claude`・`.codex`・`.pi`・`.cursor` 配下の `skills/` ディレクトリ）、(2) インフラ
+リソース（`terraform` ディレクトリ・`.tf`/`.tfvars`/`.tfstate`・`.terraform.lock.hcl`）、(3) agent の
+指示（`AGENTS.md`・`CLAUDE.md`・`profile.md`）だけ。`.github`・`.claude-plugin`/`.codex-plugin`・
+`auth`/`billing` 等の substring・API 定義・license・`.env*`・release 設定は hold にしない。
+always-hold の path を含む PR も mu のレビュー・対応（通知・dispatch）は他と同じに回し、merge だけを
+出さず人の判断として hold する。レビューを止めると、指摘に返答があっても再レビューされず、人が merge
+を判断する材料が揃わないため。merge できる状態になったら `owner-merge` でオーナーに聞く。
+依存・tool の manifest と lockfile は置き場所ではなく file 種別で分類する（`.terraform.lock.hcl` は
+インフラリソースとして hold。GitHub Actions の `*.lock.yml` は生成物で、bot の依存更新として自動 ok
+にせず mu のレビューに回す）。
 
 ## references
 
@@ -407,8 +413,9 @@ merge できる状態になったら `owner-merge` でオーナーに聞く。�
   dispatch ガードが占有とみなし、同じ PR を defer し続けるので、report の
   `handle` から実査して閉じる
 - 依存 manifest・lockfile は置き場所ではなく file 種別で分類する。
-  `apps/api/package.json` のように hold path 配下にあっても always-hold には
-  ならず、bot の依存更新のみなら自動 ok 判定、それ以外は mu のレビューに進む。
+  hold path 配下の `package.json` でも always-hold にはならず、bot の依存更新のみなら
+  自動 ok 判定、それ以外は mu のレビューに進む。`.terraform.lock.hcl` はインフラリソース
+  なので依存 lockfile ではなく always-hold として扱う。
   manifest と同じ PR で hold path の非依存 file を触る場合は従来どおり hold
 - 送信上限（同一 head 3回・往復 3 ラウンド）に達した PR は escalate 済み
   として扱い、routine はそれ以上 dispatch しない。解除するのは人間の実査後の

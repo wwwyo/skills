@@ -263,8 +263,50 @@ if st.get("review_requests") or st.get("lead_dead_claims"):
 # 以前の Lead（orca-bots）の thread も mu のレビューとして確かめ直す
 check("legacy orca-bots thread reply",
       decide(facts(threads=[lead_thread(reply_at=-5, starter="orca-bots")])), "review")
-# always-hold の PR も mu のレビューは回し、merge だけを人の判断に残す
-hp = ["src/auth/login.py"]
+# always-hold は skill・インフラリソース・agent の指示だけ。それ以外は review に回す
+hp = ["plugins/local/skills/example/SKILL.md"]
+def classify(path):
+    return t.classify_path(path)
+for path in (
+        "plugins/local/skills/example/SKILL.md",
+        ".agents/skills/example/SKILL.md",
+        ".claude/skills/example/SKILL.md",
+        ".codex/skills/example/SKILL.md",
+        ".pi/skills/example/SKILL.md",
+        ".cursor/skills/example/SKILL.md",
+        "terraform/main.tf",
+        "infra/example.tf",
+        "infra/example.tfvars",
+        "infra/example.tfstate",
+        "infra/.terraform.lock.hcl",
+        "AGENTS.md",
+        "docs/CLAUDE.md",
+        "profile.md"):
+    if classify(path) != "hold":
+        sys.exit(f"FAIL classify_path({path!r}) != hold: {classify(path)}")
+for path in (
+        ".agents/scheduled-tasks/foo/automation.toml",
+        ".agents/skillctrl/lock.json",
+        ".claude/agents/reviewer.md",
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/skillctrl.lock.yml",
+        "src/auth/login.py",
+        "src/billing/invoice.ts",
+        "api/routes.py",
+        "proto/service.proto",
+        "schema.graphql",
+        "LICENSE",
+        ".env",
+        ".env.local",
+        "config/secret.json",
+        "openapi.yaml",
+        ".release-please-config.json",
+        ".changeset/foo.md",
+        "src/app.py"):
+    if classify(path) != "review":
+        sys.exit(f"FAIL classify_path({path!r}) != review: {classify(path)}")
 clear_review()
 check("always-hold path, no review", decide(facts(files=hp)), "review")
 review(sha=OLD)
@@ -363,7 +405,7 @@ if post["args"] != ["slack", "post", ME, "--text-file", "-", "--json"] \
 # owner-merge は repo の Slack channel にオーナーを mention して投稿し、(PR, head) ごとに 1 回だけ。
 # merge・close されたらその投稿に reaction を付ける。Orca の item（orchestration）は使わない
 review()
-t.pr_facts = lambda repo, number, cache: facts(files=["src/auth/login.py"])
+t.pr_facts = lambda repo, number, cache: facts(files=hp)
 slack_log = os.path.join(os.environ["FAKE"], "slack")
 os.remove(slack_log)
 def run(fn):

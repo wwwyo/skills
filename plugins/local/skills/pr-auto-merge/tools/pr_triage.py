@@ -556,50 +556,25 @@ def required_contexts(repo, base):
     return sorted(set(ctxs))
 
 
-TEST_DIR_RE = re.compile(
-    r"(^|/)(tests?|__tests__|spec|e2e|testdata|fixtures?)(/|$)",
-    re.IGNORECASE)
-# ファイル名の convention は basename のみで判定する — `test_` を path 全体に
-# 掛けると `latest_token.py`・`contest_handler.py` 等の本番コードが test に
-# 誤判定され、hold 免除の抜け道になる
-TEST_FILE_RE = re.compile(
-    r"\.test\.|\.spec\.|_test\.|^test_.*\.py$|Tests?\.(cs|fs)$",
-    re.IGNORECASE)
-
-
-def is_test_path(path):
-    base = path.rsplit("/", 1)[-1]
-    return bool(TEST_DIR_RE.search(path) or TEST_FILE_RE.search(base))
-
-
 # ---------- path 分類 ----------
 
 # 常に hold — mu のレビューがあっても lane では merge しない。
-# 内容の良し悪しに関わらず本人の判断に残すポリシー領域。
-# .claude/.codex/.pi/.cursor: PRD には「symlink なので tracked file として
-# 現れず対象外」とあるが、実際には .claude/agents/reviewer.md のような実
-# ファイルと .claude/skills/* の symlink entry が git に乗っている。
-# symlink の retarget も agent の振る舞いを変えるので hold 側に入れる。
-# .github/workflows/ はこの集合の例外 — dependabot の github-actions
-# ecosystem が更新する依存の置き場で、review 側に回す（is_actions_workflow
-# と classify_path のコメント参照）。
-# .claude-plugin/.codex-plugin: どの skill・MCP server を読むかを決める manifest。
-HOLD_SEGMENTS = {".github", ".agents", ".claude", ".codex", ".pi",
-                 ".cursor", "terraform", ".changeset",
-                 ".claude-plugin", ".codex-plugin"}
-HOLD_API_SEGMENTS = {"api", "routes", "graphql"}
-HOLD_SEGMENT_PREFIXES = ("license", "licence", "notice", "copying",
-                         ".release-please")
+# 内容の良し悪しに関わらず本人の判断に残すポリシー領域は次の 3 種類だけ:
+# (1) skill — plugins/<plugin>/skills/ の形、および
+#     .agents/.claude/.codex/.pi/.cursor 配下の skills/ ディレクトリ。
+#     skills 以外の agent 設定（.claude/agents/*.md 等）や .agents/scheduled-tasks・
+#     .agents/skillctrl・.claude-plugin/.codex-plugin の manifest は hold にしない。
+# (2) インフラリソース — terraform ディレクトリ、.tf/.tfvars/.tfstate、
+#     .terraform.lock.hcl。
+# (3) agent の指示 — AGENTS.md・CLAUDE.md・profile.md。
+# .github（workflows を含む）・auth/billing 等の substring・API 定義・license・
+# .env*・release 設定は hold にしない。.env* と secret を含む path は秘密流出
+# リスクがあるが、hold ではなく mu のレビューで見る。
+SKILL_ROOTS = {".agents", ".claude", ".codex", ".pi", ".cursor"}
+INFRA_SEGMENTS = {"terraform"}
+INFRA_SUFFIXES = (".tf", ".tfvars", ".tfstate")
+INFRA_LOCKFILE = ".terraform.lock.hcl"
 HOLD_BASENAMES = {"agents.md", "claude.md", "profile.md"}
-HOLD_BASENAME_PREFIXES = (".env", "license", "licence", "notice", "copying",
-                          "openapi", ".release-please", "release-please",
-                          ".releaserc", ".goreleaser")
-HOLD_SUFFIXES = (".tf", ".tfvars", ".tfstate", ".proto", ".graphql", ".gql")
-# 金銭・セキュリティ関連: path 名の substring 一致。`auth` は `author` や
-# `AUTHORS` も拾うが、そちらも機械 merge しない側で害がないので substring
-# のままにする（誤検出は hold 側=安全側にしか倒れない）
-HOLD_SUBSTRINGS = ("auth", "billing", "payment", "stripe", "checkout",
-                   "invoice", "crypto", "permission", "security", "secret")
 
 # bot 依存更新 whitelist の判定に使う「依存 manifest・lockfile」集合
 DEP_MANIFEST_BASENAMES = {
@@ -624,7 +599,6 @@ LOCKFILE_BASENAMES = {
     "poetry.lock", "uv.lock", "pdm.lock", "pipfile.lock", "gemfile.lock",
     "composer.lock", "flake.lock", "mise.lock", "deno.lock",
     "packages.lock.json", "gradle.lockfile", "package.resolved",
-    ".terraform.lock.hcl",
 }
 
 
@@ -651,7 +625,8 @@ def is_actions_workflow(path):
     """GitHub Actions の workflow 定義か。dependabot の github-actions
     ecosystem が更新する依存の置き場なので、bot_dep の whitelist 集合には
     これを加える。生成物の `*.lock.yml`（skillctrl.lock.yml 等）は含めない
-    — 生成元との整合が path だけでは保てず hold 側に残す。
+    — 生成元との整合が path だけでは保てないので、bot の依存更新として
+    自動 ok にせず mu のレビューに回す。
     dep-CI repair の `is_dependency_file` には含めない: workflow 自体の変更が
     CI 失敗の原因になりうるため。"""
     segs = _segments(path.lower())
@@ -674,6 +649,17 @@ def _suffix(base):
     return "." + suf if dot and stem else ""
 
 
+def _is_skill_path(segs):
+    """skill 本体か。plugins/<plugin>/skills/ の形、または
+    .agents/.claude/.codex/.pi/.cursor 配下の skills/ ディレクトリ。
+    `skills` の segment だけで hold にすると、skill 集そのものの repo
+    （marketingskills 等）の PR が全部止まるので形で見る。"""
+    if len(segs) >= 4 and segs[0] == "plugins" and segs[2] == "skills":
+        return True
+    return any(seg in SKILL_ROOTS and "skills" in segs[i + 1:-1]
+               for i, seg in enumerate(segs))
+
+
 def classify_path(path):
     """1 file path の分類。戻り値は "hold" | "review"。
     hold は mu のレビューがあっても lane では merge しない（人の判断）。
@@ -684,39 +670,20 @@ def classify_path(path):
     segs = _segments(low)
     base = segs[-1] if segs else low
     suffix = _suffix(base)
-    test_path = is_test_path(low)
 
-    # 依存 manifest・lockfile は置き場所（apps/api/・.agents/ 等の hold path
+    # 依存 manifest・lockfile は置き場所（skill や terraform 等の hold path
     # 配下）ではなく file 種別で判定する。path で hold すると Dependabot の
     # minor/patch が置き場所だけで永久に止まる。renovate.json は依存ではなく
     # bot 設定なので path の hold を外さない
     if is_dependency_file(low) and base != "renovate.json":
         return "review"
 
-    # .github/workflows/ 直下（*.lock.yml を除く）は `.github` セグメントの
-    # hold からだけ外す。auth 等の substring・basename による hold は引き続き適用する
-    in_workflows = _in_workflows_dir(segs) and \
-        not base.endswith((".lock.yml", ".lock.yaml"))
-    if any(s in HOLD_SEGMENTS for s in segs
-           if not (in_workflows and s == ".github")):
+    if _is_skill_path(segs):
         return "hold"
-    if any(s.startswith(HOLD_SEGMENT_PREFIXES) for s in segs):
+    if any(seg in INFRA_SEGMENTS for seg in segs) or \
+            suffix in INFRA_SUFFIXES or base == INFRA_LOCKFILE:
         return "hold"
-    # plugin の skill（wwwyo/skills の plugins/<plugin>/skills/）も .agents 配下と
-    # 同じく agent の振る舞いを変える。`skills` の segment だけで hold にすると、
-    # skill 集そのものの repo（marketingskills 等）の PR が全部止まるので形で見る
-    if len(segs) >= 4 and segs[0] == "plugins" and segs[2] == "skills":
-        return "hold"
-    if base in HOLD_BASENAMES or base.startswith(HOLD_BASENAME_PREFIXES):
-        return "hold"
-    if suffix in HOLD_SUFFIXES or low.endswith(".terraform.lock.hcl"):
-        return "hold"
-    if not test_path and any(s in HOLD_API_SEGMENTS for s in segs):
-        return "hold"
-    # workflow 名に test convention（*.test.* 等）が付いていても substring の
-    # hold は外さない — `auth.test.yml` は test file ではなく workflow 名
-    if (in_workflows or not test_path) and \
-            any(k in low for k in HOLD_SUBSTRINGS):
+    if base in HOLD_BASENAMES:
         return "hold"
     return "review"
 
@@ -739,7 +706,7 @@ def _is_team_agent(a):
 # 他の file を混ぜた PR は従来どおり hold。対象 skill は base の
 # `.agents/skillctrl/lock.json` の upstreams に載る skill だけ — 手書き skill
 # （この merge gate 自身を含む）を engine が書き換えても hold から外さない。
-# 許可した path は segment に加えて名前（auth 等）による hold も外す。
+# 許可した path は skill 以外の always-hold（terraform 等）も含めて外す。
 # upstream の script 名で恒久的に止まるのを避け、内容は mu が見る。
 SKILLCTRL_UPDATE_REPO = "wwwyo/skills"
 SKILLCTRL_UPDATE_HEAD = "automation/skillctrl-update"
