@@ -1,9 +1,11 @@
 ---
 name: pr-review
-description: "Orca の bot Lead（orca-bots）として PR をレビューし、判定を PR に返して pr_triage の review-start・review-result で記録する手順。Lead の会話が PR の `@orca-bots` コメント（`再レビュー: <sha>` を含む）や GitHub の PR トリガー（pr_opened・pr_ready）で起きたときに使う。手元で PR を読む・レビューするだけの依頼には使わない。"
+description: "Orca の bot Lead（orca-bots）として PR をレビューし、判定を PR に返して pr_triage の review-start・review-result で記録する手順。mu が見回り（pr-auto-merge の `request-review`）・GitHub の PR トリガー（pr_opened・pr_ready）・人の依頼で PR をレビューするときに使う。手元で PR を読む・レビューするだけの依頼には使わない。"
 ---
 
-# Lead の PR レビュー
+# PR レビュー
+
+> 2026-12-16 からレビューは mu が受け持つ。見回りは `@orca-bots` に頼まず、mu が直接この手順を通す（Lead はオーナー以外の依頼を断る）。記録の `review-start`・`review-result` は同じで、投稿は gh のコメント（mu-wwwy の名義）で行う。
 
 Lead が PR をレビューし、判定を orca-bots[bot] の名義で PR に返し、レビューした head と判定を記録する手順。
 PR が開いた・ready になったときは Orca の GitHub トリガーの automation（dotfiles の `pr-review`）で、それ以降は

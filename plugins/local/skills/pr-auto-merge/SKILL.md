@@ -17,11 +17,10 @@ notify・owner-merge・owner-merge-done が Slack に書けない。実装は `t
   action が無い tick では executor session を起こさない
 - **executor session（これを読んでいる agent）** — plan の action を順に実行する。
   script の判定を覆さず、plan にない action を足さない。内容の判断はしない
-- **Lead（orca-bots の名義）** — PR の内容を [pr-review](../pr-review/SKILL.md) の手順でレビューする。
-  PR が開いたときは Orca の GitHub トリガー（dotfiles の `pr-review` automation）で、それ以降は見回りの
-  `request-review` が書く `@orca-bots 再レビュー: <sha>` で起きる。mention は PR の automation の会話が
-  残っていなければ automation の prompt を持たない新しい会話で起きるので、依頼の本文に pr-review skill の
-  手順で記録まで行うことを書く。結果を `review-result` で head SHA に紐付けて記録し、
+- **レビュー（mu 自身）** — PR のレビューは mu が [pr-review](../pr-review/SKILL.md) の手順で行う。
+  PR が開いたときは Orca の GitHub トリガー、それ以降は見回りの `request-review` で、executor session が
+  自分でレビューする。`@orca-bots` に頼まない（Lead はオーナー以外の依頼を Orca の入口で断るため、
+  依頼は届かず、記録の無いまま notify に至る）。結果を `review-result` で head SHA に紐付けて記録し、
   返答を見て自分の thread を `resolve-threads` で resolve する。merge はしない
 - **実装者（Duet・オーナー・bot の PR を直す session）** — 指摘への対応を自分で判断して直す。
   見回りが直しに行くのは bot の PR だけで、Duet やオーナーの PR は対応待ちのまま 1 時間止まり、Lead の worker も直していなければ
@@ -123,7 +122,7 @@ mise の `[tools]` は開発用依存（devDependencies 相当）として扱う
 
    | action | やること |
    |--------|---------|
-   | `request-review` | `pr_triage.py request-review --repo <r> --number <n>`。script が PR の状態と Lead の記録を取り直し、まだ要るときだけ `@orca-bots 再レビュー: <sha>` を書く。`requested: false` は失敗ではない（plan の後に Lead がレビューした・閉じた・依頼済み） |
+   | `request-review` | `@orca-bots` に頼まず、executor session が [pr-review](../pr-review/SKILL.md) の手順（`review-start` → 読む → 投稿 → `review-result`）をその head に対して自分で行う。`review-start` が `start: false` なら何もしない（plan の後に記録された・閉じた）。`pr_triage.py request-review` は呼ばない（呼ぶと Lead への依頼コメントが PR に付く） |
    | `dispatch` | `pr_triage.py dispatch --repo <r> --number <n>` を呼ぶ。revive / spawn の解決・上限・dedup・delivery 検証は script がやる。結果が `needs_escalate: true` なら、返された `reason` を `--reason` に渡して続けて `escalate` を呼ぶ。`defer`/`none` なら何もしない。`dispatched: false` の `reason` が stale plan（plan 取得後に指摘が解消された）でも失敗ではない — 再送・独自回復せず次 tick に委ねる |
    | `notify` | `pr_triage.py notify --repo <r> --number <n>`。script が PR を取り直し、まだ対応待ちで、待ちが始まってから 1 時間 PR が動かず、Lead の worker も直していないときだけ、repo の Slack channel（wwwyo/me と下の 2 つに当たらない repo は #wwwyo-me、wwwyo/jarvis・jarvish は #wwwyo-jarvis、fudoki-hensansitu は #fudoki）に `orca slack post` でオーナーを mention して投稿する。同じ head・待ち理由へは 1 回だけ。Lead のレビュー待ちの PR では、再レビューの依頼 2 回（結果を返さずに切れた claim を含む）に Lead が結果を返していないときだけ、止まっていそうな Lead の会話の id を添えて同じ channel に 1 回だけ知らせる（`kind: lead`）。`notified: false` は失敗ではない |
    | `escalate` | `pr_triage.py escalate --repo <r> --number <n>`（上限到達の旨を PR にコメントして打ち切り）。戻り値の `handle`（実査する terminal）を report の該当行に書く。打ち切りは tick では解除されない — 実査後の再開は `resume`（[pi の送信確認](#pi-の送信確認)） |
