@@ -19,7 +19,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - UI の見た目・動き・3D・画像音声動画も mode の入口で拾う。playbook は作る（Feature・3D）・整える（Polish・Motion・Refactoring・Perf issue）・直す・確かめる・出す・長く回す・素材（Media）に分けて並べる。Feature は PRD のあと、画面に触れるときだけ UI の設計（design.md・方向・案の比較・画面と流れ・状態・動き・文言）を実装の設計の前に置き、成果物は Design Doc と同じ Artifact に入れる。Review は UI の変更も同じ playbook で見る。設計が走らないまま実装に入るのを防ぐため
 - Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは pr-auto-merge かユーザーに残る
 - stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（stack 拡張の skill を削除）。stack を扱う playbook（Shipping・Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
-- Lead の pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込む。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
+- pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込む。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
 - Review playbook の repository rules で読むのは AGENTS.md と CLAUDE.md だけにする（判断の理由は commit と PR から辿る）
 - 設計だけを頼まれたら、設計は document の Design Doc の形式で Artifact に出す。形式は document へのリンクで渡し、mode に書き写さない。図と TS 風の擬似コードも同じ 1 つの Artifact に入れる
 - 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Feature の設計だけの流れと Multi-phase plan からそこを指す
