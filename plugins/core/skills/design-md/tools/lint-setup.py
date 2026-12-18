@@ -10,6 +10,7 @@ lint-setup.py <design.md> [--out DIR] [--component-glob GLOB ...] [--tailwind] [
 - --tailwind 時のみ design-md.theme.css: design.md の token を Tailwind v4 の utility にする `@theme`。
   oxlint 設定には eslint-plugin-better-tailwindcss で未登録 class・任意値・Tailwind 既定の色と scale の禁止を足す
 
+入力は design.md か CSS（Elyx の project では elyx-tokens-css.py が生成した design/tokens.css）。
 component（既定 `**/components/**`）は制約の対象外。生成物は design.md の派生物（format の `## Exports`）。
 冒頭の marker 行が無い既存ファイルは上書きしない。--check は生成物が design.md と一致しているかだけを見て、ずれていれば exit 1。
 """
@@ -112,7 +113,7 @@ def classify(name: str, value: str, tokens: dict[str, str], _seen: frozenset[str
         return "ease"
     if re.search(r"(^|-)duration(-|$)", bare) or DURATION_RE.match(v):
         return "duration"
-    if re.search(r"(^|-)(space|spacing|gap)(-|$)", bare) and LENGTH_RE.match(v):
+    if re.search(r"(^|-)(space|spacing|gap|padding|margin|inset)(-|$)", bare) and LENGTH_RE.match(v):
         return "space"
     if bare in SHADCN_COLORS or COLOR_VALUE_RE.match(v):
         return "color"
@@ -296,7 +297,7 @@ def build_outputs(design_md: Path, out: Path, tailwind: bool, entry: str | None,
     tokens = parse_tokens(design_md)
     groups = group_tokens(tokens)
     rel = Path(design_md.resolve()).relative_to(out.resolve()) if design_md.resolve().is_relative_to(out.resolve()) else design_md.name
-    header = f"{MARKER} from {rel}. 直接編集しない — design.md を直して再生成する"
+    header = f"{MARKER} from {rel}. 直接編集しない — token の正本（design.md、Elyx の project なら design/tokens/*.elyx）を直して再生成する"
     files: dict[Path, str] = {
         out / CONFIG_FILE: f"// {header}\n" + oxlint_config(groups, tailwind, entry, component_globs) + "\n",
         out / PLUGIN_FILE: f"// {header}\n" + plugin_js(groups) + "\n",

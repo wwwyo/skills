@@ -2,7 +2,23 @@
 
 `design.md`（repo root の視覚正本）を読む決定論チェックの正本。フォーマットを定義する design-md skill が持つ。product-design 型 skill や agent はここを**参照して直接実行する — コピーしない**（コピーは drift する。product-design skill が未作成の repo でも design-md だけで検証できる）。
 
-視覚値の正本は repo root の `design.md`。check はその fenced ` ```css ` block（`## Tokens` / `## Components`）を読む。`.css` ファイルを直接渡すこともできる。
+視覚値の正本は repo root の `design.md`。check はその fenced ` ```css ` block（`## Tokens` / `## Components`）を読む。`.css` ファイルを直接渡すこともできる。Elyx の project では値の正本が `design/tokens/*.elyx` に移るので、`elyx-tokens-css.py` で生成した `design/tokens.css` を design.md の代わりに渡す。
+
+## elyx-tokens-css.py
+
+```bash
+python3 elyx-tokens-css.py <project root> [--tokens DIR] [--out FILE] [--elyx CMD] [--check] [--json]
+```
+
+`elyx.json` のある project root で、`--tokens`（既定 `design/tokens`）の `*.elyx` を `elyx tokens` で読み、`--out`（既定 `design/tokens.css`）に CSS custom property を書く。
+
+- export された `color` と `number` の token だけを出す。`string`（文言）と export されていない token は出さない
+- 名前は `--<group>-<name>`。camelCase は kebab-case にする（`fontSize.body` → `--font-size-body`、`color.primaryForeground` → `--color-primary-foreground`）
+- 色は hex にする（alpha < 1 は 8 桁）。check の contrast 判定がそのまま解決できる形にするため
+- number の単位は group 名で決める。`line-height` は単位なし、`letter-spacing` は `em`、それ以外は `px`
+- context の無い値は `:root`、context 付きの値は `[data-<axis>="<value>"]`（ダークは `[data-appearance="dark"]`）の block に書く。check はこの block を scope として、ダークの組のコントラストも判定する
+- 1 行目に marker を書く。marker の無い同名ファイルは上書きせず `skipped-not-generated` で exit 1。`--check` は書き込まずに、ずれていれば `stale` で exit 1。`elyx.json` や `.elyx` が無い、`elyx tokens` が失敗したときは exit 2
+- `--elyx` は `elyx` を起動するコマンド（既定 `elyx`）。回帰テストは偽の elyx を渡して JSON を固定している（`tests/elyx-tokens-css.test.sh`）
 
 ## design-md-check.py
 
@@ -86,7 +102,7 @@ headless Chrome をこの skill に同梱しない理由は、環境依存で起
 `design-md-check.py` は design.md 自体を見る。アプリのコードが design.md の token を守っているかは、design.md から生成した oxlint 設定をアプリに入れて毎回止めさせる。agent が居ない編集でも editor と CI で効く。lint は oxlint だけに対応する。
 
 ```bash
-python3 lint-setup.py <design.md> [--out DIR] [--component-glob GLOB ...] [--tailwind --tailwind-entry PATH] [--check] [--dry-run] [--json]
+python3 lint-setup.py <design.md か design/tokens.css> [--out DIR] [--component-glob GLOB ...] [--tailwind --tailwind-entry PATH] [--check] [--dry-run] [--json]
 ```
 
 | 生成物 | 条件 | 中身 |
@@ -103,7 +119,7 @@ python3 lint-setup.py <design.md> [--out DIR] [--component-glob GLOB ...] [--tai
 規則:
 
 - **component は対象外**。`--component-glob`（既定 `**/components/**`）に当たるファイルでは `no-raw-style` と `no-restricted-classes` を切る（`no-unknown-classes` だけ残す）。Tailwind の既定 theme を消さないのは、component が既定値を使えるようにするため
-- token の分類は、別 token の別名（`--text-muted: var(--muted)`）なら参照先に従い、それ以外は名前（`font-size`・`space`・`radius` 等の語）を優先し、決まらなければ値（色・長さ・時間）で判定する。token が 1 つも無い category の property も検査し、keyword（`0`・`auto`・`inherit` 等）だけを許す。`--font-weight-*` のように分類できない token は lint の対象外
+- token の分類は、別 token の別名（`--text-muted: var(--muted)`）なら参照先に従い、それ以外は名前（`font-size`・`space`（`spacing`・`gap`・`padding`・`margin`・`inset` も余白）・`radius` 等の語）を優先し、決まらなければ値（色・長さ・時間）で判定する。token が 1 つも無い category の property も検査し、keyword（`0`・`auto`・`inherit` 等）だけを許す。`--font-weight-*` のように分類できない token は lint の対象外
 - `style` の `borderRadius`・余白は 1〜4 値、`boxShadow`・timing・duration は comma 区切りの重ね書きを許す（各値は token か keyword）。式を含む値（`` `${x}px` `` や変数）は静的に判定できないので見ない
 - CSS ファイルは見ない（oxlint は JS/TS だけを lint する）。CSS に値を直書きする app では、design.md の外れは `design-md-check.py <design.md> <scan paths>` で拾う
 - `--tailwind` には `--tailwind-entry`（`@import "tailwindcss"` を含む app の entry CSS）が要る。theme の断片だけでは breakpoint 等が無く、`sm:bg-primary` が不明な class になるため。別の token が同じ Tailwind 変数に重なる（`--primary` と `--color-primary`）と exit 2 で止める

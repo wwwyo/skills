@@ -1,6 +1,6 @@
 ---
 name: design-md
-description: "repo root の design.md に色・文字・余白・component・icon・logo・motion を定義する。新しい視覚システムの設計、明示指定されたサイト・コード・Figma からの値の抽出、design.md の token をアプリの lint（oxlint）に setup するときに使う。"
+description: "repo root の design.md に色・文字・余白・component・icon・logo・motion を定義する。新しい視覚システムの設計、明示指定されたサイト・コード・Figma からの値の抽出、design.md の token をアプリの lint（oxlint）に setup するときに使う。Elyx の project では値を design/tokens/*.elyx に書き、そこから生成した CSS で check と lint を回す。"
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,21 @@ disable-model-invocation: true
 **デフォルトは 0 から設計する**。ライブURL・ローカルのコード・Figma が明示指定されたときだけ抽出モードに切り替わる。prompt に URL・ファイルパス・Figma link が含まれていれば抽出モード、含まれなければ default。どちらか判定しにくいときだけ人間に確認する（勝手に発散させない）。
 
 design.md のフォーマットとその check（`tools/`）はこの skill が正本です。design.md は repo root に置き、consumer 側の skill・reference には「視覚値は `/design.md` を読む」と1行だけ書いて値を複製しません。
+
+## Elyx の project では
+
+repo root に `elyx.json` がある repo（UI のある repo は Elyx で考える。置き方は [mode の Elyx](../mode/references/elyx.md)）では、値の正本は `design/tokens/*.elyx` に移る。下のフローの役割はこう読み替える。
+
+- **design.md に書くもの**: System（方向 brief・避ける生成パターン）・Icons・Logo・Motion の方針と、値を選んだ理由。`## Tokens` の値は書かない
+- **値を書く先**: step 3 で設計した色・文字・余白・角丸は `design/tokens/*.elyx` に書く。ダークモードは `@variants` と `@context(appearance=...)`、言語は `@context(lang=...)` で持つ。書き方は `elyx man tokens`
+- **prototype と re-skin**: step 1 の案と step 4 の re-skin は Elyx の canvas で作り、`elyx render` で見せる（[mode の UI prototype](../mode/references/ui-prototype.md)）
+- **名前**: token の group 名を category にする（`color`・`fontFamily`・`fontSize`・`lineHeight`・`letterSpacing`・`space` か `padding`/`gap`/`margin`・`radius`・`shadow`・`ease`・`duration`）。前景と背景の組は `primary` と `primaryForeground` のように名付ける。CSS では `--color-primary` / `--color-primary-foreground` になり、check がコントラストの組として拾う
+- **CSS への出力**: token を変えたら [`tools/elyx-tokens-css.py`](tools/elyx-tokens-css.py) で `design/tokens.css` を再生成し、一緒に commit する。アプリのコードはこの CSS の変数を読む。ダークモードなどの context は `[data-appearance="dark"]` の block になる
+- **check と lint**: step 6 の check と step 7 の lint は、design.md の代わりに `design/tokens.css` を渡す（`design-md-check.py design/tokens.css`・`lint-setup.py design/tokens.css --out .`）。CI では `elyx-tokens-css.py . --check` で、`.elyx` と CSS のずれも止める
+
+```bash
+python3 <この skill>/tools/elyx-tokens-css.py <repo root> [--tokens design/tokens] [--out design/tokens.css] [--check]
+```
 
 ## デフォルトフロー: 0 から設計する
 

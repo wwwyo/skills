@@ -126,6 +126,16 @@ product・公開 PJ では**ロゴ・ワードマークを独立した完了項�
 
 [導入手順](references/project-skills.md) に従い、合意した技術スタックの skill を探す。ユーザーが承認したものだけを対象 repo に配置し、Claude 用の相対 symlink と取得元・commit SHA の記録を残す。
 
+#### Elyx 初期化（UI がある場合）
+
+UI は Elyx で考える（[mode の Elyx](../mode/references/elyx.md)）ので、UI のある product では雛形の段階で Elyx の project を置く。
+
+- CLI を repo の mise に入れる: `<skill-dir>/tools/setup.sh tools npm:@elyx-design/cli`
+- repo root に `elyx.json` を `{"files": {"include": ["design"]}}` で置き、`design/` の下に `tokens/`・`controls/`・`blocks/`・`screens/`・`flows/` を作る（空 dir は git に残らないので、各 dir の役割を 1 行で書いた `README.md` を置く）。`elyx --create` は空の dir にしか使えないので、既存の repo では使わない
+- `.gitignore` に `/elyx_deps/` を足す
+- 画面と token の中身はここでは作らない。最初の UI の作業で、mode の Feature から design-md と UI prototype の手順で作る
+- `elyx diagnostics` が error 0 で通ることを確かめる
+
 #### e2e 初期化（ブラウザ・モバイル UI がある場合）
 
 [e2e skill](../e2e/SKILL.md) の導入手順（[OpenCode Go setup](../e2e/references/opencode-go.md)）に従う。`e2e init` は対話 terminal が必須で非対話 session では実行できず、`--yes` は Vercel 既定・共通 skill・MCP 登録を強制するため使わない。
