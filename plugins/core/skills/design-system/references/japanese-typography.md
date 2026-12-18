@@ -4,7 +4,7 @@ Paths in commands are relative to the skill root (the directory containing `SKIL
 
 欧米サービス中心のチェックリストだけでは日本語UIの仕様が欠落する。日本語UIには根本的に異なるタイポグラフィ仕様が要る — これを外すとエージェントは間違ったフォント・詰まった行間・壊れた禁則処理の画面を生成してしまう。
 
-対象が日本語UIなら、設計・抽出どちらの経路でも以下を必ず確認し design.md に反映する:
+対象が日本語UIなら、設計・抽出どちらの経路でも以下を必ず確認し、token（`design/tokens/*.elyx`）と `design/README.md` に反映する:
 
 - 和文フォントのフォールバックチェーン: `font-family` は和文 → 欧文 → generic の順（例: `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Helvetica Neue", sans-serif`）。和文フォント単体指定は環境依存になるため不可
 - 行間 (line-height): 日本語本文は 1.5〜2.0 が標準。欧文の1.4〜1.5とは異なるので、既存サイトの実測値をそのまま欧文の感覚で「狭い」と誤判定しない
@@ -13,28 +13,20 @@ Paths in commands are relative to the skill root (the directory containing `SKIL
 - OpenType機能: `font-feature-settings: "palt"`（プロポーショナル字詰め、見出し・ナビ向き）、`"kern"`（和欧混植時のカーニング）。本文には `palt` を適用しない方が可読性が高いことがある点に注意
 - 混植ルール: 和文と欧文が混ざる箇所（価格表記、英数字混じりの見出し等）でフォントサイズ・ベースラインがどう揃えられているかを見る
 
-上記は design.md の custom property・font-family にそのまま乗る:
-
-```css
-:root {
-  --font-family-jp: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Helvetica Neue", Arial, sans-serif;
-  --line-height-body: 1.8;
-  --letter-spacing-body: 0.04em;
-}
-```
+行間と字間は token に置く。フォールバックチェーン・禁則・OpenType 機能は画面の値ではなく実装の CSS で効くものなので、方針を `design/README.md` に書き、実装で次のように当てる:
 
 ```css
 .text-body {
-  font-family: var(--font-family-jp);
-  line-height: var(--line-height-body);
-  letter-spacing: var(--letter-spacing-body);
+  font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.8;      /* token の値 */
+  letter-spacing: 0.04em; /* token の値 */
   line-break: strict;
   word-break: normal;
   overflow-wrap: break-word;
 }
 
 .text-heading {
-  font-family: var(--font-family-jp);
+  font-family: inherit;
   font-feature-settings: "palt";
   word-break: keep-all; /* 見出し・製品名など短い文字列専用 */
 }
@@ -42,4 +34,4 @@ Paths in commands are relative to the skill root (the directory containing `SKIL
 
 `word-break: keep-all` は見出し・製品名など短い文字列にだけ使う。本文には使わない — `keep-all` は CJK 文字同士の間の改行も抑制するため（MDN仕様上、非CJKの単語内改行を防ぐだけでなく、CJK文字間の自然な折り返しごと止めてしまう）、分かち書きのない日本語の塊に適用すると禁則どころか行が折り返せなくなり得る。
 
-参考: [awesome-design-md-jp](https://github.com/kzhrknt/awesome-design-md-jp) — 欧米中心の既存コレクション（awesome-design-md）に欠けていた日本語タイポグラフィ仕様を補うプロジェクト。実例集として `examples/design.md` の作成時にも参照した。
+参考: [awesome-design-md-jp](https://github.com/kzhrknt/awesome-design-md-jp) — 欧米中心の既存コレクション（awesome-design-md）に欠けていた日本語タイポグラフィ仕様を補うプロジェクト。

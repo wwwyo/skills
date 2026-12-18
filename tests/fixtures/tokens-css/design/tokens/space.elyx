@@ -1,0 +1,7 @@
+export padding = tokens {
+  large: 16
+}
+
+export radius = tokens {
+  medium: 12
+}

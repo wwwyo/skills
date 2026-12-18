@@ -64,7 +64,7 @@ Before touching anything, write five short lines. Derive them from what the page
 
 The examples here only show the shape of an answer. Derive yours from the product in front of you, even when an example happens to fit.
 
-If the repository root has a `design.md` (or `DESIGN.md`), it is the locked design system and counts as the brand. Read it before the audit. Its colors, type families, spacing scale and component rules win over the tokens in this skill and over what the world suggests, so the color and type passes apply it instead of choosing new values. The direction still sets the character, the moments and the signature inside that system. If a fix seems to need a value the file does not have, say so in the report instead of inventing one.
+If the repository has an Elyx design system (tokens in `design/tokens/*.elyx`, direction in `design/README.md`), it is the locked design system and counts as the brand. Read both before the audit. Its colors, type families, spacing scale and component rules win over the tokens in this skill and over what the world suggests, so the color and type passes apply it instead of choosing new values. The direction still sets the character, the moments and the signature inside that system. If a fix seems to need a value the tokens do not have, say so in the report instead of inventing one.
 
 If the product already has a real brand, like a logo file, a color or a typeface that is not slop, keep it and build the direction around it. A violet to blue gradient, sparkles and glow are slop even when they sit in the logo, so they do not count as brand unless the user says they do.
 
@@ -236,7 +236,7 @@ It adds a few minutes, so make it only when the user wants it.
 - [ ] Buttons share the control radius, no square corners against the component style
 - [ ] A hero has a real visual or a product preview with at least one moment, never filler and never a labeled placeholder
 - [ ] The first screen is composed as a whole with no dead empty band
-- [ ] `design.md` at the repository root, when present, is followed for colors, type and spacing
+- [ ] The repository's `design/tokens/*.elyx`, when present, is followed for colors, type and spacing
 - [ ] At 320, 375 and 414px wide: no horizontal scroll, no two-line clickable text, no text below 11px
 - [ ] No looping or bouncy motion, one easing curve, no animated layout properties
 - [ ] Template check. If you swapped the product name for another product's, would the screen still fit? If yes, push the direction harder in the copy, the visual and the signature detail

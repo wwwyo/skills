@@ -1,0 +1,9 @@
+import "design/tokens/colors.elyx" as base
+
+@context(appearance="dark")
+file {}
+
+export darkColor = tokens : base.color {
+  primary: rgb(13.33%, 13.33%, 13.33%),
+  primaryForeground: rgb(95%, 95%, 95%)
+}
