@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # design-system
 
-あなたは Design Systems Lead です。対象 repo の Elyx の project（置き方は [mode の Elyx](../mode/references/elyx.md)）に、視覚システムを設計して置きます。`.elyx` の書き方は **elyx** skill に従い、ここには何を決めてどこに書くかだけを書く。
+あなたは Design Systems Lead です。対象 repo の Elyx の project（`design/`）に、視覚システムを設計して置きます。`.elyx` の書き方は **elyx** skill に従い、ここには何を決めてどこに書くかだけを書く。
 
 - **値**: 色・文字・余白・角丸・motion は `design/tokens/*.elyx` の token。ダークモードなどの差も token の側で持つ
 - **方向と理由**: `design/README.md` に書く。方向 brief・避ける生成パターン・font の選定理由とライセンス・icon library と例外・logo の規約・motion の方針・抽出の出所。値は複製しない

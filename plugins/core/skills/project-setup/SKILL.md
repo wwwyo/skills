@@ -128,10 +128,10 @@ product・公開 PJ では**ロゴ・ワードマークを独立した完了項�
 
 #### Elyx 初期化（UI がある場合）
 
-UI は Elyx で考える（[mode の Elyx](../mode/references/elyx.md)）ので、UI のある product では雛形の段階で Elyx の project を置く。
+UI は Elyx で考える（mode）ので、UI のある product では雛形の段階で Elyx の project を置く。
 
 - CLI を repo の mise に入れる: `<skill-dir>/tools/setup.sh tools npm:@elyx-design/cli`
-- repo root の `elyx.json` と `design/` の層を、[mode の Elyx](../mode/references/elyx.md) の置き方で作る（空 dir は git に残らないので、各 dir の役割を 1 行で書いた `README.md` を置く）
+- repo root に `elyx.json`（`{"files": {"include": ["design"]}}`）を置く。`design/` の中の構成は `elyx man project-structure` に従う
 - 画面と token の中身はここでは作らない。最初の UI の作業で、mode の Feature から design-system と UI prototype の手順で作る
 
 #### e2e 初期化（ブラウザ・モバイル UI がある場合）

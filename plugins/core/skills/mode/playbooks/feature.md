@@ -6,9 +6,9 @@ Before step 1, settle what to build when it is unclear: **grill-with-docs** for 
 
 1. Trace the affected subsystem.
 2. **Design the UI** when the change touches a screen; skip otherwise.
-   - Design in Elyx per [Elyx](../references/elyx.md). Tokens come from `design/tokens/*.elyx`; when the repo has no Elyx project yet, set one up first.
+   - Design in Elyx (**elyx** skill). Tokens come from `design/tokens/*.elyx`; when the repo has no Elyx project yet, set one up first.
    - Set the direction with **unslop** (find it from the product). When the direction or a screen is unclear, lay out options per [UI prototype](../references/ui-prototype.md) and let the owner pick.
-   - Decide the screens and flow touched, and draw them in `design/screens/` and `design/flows/`; each screen's states (empty, loading, error, no permission) as their own frames or variants; the interactions and motion (per [Motion](motion.md)); and the copy.
+   - Decide the screens and flow touched, and draw them in `design/screens/`; each screen's states (empty, loading, error, no permission) as their own frames or variants; the interactions and motion (per [Motion](motion.md)); and the copy.
    - Check **pick-ui-library** before hand-building a primitive.
    - Put renders of the screens and the `.elyx` paths in the same Artifact as the Design Doc. It is what the user sees, so the agreement gate in step 3 covers it.
 3. `architect` for the shape. When the shape includes a domain model, a database schema, or an agent-facing CLI, read **domain-modeling**, **database-design**, or **agent-friendly-cli** first.

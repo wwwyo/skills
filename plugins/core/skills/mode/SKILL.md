@@ -21,7 +21,7 @@ The remaining triggers live only here:
 - Prose, your reply included → **unslop-writing**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before review → **no-comments**.
 - Shipping UI → drive it the way a user would with the **e2e** skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
-- UI → think in Elyx per [Elyx](references/elyx.md): screens, components, and flows live in `design/*.elyx`, and that is what implementation and review follow. No `elyx` CLI → install it before the work.
+- UI → think in Elyx (**elyx** skill), in the repo's Elyx project under `design/`: the agreed screens there are what implementation and review follow. No `elyx` CLI (cloud included) → pin it in the repo's `mise.toml` and install it; never fall back to HTML.
 - UI values → the tokens in `design/tokens/*.elyx`, with the direction and the reasons in `design/README.md` (no tokens yet → **design-system** first). Never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
 - Screen options to settle with the owner → per [UI prototype](references/ui-prototype.md): looks, layout, density, and flow on an Elyx canvas; motion and feel in an HTML Artifact.
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
