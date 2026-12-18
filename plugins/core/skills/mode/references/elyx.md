@@ -17,11 +17,11 @@ design/flows/         画面をつないだ流れ
 design/explorations/  比べている最中の案
 ```
 
-import は同じ層か下の層にだけ向ける。UI のある repo に `elyx.json` が無ければ、最初の UI の作業で入れる。repo の構成が変わるので、入れる前にオーナーに一言確認する。既存の `design.md` に値があれば `design/tokens/` に移す。
+import は同じ層か下の層にだけ向ける。UI のある repo に `elyx.json` が無ければ、最初の UI の作業で入れる。repo の構成が変わるので、入れる前にオーナーに一言確認する。既存の `design.md` などに値があれば、**design-system** の抽出モードで `design/tokens/` に移す。
 
 ## token
 
-値の正本は `design/tokens/*.elyx`。`design.md` は方向性と値を選んだ理由だけを持つ。コードへは **design-md** の `elyx-tokens-css.py` で生成した `design/tokens.css` で渡し、token を変えた commit に再生成した CSS も入れる。名前の付け方と check・lint も design-md に従う。
+値の正本は `design/tokens/*.elyx`、方向性と値を選んだ理由は `design/README.md`。設計の手順と、コードへ渡す `design/tokens.css` の生成は **design-system** に従う。
 
 ## 案を比べる
 
