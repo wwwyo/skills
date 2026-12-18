@@ -7,12 +7,12 @@ skill の取得・更新・削除・lock の比較・意図への再適応は、
 発見・導入・統合・作成の手順は [skillctrl skill](../skills/skillctrl/SKILL.md) に従う。chezmoi が `~/.local/bin` に配る入口も mise の CLI を呼ぶ。対象は常に cwd の Git repo — `--repo` は存在しない。別 repo を操作するときは対象の worktree に `cd` して実行する。skillctrl は worktree を作らないので、新しい worktree が要る場合は先に `orca worktree create` 等で用意する。
 
 ```bash
-skillctrl find browser --owner vercel-labs
-skillctrl add vercel-labs/agent-browser:agent-browser
-skillctrl update agent-browser
+skillctrl find animation --owner emilkowalski
+skillctrl add emilkowalski/skills:gestures
+skillctrl update gestures
 skillctrl check
-skillctrl record agent-browser
-skillctrl remove agent-browser
+skillctrl record gestures
+skillctrl remove gestures
 ```
 
 取得 adapter は既定 `skills`（PATH 上の互換 `skills` CLI（mise pin）を再利用し、無ければ npx で起動する）。`--adapter gh` は GitHub CLI、`--adapter git` は直接 Git fetch を使う。tool が無いときはエラーで、別 adapter への黙った fallback はしない。

@@ -34,7 +34,7 @@ class PairedScores(unittest.TestCase):
                     (destination / '.snapshot-ref').write_text(oid)
                     return oid
 
-                argv = ['run.py', '--workspace', str(workspace), '--model', 'fixture', '--ids', 'browser-positive']
+                argv = ['run.py', '--workspace', str(workspace), '--model', 'fixture', '--ids', 'cli-positive']
                 if baseline:
                     argv += ['--before', baseline]
                 with patch.object(sys, 'argv', argv), \

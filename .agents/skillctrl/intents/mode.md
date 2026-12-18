@@ -28,3 +28,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - review thread は直した実装側が返信して resolve する（review-triage の fix・dismiss）。実装側が閉じていなければ、レビュアーが Review の再レビューで直ったことを確かめて resolve する。再レビューは前回の指摘を resolve 済みも含めてすべて head で確かめ、直っていなければ指摘し直す。誰が閉じたかではなく、レビュアーが直ったかを確かめることで指摘の取りこぼしを防ぐため
 - Feature の throughput checkpoint を毎回 4 項目で書かせない。作業が分かれるときだけ、先に走らせる段・独立した作業・共有する状態を書き、1 ファイルの変更では省く。実装の subagent への委譲は、独立して走らせられる大きさの塊があるときに限る。今のモデルは並列化と委譲の判断を必要なときに自分でするので、儀式としての n/a 行と常時の委譲は手数を増やすだけになる。読み取り専用の playbook（Investigation・Runtime forensics・Trace forensics）の checkpoint 行も持たない
 - Eval の transcript は、実行中の harness がこの workspace のために残す場所から読む。原本の `agent-transcripts/` は Cursor の system prompt が渡す path で、Claude Code では渡されない
+- UI prototype で Artifact の tool が無い agent は、手元の HTML をブラウザで開いて撮る。どのブラウザを使うかは書かない（ブラウザの選択は環境側のブラウザ skill が自分の description で拾う）
