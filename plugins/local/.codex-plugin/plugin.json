@@ -8,7 +8,6 @@
   },
   "repository": "https://github.com/wwwyo/skills",
   "skills": [
-    "./skills/agent-browser",
     "./skills/delegate",
     "./skills/ingest-to-markdown",
     "./skills/pr-auto-merge",

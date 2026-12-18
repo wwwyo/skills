@@ -56,7 +56,7 @@ current単体の82依頼では、この依頼の誤発火も含めて上表を�
 
 ## 方法と限界
 
-- 現行の `triggers.json` はsecret-envを含む25 skillを扱う70依頼。
+- 現行の `triggers.json` はsecret-envを含む19 skillを扱う59依頼。
   タスク・scheduled automationの実運用は検証しない。
 - 全33 skillをGit archiveで固定し、Pi自身のloaderで読み込みを確認する。
   user queryを加工せず、対象snapshotのSKILL.mdを実際に読めたことを発火の証拠にする。
@@ -107,7 +107,7 @@ result.jsonだけの削除は途中成果物が残るため拒否する。
 発火検査のidsはcase ID、タスクのidsはeval name。
 
 `probe.py <run-dir>` は確認済みfixtureコードをコピーして実行する。
-UIはpreviewをOrcaで開き、viewport.js全文を `orca eval --expression` に渡す。
+UIはpreviewをlocalのhttp serverで配信して `ego-browser` skill の手順で開き、viewport.js全文を文字列のまま `page.evaluate()` に渡す。file:// で開くとiframeの中を読めない。
 採点は [grader](vendor/skill-creator/grader.md) に沿い、grading.jsonを各runへ置く。
 実行時の元データは [evaluated-tasks.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/evaluated-tasks.json) に固定している。
 現在のtasks.jsonは記録時の6タスクと次の点で違うので、再実行しても同じタスク集合にはならない。未使用の発火案を削除した。hallmark の `one-button-eight-states` を外し、5タスクになった。`restructure-existing-skill-preserve-contract` の対象を skill-creator から skillctrl に替えた。prd のケースで既存の判断の置き場を既存 PRD に替えた。記録済みの結果は旧 fixture で評価したもので、書き換えない。
@@ -127,8 +127,9 @@ UIはpreviewをOrcaで開き、viewport.js全文を `orca eval --expression` に
 mise exec -- python3 .agents/skillctrl/evals/skill-quality/review.py \
   /tmp/skill-quality-workspace/iteration-1 \
   --output /tmp/skill-quality-review.html
-orca tab create --url file:///tmp/skill-quality-review.html
 ```
+
+生成した `/tmp/skill-quality-review.html` は `ego-browser` skill の手順で開く。
 
 記録済みの run を見るときは、ec6093c から `results/tasks` を取り出して review.py に渡す。
 

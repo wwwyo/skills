@@ -4,7 +4,7 @@
 design-md-check.py は design.md 自体（未定義 var 参照・コントラスト比）しか見ておらず、
 CSS を当てた後の生成ページの構図崩れ（テーブルが使える幅を使わない等）は拾えない。
 headless Chrome がこの環境で動かないため、レイアウト計測は page-check.js をブラウザ内
-（コンソール / javascript_tool / agent-browser eval --stdin）で実行して得た JSON を受け取り、
+（ego-browser の page.evaluate() / コンソール / javascript_tool）で実行して得た JSON を受け取り、
 このスクリプトは静的な HTML/CSS ルールとその計測 JSON の判定だけを担当する。
 
 page-check.py <design.md> <page.html> [--layout <measurements.json>] [--allow-classes <file>] [--json]

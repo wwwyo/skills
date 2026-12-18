@@ -13,7 +13,7 @@
 
 Artifact は Claude Code では `claude-artifacts` MCP（claude.ai にログインした Claude Code が持つ組み込みの server）、claude.ai では Artifact の機能で作る。Claude Code では publish の前に `claude-artifacts` の `guide` で pages・design の topic を読み、その制約（外部依存の扱いなど）に合わせる。publish した Artifact は private で、URL をオーナーに渡す。
 
-Artifact の tool が無い agent（Codex・pi・Devin など）は、scratch dir に同じ HTML/CSS/JS を作り、手元のブラウザ（Orca の中なら Orca の内蔵ブラウザ）で開く。オーナーには file path とスクリーンショットを渡す。
+Artifact の tool が無い agent（Codex・pi・Devin など）は、scratch dir に同じ HTML/CSS/JS を作り、`ego-browser` skill（ego が配る）の手順でブラウザで開いて撮る。オーナーには file path とスクリーンショットを渡す。
 
 scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla か描けるうちで一番軽い構成にし、手元で作るときは依存を CDN にして hot reload の dev server で見る。script は判断したい 1 点だけを動かす最小のものにする。どれも production の framework・test・抽象化を入れない。
 
