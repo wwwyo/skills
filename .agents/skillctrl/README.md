@@ -17,6 +17,8 @@ skillctrl remove agent-browser
 
 取得 adapter は既定 `skills`（PATH 上の互換 `skills` CLI（mise pin）を再利用し、無ければ npx で起動する）。`--adapter gh` は GitHub CLI、`--adapter git` は直接 Git fetch を使う。tool が無いときはエラーで、別 adapter への黙った fallback はしない。
 
+登録に `ref`（tag・branch）がある skill（`elyx`・`elyx-code` は `v1.0.1`）は、`update` がその ref から原本を取るので、定期更新でも上がらない。`add` に ref を指定する手段は無く、既定 branch から入れた後に `skills-lock.json` と `.agents/skillctrl/lock.json`（entry と `native`）へ `ref` を足し、`skillctrl --adapter git update <name>` が `updates: []` を返すことで ref の原本と一致を確かめる。版を上げるときは両 lock の `ref` を書き換えて `update` する。
+
 `update` は原本の取り込みだけを行い、AI も受理 hash も動かさない。原本が変わった skill は、その intent を読んで直接編集・検証し、`record <name>` で受理 hash を更新する。`record` は指定名だけを受理し、staging・commit は変更しない。引数なしの `record` は対象外 entry の pruning だけで何も受理しない。`check` は offline で受理 hash の drift を JSON に出し、drift 自体は exit 0、入力エラーだけが exit 1。
 
 ## repo に保持するデータ

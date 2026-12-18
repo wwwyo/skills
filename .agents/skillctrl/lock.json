@@ -333,6 +333,46 @@
       "sourceUrl": "https://github.com/tester-army/e2e.git",
       "updatedAt": "2026-12-13T08:24:39.172Z"
     },
+    "elyx": {
+      "computedHash": "9500b3fef1a31e8fbb6a3110064da3d9b0922b085eecb9872ec5c53388449382",
+      "installedAt": "2026-12-18T07:31:06.187Z",
+      "native": {
+        "computedHash": "9500b3fef1a31e8fbb6a3110064da3d9b0922b085eecb9872ec5c53388449382",
+        "ref": "v1.0.1",
+        "skillPath": "plugins/elyx/skills/elyx/SKILL.md",
+        "source": "elyx-design/agents",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/elyx-design/agents.git"
+      },
+      "ref": "v1.0.1",
+      "skillFolderHash": "6448596d3ea7aaac016de5687b2be1bba113b7a0",
+      "skillPath": "plugins/elyx/skills/elyx/SKILL.md",
+      "source": "elyx-design/agents",
+      "sourceCommit": "fd046b31fc61d99fc56b56adb6c8f107e9ddb157",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/elyx-design/agents.git",
+      "updatedAt": "2026-12-18T07:31:06.187Z"
+    },
+    "elyx-code": {
+      "computedHash": "d78322a0bb20d9c57471dbd08a66278d52c4497b168e9453d1cdb0d1801abf59",
+      "installedAt": "2026-12-18T07:31:06.222Z",
+      "native": {
+        "computedHash": "d78322a0bb20d9c57471dbd08a66278d52c4497b168e9453d1cdb0d1801abf59",
+        "ref": "v1.0.1",
+        "skillPath": "plugins/elyx/skills/elyx-code/SKILL.md",
+        "source": "elyx-design/agents",
+        "sourceType": "github",
+        "sourceUrl": "https://github.com/elyx-design/agents.git"
+      },
+      "ref": "v1.0.1",
+      "skillFolderHash": "a609d9653782ff67face874f0029955f198b62de",
+      "skillPath": "plugins/elyx/skills/elyx-code/SKILL.md",
+      "source": "elyx-design/agents",
+      "sourceCommit": "fd046b31fc61d99fc56b56adb6c8f107e9ddb157",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/elyx-design/agents.git",
+      "updatedAt": "2026-12-18T07:31:06.222Z"
+    },
     "emil-design-eng": {
       "computedHash": "eb78ae469272ca40549cd6eb2dadc4f29bc45a1e9fd60d7c17a2d6825d265fc1",
       "installedAt": "2026-11-15T05:22:20.195Z",

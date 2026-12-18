@@ -22,7 +22,7 @@ skills/
 
 ## plugin の配布
 
-plugin は `core`（cloud と local の両方。環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D、画像・音声・動画の生成を扱う skill。入口は mode。unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills 由来の skill を含む）、`local`（Orca・dotfiles・mise・ローカル CLI を前提にする skill）、`team`（Slack で人や agent とやり取りする手順。Orca の bot の home と手元の Claude Code の全体設定で `team@wwwyo` を有効にする）の 3 つ。marketplace 名は Claude・Codex とも `wwwyo`。Claude の marketplace には、別 repo の plugin として `marketing`（[wwwyo/marketingskills](https://github.com/wwwyo/marketingskills) の fork。入口は marketing-mode）も載せる。skill と tool は fork に置き、この repo にコピーしない（40 skill が fork root の `tools/` を参照するため）。
+plugin は `core`（cloud と local の両方。環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D、画像・音声・動画の生成を扱う skill。入口は mode。unslop・design-md・emilkowalski/skills・CloudAI-X/threejs-skills・elyx-design/agents 由来の skill を含む）、`local`（Orca・dotfiles・mise・ローカル CLI を前提にする skill）、`team`（Slack で人や agent とやり取りする手順。Orca の bot の home と手元の Claude Code の全体設定で `team@wwwyo` を有効にする）の 3 つ。marketplace 名は Claude・Codex とも `wwwyo`。Claude の marketplace には、別 repo の plugin として `marketing`（[wwwyo/marketingskills](https://github.com/wwwyo/marketingskills) の fork。入口は marketing-mode）も載せる。skill と tool は fork に置き、この repo にコピーしない（40 skill が fork root の `tools/` を参照するため）。
 
 - skill の所属は置き場所で決まる。足す・plugin を移すときは `plugins/<plugin>/skills/<name>/` に置く・`git mv` し、`scripts/sync-plugin-manifests.py` で Claude・Codex・pi・skillctrl の定義を再生成する。`tests/plugin-manifests.test.sh` が生成物の一致と、skill 名が plugin をまたいで重複しないことを検査する。skillctrl で新しい skill を入れるときは `--root <plugin>` で置き場所を選ぶ
 - cloud に載せてよいかで core / local を決める。コードと UI（デザイン・動き・3D）の汎用 skill は core に置く。手元の path・CLI・secret を前提にする skill は local。チームとのやり取りの手順は team
