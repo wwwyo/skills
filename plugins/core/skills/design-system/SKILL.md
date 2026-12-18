@@ -75,10 +75,10 @@ logomark と wordmark をセットで設計しても、同じ文字でも用途�
 
 ## コードへ渡す
 
-アプリのコードは、`elyx css` が出す style（token を `var(--elyx-<group>-<name>, <値>)` で参照する）から始める。その変数の定義は [`tools/tokens-css.py`](tools/tokens-css.py) で `design/tokens.css` に生成し、アプリの entry で読み込む。context の無い値は `:root`、context 付きの値は `[data-<axis>="<value>"]`（ダークは `[data-appearance="dark"]`）の block になるので、アプリはルート要素の属性を切り替えてテーマを変える。
+アプリのコードは、`elyx css` が出す style（token を `var(--elyx-<group>-<name>, <値>)` で参照する）から始める。その変数の定義は [`tools/tokens-css.mjs`](tools/tokens-css.mjs) で `design/tokens.css` に生成し、アプリの entry で読み込む。context の無い値は `:root`、context 付きの値は `[data-<axis>="<value>"]`（ダークは `[data-appearance="dark"]`）の block になるので、アプリはルート要素の属性を切り替えてテーマを変える。
 
 ```bash
-python3 <この skill>/tools/tokens-css.py <repo root> [--tokens design/tokens] [--out design/tokens.css] [--check]
+node <この skill>/tools/tokens-css.mjs <repo root> [--tokens design/tokens] [--out design/tokens.css] [--check]
 ```
 
 - token を変えたら再生成し、同じ commit に入れる。生成物は手で直さない（1 行目に marker があり、marker の無い同名ファイルは上書きしない）
