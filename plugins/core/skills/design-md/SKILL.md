@@ -17,8 +17,8 @@ design.md のフォーマットとその check（`tools/`）はこの skill が�
 repo root に `elyx.json` がある repo（UI のある repo は Elyx で考える。置き方は [mode の Elyx](../mode/references/elyx.md)）では、値の正本は `design/tokens/*.elyx` に移る。下のフローの役割はこう読み替える。
 
 - **design.md に書くもの**: System（方向 brief・避ける生成パターン）・Icons・Logo・Motion の方針と、値を選んだ理由。`## Tokens` の値は書かない
-- **値を書く先**: step 3 で設計した色・文字・余白・角丸は `design/tokens/*.elyx` に書く。ダークモードは `@variants` と `@context(appearance=...)`、言語は `@context(lang=...)` で持つ。書き方は `elyx man tokens`
-- **prototype と re-skin**: step 1 の案と step 4 の re-skin は Elyx の canvas で作り、`elyx render` で見せる（[mode の UI prototype](../mode/references/ui-prototype.md)）
+- **値を書く先**: step 3 で設計した色・文字・余白・角丸は `design/tokens/*.elyx` に書く。ダークモードなどの差も token の側で持つ
+- **prototype と re-skin**: step 1 の案と step 4 の re-skin は Elyx の canvas で作る（[mode の UI prototype](../mode/references/ui-prototype.md)）
 - **名前**: token の group 名を category にする（`color`・`fontFamily`・`fontSize`・`lineHeight`・`letterSpacing`・`space` か `padding`/`gap`/`margin`・`radius`・`shadow`・`ease`・`duration`）。前景と背景の組は `primary` と `primaryForeground` のように名付ける。CSS では `--color-primary` / `--color-primary-foreground` になり、check がコントラストの組として拾う
 - **CSS への出力**: token を変えたら [`tools/elyx-tokens-css.py`](tools/elyx-tokens-css.py) で `design/tokens.css` を再生成し、一緒に commit する。アプリのコードはこの CSS の変数を読む。ダークモードなどの context は `[data-appearance="dark"]` の block になる
 - **check と lint**: step 6 の check と step 7 の lint は、design.md の代わりに `design/tokens.css` を渡す（`design-md-check.py design/tokens.css`・`lint-setup.py design/tokens.css --out .`）。CI では `elyx-tokens-css.py . --check` で、`.elyx` と CSS のずれも止める

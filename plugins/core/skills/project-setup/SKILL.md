@@ -131,10 +131,8 @@ product・公開 PJ では**ロゴ・ワードマークを独立した完了項�
 UI は Elyx で考える（[mode の Elyx](../mode/references/elyx.md)）ので、UI のある product では雛形の段階で Elyx の project を置く。
 
 - CLI を repo の mise に入れる: `<skill-dir>/tools/setup.sh tools npm:@elyx-design/cli`
-- repo root に `elyx.json` を `{"files": {"include": ["design"]}}` で置き、`design/` の下に `tokens/`・`controls/`・`blocks/`・`screens/`・`flows/` を作る（空 dir は git に残らないので、各 dir の役割を 1 行で書いた `README.md` を置く）。`elyx --create` は空の dir にしか使えないので、既存の repo では使わない
-- `.gitignore` に `/elyx_deps/` を足す
+- repo root の `elyx.json` と `design/` の層を、[mode の Elyx](../mode/references/elyx.md) の置き方で作る（空 dir は git に残らないので、各 dir の役割を 1 行で書いた `README.md` を置く）
 - 画面と token の中身はここでは作らない。最初の UI の作業で、mode の Feature から design-md と UI prototype の手順で作る
-- `elyx diagnostics` が error 0 で通ることを確かめる
 
 #### e2e 初期化（ブラウザ・モバイル UI がある場合）
 
