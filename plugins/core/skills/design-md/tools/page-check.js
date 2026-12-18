@@ -4,8 +4,8 @@
  * headless Chrome がこの環境で動かないため、計測だけをブラウザ内 JS に分離し、
  * page-check.py が静的ルールと合わせて判定する。副作用は一切持たない。
  *
- * 使い方: 対象ページを開いた状態でこの全文を ego-browser の page.evaluate() に文字列で渡すか、
- * コンソール / javascript_tool に貼り、最終式（JSON.stringify(result)）の返り値を
+ * 使い方: 対象ページを開いた状態でこの全文をコンソールに貼るか、ブラウザ操作の tool の
+ * JS 評価に文字列で渡し、最終式（JSON.stringify(result)）の返り値を
  * そのままファイルへ保存して page-check.py --layout に渡す。
  */
 (function () {

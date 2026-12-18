@@ -11,7 +11,7 @@ disable-model-invocation: true
 **優先順位付きの2経路**（いずれも新規生成・1枚の編集・複数画像の合成に対応）。手順の詳細は [references/image-generation.md](references/image-generation.md)。
 
 1. **ブラウザ ChatGPT → 第一選択**（無料枠を優先。追加購入しない。key 不要）
-   - **`ego-browser` が使える session でのみ第一選択**。操作は `ego-browser` skill（ego が配る）の手順に従う。`ego-browser` が無い・ego lite に接続できないなら経路 A を試さず B へ
+   - **ブラウザを操作できる session でのみ第一選択**。ブラウザを操作できない・接続できないなら経路 A を試さず B へ
    - ログイン済みアカウントの**利用可能な無料枠**で生成する。「無料」はそのアカウントの既存契約・無料枠の範囲という意味で、**無制限・全アカウント利用可能とは断言しない**
    - 編集・合成は**参照画像を chat に添付できる場合のみ**経路 A で行う。添付できなければ B へ
    - 未ログイン・passkey/MFA が要る・利用上限に達した場合は次の経路へ fallback（認証は本人に引き継ぎ、credentials/tokens は扱わない）

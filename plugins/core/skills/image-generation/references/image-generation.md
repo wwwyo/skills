@@ -11,25 +11,22 @@
 
 ## 経路 A — ブラウザ ChatGPT（第一選択・無料枠）
 
-ego lite（`ego-browser`）の ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。無制限無料・全アカウントで利用可能とは断言しない。操作は `ego-browser` 経由で行い、別ブラウザ・隠し API・認証情報は使わない。
-
-操作の前に `ego-browser` skill（ego が配る）を読む。以下の API 名（snapshot・click・evaluate など）はその guide で確認してから使う。
+ブラウザの ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。無制限無料・全アカウントで利用可能とは断言しない。隠し API・認証情報は使わない。
 
 ### 手順
 
-1. 画像生成の task space を作り、ChatGPT を開く（ユーザーが開いている ChatGPT の page があればそれを使う。閉じない）
+1. ChatGPT を開く（ユーザーが開いている ChatGPT の tab があればそれを使う。閉じない）
 2. snapshot で要素を取り、prompt を入力する。**編集・合成の依頼なら送信前に参照画像を chat の添付 UI で添付する** — 添付できなければ経路 B へ切り替える
 3. 再度 snapshot して**送信ボタンを `click` する**。Enter キーは投稿を保証しない — **Enter だけを完了扱いしない**
-4. 生成完了を確認する: 画像件数の増加と「画像作成中」表示の消失を snapshot で再確認し、表示画像の `naturalWidth > 0` を `evaluate` で確かめる
-5. 画像を保存する。UI の download が利用可能ならそれを使う。なければ表示済み画像（alt は生成画像、src は blob URL、`naturalWidth`/`naturalHeight` が原寸）の `currentSrc`/`src` を `evaluate` で `fetch` → `blob` → `FileReader.readAsDataURL` にし、同じ script の Node 側で decode してファイルに書く（**base64 を console へ出さない**）
+4. 生成完了を確認する: 画像件数の増加と「画像作成中」表示の消失を snapshot で再確認し、表示画像の `naturalWidth > 0` をページ内の JS で確かめる
+5. 画像を保存する。UI の download が利用可能ならそれを使う。なければ表示済み画像（alt は生成画像、src は blob URL、`naturalWidth`/`naturalHeight` が原寸）の `currentSrc`/`src` をページ内の JS で `fetch` → `blob` → `FileReader.readAsDataURL` にし、その返値を会話に出さずに受け取って decode 保存する（**base64 を会話ログへ全出力しない**）
 6. 保存したファイルを view で目視確認する
 7. metadata（prompt・provider=ChatGPT・日付・生成イメージである旨）を保存する
-8. `ego-browser` skill の手順で task space を終える
 
 ### fallback・扱いの注意
 
-- **ego 側の失敗**: `ego-browser` が無い・ego lite に接続できない場合は `ego-browser` skill の install・接続の案内に従って retry する。sandbox が接続を拒否したなら権限を上げて再実行する。それでも駄目なら経路 B へ
-- **ChatGPT 側の失敗**: 未ログイン・passkey/MFA・利用上限。対話 session で本人がすぐ操作できるなら、`ego-browser` skill の手順で認証だけ本人に引き継ぐ（credentials/tokens を agent が扱わない）。非対話の実行・本人がいない・上限回復の見込みがない場合は待たずに経路 B へ fallback する
+- **ブラウザ側の失敗**: ブラウザを起動・接続できない場合は、使っているブラウザ操作の案内に従って retry する。sandbox が接続を拒否したなら権限を上げて再実行する。それでも駄目なら経路 B へ
+- **ChatGPT 側の失敗**: 未ログイン・passkey/MFA・利用上限。対話 session で本人がすぐ操作できるなら、認証だけ本人に引き継ぐ（credentials/tokens を agent が扱わない）。非対話の実行・本人がいない・上限回復の見込みがない場合は待たずに経路 B へ fallback する
 - モデル名・内部 API など未確認の事項を断言しない
 - real-place の依頼では生成イメージと現地写真を混同しない。参照画像を使う場合は利用可能なものに限定する
 

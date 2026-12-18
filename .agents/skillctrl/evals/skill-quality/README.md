@@ -107,7 +107,7 @@ result.jsonだけの削除は途中成果物が残るため拒否する。
 発火検査のidsはcase ID、タスクのidsはeval name。
 
 `probe.py <run-dir>` は確認済みfixtureコードをコピーして実行する。
-UIはpreviewをlocalのhttp serverで配信して `ego-browser` skill の手順で開き、viewport.js全文を文字列のまま `page.evaluate()` に渡す。file:// で開くとiframeの中を読めない。
+UIはpreviewをlocalのhttp serverで配信してブラウザで開き、viewport.js全文をそのページの中で評価する。file:// で開くとiframeの中を読めない。
 採点は [grader](vendor/skill-creator/grader.md) に沿い、grading.jsonを各runへ置く。
 実行時の元データは [evaluated-tasks.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/evaluated-tasks.json) に固定している。
 現在のtasks.jsonは記録時の6タスクと次の点で違うので、再実行しても同じタスク集合にはならない。未使用の発火案を削除した。hallmark の `one-button-eight-states` を外し、5タスクになった。`restructure-existing-skill-preserve-contract` の対象を skill-creator から skillctrl に替えた。prd のケースで既存の判断の置き場を既存 PRD に替えた。記録済みの結果は旧 fixture で評価したもので、書き換えない。
@@ -129,7 +129,7 @@ mise exec -- python3 .agents/skillctrl/evals/skill-quality/review.py \
   --output /tmp/skill-quality-review.html
 ```
 
-生成した `/tmp/skill-quality-review.html` は `ego-browser` skill の手順で開く。
+生成した `/tmp/skill-quality-review.html` をブラウザで開く。
 
 記録済みの run を見るときは、ec6093c から `results/tasks` を取り出して review.py に渡す。
 

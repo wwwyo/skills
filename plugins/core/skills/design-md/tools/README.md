@@ -59,7 +59,7 @@ python3 page-check.py <design.md> <page.html> [--layout <measurements.json>] [--
 使い方の流れ:
 
 1. 対象ページをブラウザで開く
-2. `page-check.js` の全文を、`ego-browser` skill の script から文字列のまま `page.evaluate()` に渡して実行する（コンソールや browser pane の `javascript_tool` でも同じ JS をそのまま使える）
+2. `page-check.js` の全文をそのページの中で実行する（コンソールでも、ブラウザ操作の tool の JS 評価に文字列で渡してもよい。どれも同じ JS をそのまま使う）
 3. 返ってきた JSON（`JSON.stringify` 済みの文字列）をファイルへ保存する
 4. `page-check.py <design.md> <page.html> --layout <json>` で判定する
 
