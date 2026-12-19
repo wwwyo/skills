@@ -35,7 +35,8 @@ when versions differ. The Rules and e2e 自体の問題 sections below still app
 | --- | --- | --- |
 | Adding e2e, writing `e2e.config.ts`, starting the app, configuring models or mobile targets | `setup` | [references/setup.md](references/setup.md) |
 | Driving the running app live, checking UI changes, taking screenshots or videos, trying locators, recording lines over `e2e mcp` | `mcp` | [references/mcp.md](references/mcp.md) |
-| Writing or fixing a test (structure, fixtures, locators, matchers, sessions, `browser`, API tests) | `writing-tests` | [references/writing-tests.md](references/writing-tests.md) |
+| Writing or fixing a test (structure, fixtures, locators, matchers, sessions, `browser`, API tests) | bundled docs | [Bundled docs](#bundled-docs): `node_modules/e2e/docs/reference/test.mdx`, `fixtures.mdx`, `reference/screen.mdx`, `reference/expect.mdx`, `api-testing.mdx` |
+| Migrating from Playwright, Cypress, etc. | bundled docs | `node_modules/e2e/docs/migrate/<runner>.mdx` |
 | Adding `agent.*` steps, picking models, tuning cost/budgets, replay cache | `agent` | [references/agent.md](references/agent.md) |
 | Running tests, CLI flags, CI, reporters, `report.json`, exit codes | `running` | [references/running.md](references/running.md) |
 | Fixing a failed run, error codes, rerunning fast, `--headed`, `--debug`, `--ai-trace`, reporting e2e bugs | `debugging` | [references/debugging.md](references/debugging.md) |
@@ -48,6 +49,24 @@ ships in the installed package at `node_modules/e2e/docs/reference/cli.mdx`
 and is online at https://e2e.com/docs/reference/cli. Read the page only when
 you need an option, matcher, or flag the reference does not show. Complete
 examples live at https://github.com/e2e-inc/e2e/tree/main/examples.
+
+## Bundled docs
+
+Never guess e2e APIs, config keys, or CLI flags from memory. Full, version-matched documentation ships inside `node_modules/e2e/docs/` (types in `node_modules/e2e/dist/`, CLI help via `mise x -- e2e --help`, online at https://e2e.com/docs when e2e is not installed yet). Read only the smallest relevant page before writing code:
+
+| Task | Read in `node_modules/e2e/docs/` |
+| --- | --- |
+| Install, config, targets, services, models | `quickstart.mdx`, `reference/config.mdx`, `models.mdx`, `services.mdx` |
+| Test structure, hooks, fixtures, auth sessions | `reference/test.mdx`, `fixtures.mdx`, `authentication.mdx` |
+| Local and hosted mobile sessions, device support and cleanup | `mobile.mdx`, `reference/mobile.mdx` |
+| Locators, actions, assertions, context, multi-user, API tests | `reference/screen.mdx`, `reference/expect.mdx`, `reference/context.mdx`, `reference/request.mdx`, `api-testing.mdx` |
+| Agent steps, budgets, replay cache, executors | `agent-steps.mdx`, `reference/agent.mdx`, `cache.mdx`, `agents.mdx` |
+| Standalone core (`@e2e-dev/core`) | `core.mdx`, `reference/core.mdx` |
+| CLI flags, CI, reporters | `reference/cli.mdx`, `ci.mdx`, `reference/reporters.mdx` |
+| Filter tests by a pull request diff or a JSON selection | `filters.mdx`, `reference/cli.mdx`, `reference/runner.mdx` |
+| Debugging failures & error codes | `debugging.mdx`, `reference/errors.mdx` |
+| Migrating from Playwright, Cypress, etc. | `migrate/<runner>.mdx` (e.g. `migrate/playwright.mdx`, `migrate/cypress.mdx`) |
+| Live MCP sessions, explore, engines | `reference/mcp.mdx`, `explore.mdx`, `web.mdx`, `reference/web.mdx`, `mobile.mdx`, `reference/mobile.mdx`, `desktop.mdx`, `electron.mdx` |
 
 ## この環境の既定
 
@@ -76,11 +95,12 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
    existing tests, fixtures, helpers, and page objects under `tests/`. Reuse
    existing fixtures, helpers, and locators instead of duplicating setup. If
    e2e is not installed and the user asked for it, read `setup`.
-2. Read the one matching reference (`writing-tests`: always read "A complete
-   file", "Structure", "Cases", and "Review" first, then only the API sections
-   you need; `mcp` when driving live, writing steps as you walk and preferring
-   `run_code`; `agent` when adding `agent.*` steps).
-3. Shape each file per `writing-tests` ("Structure"): one top-level `describe`
+2. Read the one matching reference (for writing tests, read the smallest
+   relevant pages under `node_modules/e2e/docs/` — `reference/test.mdx`,
+   `fixtures.mdx`, and the specific API pages; `mcp` when driving live, writing
+   steps as you walk and preferring `run_code`; `agent` when adding `agent.*`
+   steps).
+3. Shape each file per the bundled test docs (`reference/test.mdx`): one top-level `describe`
    per feature, one behavior and one goal per test, arrange -> act -> assert
    with every `expect` and `agent.assert` at the end. When `e2e.config.ts`
    configures a model or executor on `agents.default` (or on a named
@@ -128,6 +148,9 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
 
 - **No unsolicited setup:** ask before adding e2e if not requested, naming any
   existing framework.
+- **Open the app first:** nothing launches automatically. Start every UI test
+  with `await app.open()` (or `await screen.navigate('/path')`). Any `screen.*`
+  call before that fails with `APP_NOT_OPEN`.
 - **CLI and config:** run the installed CLI through mise; inside an app prefer
   `mise x -- pnpm exec e2e ...` (use that repo's package manager), prefixed
   with `E2E_TELEMETRY_DISABLED=1` until the environment setting is active.
@@ -158,8 +181,7 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
   tests across shared state or branch on `isVisible()`/`count()` without a
   wait.
 - **List mutations:** add two items, act on the second item shown (never the
-  first), and check the first is unchanged (topic `writing-tests`, "Act on the
-  second item shown").
+  first), and check the first is unchanged.
 - **Agent flows and replay:** when `agents.default` (or a selected
   `agents.<name>`) configures a model or executor, default to `agent.act` for
   UI actions (data in `params`, `unique()` for run-unique values) and end with
@@ -170,6 +192,7 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
   `agent.act` when a later step needs a known screen state, risks
   `maxSteps`/`maxModelCalls` budgets, or needs a middle step boundary (topic
   `agent`).
+- **Migrating an existing suite:** read `node_modules/e2e/docs/migrate/<runner>.mdx` first, keep the old runner installed and green alongside e2e, port one slice at a time, and prove both suites pass.
 - **Reuse existing code:** extend or import existing `tests/`, fixtures,
   helpers, and page objects instead of duplicating setup or locators.
 - **MCP sessions:** in a directory without a config, `open_session {engine:
@@ -182,3 +205,62 @@ PRD criterion とテストの対応を残し、出荷判断では未確認の cr
 
 コマンド・API・docs の問題はローカルの証跡とともにユーザーに報告する。
 `e2e feedback` などで開発元へ自動送信しない。
+
+## Choose test cases
+
+Before writing tests, list the cases each requirement needs. Give each behavior its own test and setup.
+
+- **Inputs:** try each allowed limit and the first value outside it. Where relevant, try empty, whitespace-only, zero, negative and fractional values.
+- **Uniqueness:** try a duplicate of a record the test just created, even if the app also has seeded records.
+- **Row actions:** repeat each action with each filter, search or sort active. Hide or move an earlier row, act on the second visible row and check which records changed. For filters, also cover groups where all, some or no rows match.
+- **Totals:** use at least three counted items with different values and one excluded item. Check the exact result.
+- **Rejections:** check the error and that the protected state stayed unchanged. In a separate test, retry with valid input immediately after rejection and verify success.
+- **State changes:** test the reverse action from its own starting state. Reload to check persistence. After sign-out, revisit a protected page.
+- **Fixed sets:** check the full set and exercise each member that has its own behavior.
+
+Before finishing, match each planned case to an assertion that would fail if the app broke that behavior.
+
+## Example
+
+```ts
+import { test as base } from '@e2e-dev/web';
+import { credentials, describe, expect, unique } from 'e2e';
+
+const test = base.extend<{ signedIn: { runId: string } }>({
+  signedIn: async ({ app, context, request, screen }, use) => {
+    const runId = String(Date.now());
+    await app.open();
+    await screen.getByLabel('Email').fill(credentials.user('demo').username);
+    await screen.getByLabel('Password').fill(credentials.user('demo').password);
+    await screen.getByRole('button', 'Sign in').tap();
+    await screen.getByRole('heading', 'Tasks').waitFor();
+    try {
+      await use({ runId });
+    } finally {
+      const cookie = (await context.cookies('/api/tasks')).map((c) => `${c.name}=${c.value}`).join('; ');
+      const cleaned = await request.delete(`/api/tasks?prefix=${runId}`, {
+        ...(cookie ? { headers: { cookie } } : {}),
+        redirect: 'manual',
+      });
+      expect(cleaned).toBeOK();
+    }
+  },
+});
+
+describe('Tasks', () => {
+  test('deletes the second task without affecting the first', async ({ signedIn, agent, screen }) => {
+    const first = `${signedIn.runId} First task`;
+    const second = `${signedIn.runId} Second task`;
+
+    await agent.act('Add two tasks named {first} and {second}', {
+      params: { first: unique(first), second: unique(second) },
+    });
+    await screen.getByText(second).waitFor();
+
+    await agent.act('Delete the task named {title}', { params: { title: unique(second) } });
+
+    await expect(screen.getByText(second)).toBeHidden();
+    await expect(screen.getByText(first)).toBeVisible();
+  });
+});
+```
