@@ -1,21 +1,21 @@
 {
   "skills": {
     "animate": {
-      "computedHash": "45d46880a59a3fa4182a4e7e3ed1dfa876800ae19112bb6b8939aeccf7952214",
+      "computedHash": "eb836e20cbbb52fb110198b2d815e991d3974749d544a3955ad2051266cba36b",
       "skillPath": "skills/animate/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "animation-performance": {
-      "computedHash": "b0e2abc46f42bb0191e44cc3db827fc98ac667466808e037a063f2a78d6f4859",
+      "computedHash": "7290b9ceb12cf987299f9e3b870d3044c5dfd82fbca4c014c5ab179c3df09be5",
       "skillPath": "skills/animation-performance/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "apple-design": {
-      "computedHash": "58face1f01cda9452ec5e77df4d85971aa97a826cff07edc47d6281869de5419",
+      "computedHash": "e44c120897bbdfb75f1625b93a59a439472c3b71afbd06a57dac1233a6e30b4d",
       "skillPath": "skills/apple-design/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -43,21 +43,21 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "break-ui": {
-      "computedHash": "47e87aba0aab7b277a648871c3b76e0da1631d50c45e3156f2eb0edc734ce114",
+      "computedHash": "20d5c4a53d3c29bca37e78c3cc56380fb59565e5552bfe746edb146d6b4f83a3",
       "skillPath": "skills/break-ui/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "choreograph": {
-      "computedHash": "d4095a177b0115d54618d47c04a1e1a5ba616f7a873475f98e4152b8a3962ea6",
+      "computedHash": "256a0d3cd3468585b34a0fd63a625f9d7a9be1e3c6b5a325f84c9eac63796139",
       "skillPath": "skills/choreograph/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "cloudflare": {
-      "computedHash": "d860bd6cc3828b3ae88766d23fd8b551d5ce83eaa4de1bfcbca27ca938eca8d1",
+      "computedHash": "49224e4e2b127f61b159b7a6fcdbbb928058183005da17644ea610ad71c2c15a",
       "skillPath": "skills/cloudflare/SKILL.md",
       "source": "cloudflare/skills",
       "sourceType": "github",
@@ -93,14 +93,14 @@
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
     "e2e": {
-      "computedHash": "4b75d5226df7204f6687a43d7befa5103721f33f46da6843e0da908b9c354988",
+      "computedHash": "98ff266c649a552ffe8991eb26d433566b5c38ec83283bd4af79bcaa2684a7d7",
       "skillPath": "skills/e2e/SKILL.md",
       "source": "tester-army/e2e",
       "sourceType": "github",
       "sourceUrl": "https://github.com/tester-army/e2e.git"
     },
     "emil-design-eng": {
-      "computedHash": "eb78ae469272ca40549cd6eb2dadc4f29bc45a1e9fd60d7c17a2d6825d265fc1",
+      "computedHash": "43248a2940206f1b9a2074b0416539a1f53b42943647d383d060f02dc799b5dd",
       "skillPath": "skills/emil-design-eng/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -114,14 +114,14 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "find-animation-opportunities": {
-      "computedHash": "ddcc26823a6352cd995efc531c84b89511148204451e02e6e662d03a58b030fe",
+      "computedHash": "8162dda54b3dfef95244c130ceef9bf2ddb0aab0aeeca620d4e6b18cb0f87a97",
       "skillPath": "skills/find-animation-opportunities/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "gestures": {
-      "computedHash": "c06b015e3c4f6cae615ec1d73c017404584cb6f4f14c1c35afb8eccc06df7f9f",
+      "computedHash": "d42c1d54c56abaf8c1d99335c5e2c68303915894598608eb6ca74fb8fa91b8e3",
       "skillPath": "skills/gestures/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -143,7 +143,7 @@
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
     "improve-animations": {
-      "computedHash": "24554031ea5e3685bcefaaff99ff1053d66b103584a90fdaec23585ef400d2b1",
+      "computedHash": "98aea687d8c6f2eca0083dbed44d775facbcbe433785876d86352c18f6664163",
       "skillPath": "skills/improve-animations/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -171,7 +171,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "mobile-native": {
-      "computedHash": "79f5c2ea4d77bcd0fe7116c9ca66bb5f270ca9dff022a5e2d334953b5dff93eb",
+      "computedHash": "9d8d07aaacf5c5dc0b3a2a5c3be393df001b3033aa274058bf7312a808513210",
       "skillPath": "skills/mobile-native/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -185,7 +185,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "pick-ui-library": {
-      "computedHash": "5e4faa75ac5a8c868cb2982f6f16f98e3d00799b2431f316719742e728e07e14",
+      "computedHash": "0ceb444bb5b30ffb8eb4d080134bbfc898c9c155e0fba0e4198a36bbf468d346",
       "skillPath": "skills/pick-ui-library/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -360,14 +360,14 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "remove-animations": {
-      "computedHash": "e517e94523471261e275111a0e62c478820341a75812816330b82101bd6a32c3",
+      "computedHash": "2d5be5df7b136e2f2a9fef5efeddd1647f67fb011407ac57c276a93a68977c3c",
       "skillPath": "skills/remove-animations/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "review-animations": {
-      "computedHash": "2c761adda531a253a8263c172f96dcd5690b672d1d5e5bcae4690f2697081311",
+      "computedHash": "6a54582e52a21dce84fc011706476dcd7866e355ed3f896f3f843a0ec0244aaf",
       "skillPath": "skills/review-animations/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -507,7 +507,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "unslop": {
-      "computedHash": "2fc399b7306943b82875984025326d3c02130588fab7ee1c3e3997ccc98c1e14",
+      "computedHash": "a049f4f167ff2d8108ce50c4cb067b002855755ef0f3e2c76ae5424c0bd0b317",
       "skillPath": "skills/unslop/SKILL.md",
       "source": "heydamir/unslop",
       "sourceType": "github",

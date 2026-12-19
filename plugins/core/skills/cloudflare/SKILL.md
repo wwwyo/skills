@@ -7,15 +7,15 @@ description: Discover and choose Cloudflare products for apps, APIs, AI agents, 
 
 Help agents discover what they can build with Cloudflare and choose the products that fit. Start with the user's goal, recommend relevant Cloudflare products, then load the product-specific skills or references needed to implement the solution.
 
-Default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) for new Workers and supported Vite-based apps. Preserve existing toolchains during unrelated changes.
+Default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/index.md) for new Workers and supported Vite-based apps. For new JavaScript and TypeScript Workers, use [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) for linting. Preserve existing toolchains during unrelated changes.
 
 ## Choose the CLI
 
-Use the Cloudflare CLI (`cf`) unless the project already uses Wrangler or the user asks for Wrangler.
+Cloudflare CLI (`cf`) 1.0 is generally available and is the recommended default CLI for all Cloudflare projects, both new and existing.
 
-- **The project has `wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`, and no `cloudflare.config.ts`:** use Wrangler for development and deployment, and load the `wrangler` skill. `cf` resource commands work alongside it. Run `cf migrate` only when the user asks.
-- **Every other project, including a new project or one with no Cloudflare configuration:** use `cf`. Load the `cf-cli` skill if it is installed; otherwise follow [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/index.md). Do not install Wrangler or create a Wrangler configuration file.
-- **A new web-framework project:** follow the `frameworks-on-cloudflare` skill. The `cf` docs do not yet cover creating framework projects, so it uses each framework's Workers guide.
+- **All new projects, projects with `cloudflare.config.ts`, and projects with no Cloudflare configuration:** use `cf` 1.0. Load the `cf-cli` skill if it is installed; otherwise follow [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/index.md). Do not install Wrangler or create a Wrangler configuration file.
+- **Existing projects with `wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`, and no `cloudflare.config.ts`:** keep using Wrangler for development and deployment and load the `wrangler` skill; `cf` resource commands work alongside it. If the user wants to migrate, `cf migrate` moves the project to `cf` 1.0 — typed `cloudflare.config.ts` with inferred binding types, one CLI for all of Cloudflare, Vite + Rolldown builds (while keeping Wrangler's `esbuild` bundler if the project does not use Vite), and Build Output v1 (`--prebuilt`) for faster CI; see [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/index.md). Run `cf migrate` only with user approval.
+- **A new web-framework project:** follow the `frameworks-on-cloudflare` skill. Where a framework's Workers guide still scaffolds with Wrangler, mention `cf migrate` as an option if the user wants to move it to `cf` 1.0.
 
 For projects with a Wrangler configuration but no `cloudflare.config.ts`, keep using Wrangler for development, builds, and deployments. Do not migrate a project merely to use `cf`. Use `cf` for those workflows once the project is migrated.
 
