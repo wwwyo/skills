@@ -93,7 +93,7 @@ PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai 
 ### 3. 必要な情報を集める
 
 会話・対象 repo・資料から必要な情報を集める。
-決まっていないことがあれば [grill-with-docs](../grill-with-docs/SKILL.md) で聞く。
+決まっていないことがあれば [grilling](../grilling/SKILL.md) で聞く。
 材料が揃っている場合や軽微な修正では、ヒアリングを追加しない。
 
 ### 4. ドキュメント化する

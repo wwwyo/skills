@@ -2,7 +2,7 @@
 
 何を作るかを決め、オーナーと合意する。決める範囲は、作る理由・要件・画面と流れ・手触り・言葉の意味である。
 
-1. **今の状態を調べる。** 依頼、home repo の GitHub Issue、AGENTS.md の Story、feature map（アプリの repo にある、今の要件と動かし方の文書）、動いているアプリを見る。home repo が無ければ、対象の repo を home repo として扱う。
+1. **今の状態を調べる。** 依頼、home repo の GitHub Issue、AGENTS.md の Story と Glossary、feature map（アプリの repo にある、今の要件と動かし方の文書）、動いているアプリを見る。home repo が無ければ、対象の repo を home repo として扱う。
 2. **home repo に GitHub Issue を作成する。** 1 つの機能につき 1 件にする。
    - 本文に、作る理由と作業中の branch を書く。ラベル `draft` を付ける
    - 同じ機能の Issue が既にあれば、それを使う。合意した要件を変える時は、ラベルを `draft` に戻す
@@ -16,7 +16,7 @@
    | 実装している | open | `in progress` |
    | リリースした | close | 無し |
 
-3. **曖昧な点を質問で決める。** [grill-with-docs](../../grill-with-docs/SKILL.md) を使い、答えが 1 通りに決まるまで聞く。
+3. **曖昧な点を質問で決める。** [grilling](../../grilling/SKILL.md) を使い、答えが 1 通りに決まるまで聞く。
    - 誰の何のために作るか、どこまで作るか、要件どうしが両立しない時にどちらを優先するかを聞く
    - 質問ごとに、推しの答えを添える
    - 依頼・repo・動いているアプリから分かることは、自分で調べる
@@ -24,7 +24,7 @@
 4. **要件を書く。** 書く項目は [PRD ガイドライン](../../document/references/prd.md) の「書く範囲」と「内容」に従う。
    - **Problem と Goals**: 誰が、どんな時に、何に困っているかを書く。作った後に、その人の何が変わるかも書く
    - **Acceptance Criteria**: 1 つの要件を 1 文で書く。出来た物を動かして「満たす」か「満たさない」かを判定できる文にする
-   - **Glossary**: 手順 3 で決まった用語と意味を書く
+   - **Glossary**: AGENTS.md の Glossary にある用語を使う。そこに無い用語だけ、意味を書く
 
    | 判定できない | 判定できる |
    | --- | --- |
