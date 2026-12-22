@@ -21,8 +21,8 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 ## Words
 
 - **Feature**: one folder in `screens/`. Requirements belong to a feature
-- **Flow**: one path through a feature, starting from a situation of its own (`flow` in `flow.js`)
-- **Choice**: a point where a flow could go more than one way, with options A, B, C
+- **Flow**: screens in order, starting from a situation of its own (`flow` in `flow.js`). Every flow is part of the feature
+- **Alternative flow**: a flow A, B or C nested under a screen of another flow (`choices` in `flow.js`). Only one of them will be built. When it ends, the outer flow goes on
 - **Screen**: one state along a flow (one of the `nodes` in `flow.js`)
 
 ## What the viewer sees
@@ -37,6 +37,6 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 
 - `docs`: requirements and documents
 - `screen`: screens and components
-- `flow`: screens, steps and choices
+- `flow`: flows, screens, steps and alternatives
 - `project`: proto.js, conditions and tokens
 - `refs`: how to point at screens and elements

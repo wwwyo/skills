@@ -15,7 +15,7 @@ This page explains what proto is made of and what it can do. When to use it, in 
 - **One source for words, flow and screens.** A requirement, the screens that meet it and the steps between them are connected by name, so the diagram and the checks are drawn from the files and not maintained by hand
 - **Screens are real.** Each one is a working element that can be pressed and typed in, not a picture. The same element draws every state, so moving from one to the next can be tried as it would feel
 - **A screen is a state.** Loading, empty, failed and long content are screens in a flow like any other
-- **Alternatives sit side by side.** Options for the same step are shown together and can be switched on the spot. The decided one is recorded in the files
+- **Alternatives sit side by side.** The flows a step could take are shown together and can be switched on the spot. The decided one is recorded in the files
 - **Everything can be pointed at.** Features, screens, options, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
 - **Self-contained.** Nothing outside the folder is read, and the HTML loads nothing from outside
 
@@ -27,10 +27,18 @@ What the prototype says, from large to small:
 | --- | --- |
 | App | The whole prototype: name, icon, screen sizes, conditions such as the theme |
 | Feature | One thing people can do with the app. One folder, with its own requirements |
-| Flow | One path through a feature, starting from a situation of its own |
-| Choice | A point in a flow that could go more than one way: options A, B, C |
-| Screen | One state along a flow |
+| Flow | Screens in order. There are two kinds, below |
+| Screen | One state along a flow. It can hold alternative flows |
 | Element | A part of a screen, which can carry requirements and rules |
+
+The two kinds of flow mean different things to whoever builds the product:
+
+| Kind | Starts from | Means |
+| --- | --- | --- |
+| Flow | A situation of its own | All of them are part of the feature |
+| Alternative flow (A, B, C) | A screen of another flow, and is nested under it | Only one of them will be. When it ends, the outer flow goes on |
+
+One decision can change several screens. The alternatives then share a name (`choices` in `flow.js`), and switch together.
 
 What it is written in:
 
@@ -40,7 +48,7 @@ What it is written in:
 | `tokens/` | Colors, type and spacing, for every screen | `man project` |
 | `components/`, `images/` | Parts and images shared by screens | `man screen` |
 | `screens/<id>/*.md` | Requirements and any other documents | `man docs` |
-| `screens/<id>/flow.js` | Screens, the steps between them, choices | `man flow` |
+| `screens/<id>/flow.js` | Flows, their screens and the steps between them, alternatives | `man flow` |
 | `screens/<id>/screen.js` | The Lit element that draws every state | `man screen` |
 
 ## The CLI
@@ -51,7 +59,7 @@ What it is written in:
 | --- | --- |
 | `man [topic]` | The manual. The syntax of each file is only here |
 | `create app`, `create feature <id>` | Writes the starting files of a prototype or a feature |
-| `tree` | Features, requirements, flows, choices and screens, with their refs |
+| `tree` | Features, requirements, flows and screens, with their refs |
 | `render <ref>` | A PNG of a flow, a screen or an element, under any choice and condition |
 | `diagnostics` | Performs every step under each choice and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, requirements and screens that do not match, and options that look the same |
 | `serve` | A local URL that follows file changes and saves comments in the project |
