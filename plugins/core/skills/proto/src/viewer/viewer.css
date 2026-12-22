@@ -87,9 +87,11 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 @media (hover: none) { button.mark .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
-.list li button { display: flex; align-items: flex-start; gap: 7px; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
-.list li .icon { margin-top: 1.5px; }
-@media (hover: hover) { .list li button:hover { background: var(--proto-hover); color: var(--proto-ink); } }
+.list ul ul { margin: 0 0 4px; }
+.list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; word-break: auto-phrase; }
+.list .mark + .go { padding-left: 0; }
+.list .go .icon { margin-top: 1.5px; }
+@media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -324,7 +326,7 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
   #panel { inset: var(--proto-away) var(--proto-away) auto; width: auto; max-height: min(76dvh, 640px); }
   [data-slot="resizable-handle"] { display: none; }
   .list a { padding-block: 11px; }
-  .list li button { padding-block: 10px; }
+  .list .go { padding-block: 10px; }
   [data-slot="tree-label"] { height: 38px; }
   [data-slot="tabs-tab"] { min-height: 36px; }
   .menu label { min-height: 40px; }

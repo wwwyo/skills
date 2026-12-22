@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: fc4f7014a448910c3654c30fe68d7f97a6468f40b92e9ddf3747e3b44273909b
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 3ed9a6ae53fcfed14ecd1eb6aef1f7053642c5da4267d33385062a9539d47de0
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";

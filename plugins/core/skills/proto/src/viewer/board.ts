@@ -107,6 +107,11 @@ export class Board {
     const { x, y } = this.#start();
     this.camera.glide({ x, y: y - (top - this.#world.getBoundingClientRect().top) });
   }
+  /** その画面を真ん中に出す。案で違う画面なら、選んでいる案の物 */
+  screen(id: string) {
+    const frame = this.frames.find((f) => f.node.id === id && f.condition.chosen === f.model.condition.chosen);
+    if (frame) this.reveal(frame.shot, true);
+  }
   /** 全体を入れる */
   whole() {
     const { left, width, height } = this.room();

@@ -7,7 +7,7 @@ import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
-import type { Doc, Model, View } from "./types.ts";
+import type { Doc, Model, Node, View } from "./types.ts";
 import { icon, type IconName } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
@@ -27,6 +27,11 @@ const branchOf = (paths: string[], at = ""): Branch[] => {
 };
 const tree = branchOf(Object.keys(FILES).sort());
 const folders = (branches: Branch[]): string[] => branches.flatMap(({ path, children }) => (children ? [path, ...folders(children)] : []));
+/** 流れの画面を、図をたどる順に */
+function* lineOf(n: Node): Generator<Node> {
+  yield n;
+  for (const next of n.children) yield* lineOf(next);
+}
 /** 種類ごとのファイルのアイコン */
 const kindOf = (name: string): IconName => {
   const end = name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -309,13 +314,13 @@ export class ProtoApp extends LitElement {
   }
   #list() {
     // 行は図を替えるだけにし、パネルの中身は、隣のボタンを押した時だけ要件に替える
-    return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F, flows }) => {
+    return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map((usual) => {
+      const { id, F } = usual;
       const here = id === this.model?.id;
-      const named = flows.some((f) => f.title);
-      const shut = this.shut.includes(id);
-      return html`<div class="row ${here ? "here" : ""}">${named
-        ? html`<button type="button" class="mark" aria-label="Flows: ${F.title}" aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== id) : [...this.shut, id]; }}>${icon("feature")}${icon("next")}</button>`
-        : html`<span class="mark">${icon("feature")}</span>`}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
+      // 図に出ている機能では、選んでいる案の画面を並べる
+      const model = here && this.model ? this.model : usual;
+      const { flows } = model;
+      return html`<div class="row ${here ? "here" : ""}">${this.#fold(id, `${flows.some((f) => f.title) ? "Flows" : "Screens"}: ${F.title}`, "feature")}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         // いま図に出ている機能なら、図はそのままにする
         if (here && !this.file && !this.playing) e.preventDefault();
@@ -323,20 +328,30 @@ export class ProtoApp extends LitElement {
       }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
         this.pane = "spec";
         if (!here) location.hash = id;
-      }, side: "right" }) : nothing}</div>${named && !shut ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
-        ? html`<li><button type="button" @click=${() => this.#flow(id, nth)}>${icon("flow")}<span>${title}</span></button></li>` : nothing)}</ul>` : nothing}`;
+      }, side: "right" }) : nothing}</div>${this.shut.includes(id) ? nothing : html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
+        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}>${icon("screen")}<span>${n.as || n.id}</span></button></li>`);
+        // 名前の無い流れは、画面をそのまま機能の下に並べる
+        if (!title) return screens;
+        const key = `${id}/${first.id}`;
+        return html`<li><div class="row">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}>${title}</button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
+      })}</ul>`}`;
     })}</nav>`;
   }
-  /** その機能の図の、nth 番目の場面へ動かす */
-  async #flow(id: string, nth: number) {
+  /** 行の先頭のアイコン。押すと、その下を畳む */
+  #fold(key: string, label: string, name: IconName) {
+    const shut = this.shut.includes(key);
+    return html`<button type="button" class="mark" aria-label=${label} aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== key) : [...this.shut, key]; }}>${icon(name)}${icon("next")}</button>`;
+  }
+  /** その機能の図を出してから、見せたい所へ動かす */
+  async #visit({ id, condition }: Model, to: () => void) {
     if (narrow()) this.folded = true;
     if (this.model?.id !== id || this.file || this.playing) {
-      history.pushState(null, "", `#${id}`);
+      history.pushState(null, "", `#${id}${condition.chosen && `?${condition.chosen}`}`);
       await this.route();
     }
     await this.updateComplete;
     await this.board.drawn();
-    if (this.model?.id === id) this.board.flow(nth);
+    if (this.model?.id === id) to();
   }
   #spec({ F }: Model) {
     const [only] = F.docs;
