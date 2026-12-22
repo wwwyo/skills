@@ -18,7 +18,7 @@ customElements.define("screen-strike", class extends LitElement {
 
 ## Rules
 
-- Draw every state in `render()` from properties alone. Do not split elements by screen or choice; branch on the values
+- Draw every state in `render()` from properties alone. Do not split elements by screen or alternative; branch on the values
 - List every property in `static properties`. Do not give initial values; they come from `state` in `flow.js`
 - Do not change arrays and objects in place. Assign a new value, or the screen is not redrawn
 - Put styles in `static styles`. The values in `tokens/` and `components/*.css` are already included

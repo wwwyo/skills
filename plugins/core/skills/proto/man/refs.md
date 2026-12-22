@@ -4,7 +4,7 @@
 | --- | --- |
 | `strike` | The flow of a feature |
 | `strike/struck` | A screen. When a node has several screens, the second is `strike/struck/2` |
-| `strike/struck?undo=B` | A screen of another choice |
+| `strike/struck?undo=B` | A screen of another alternative |
 | `strike/struck?undo=B&theme=dark` | The same with another condition |
 | `strike/struck #restore` | An element in a screen |
 | `strike/struck #restore::doc` | The text next to an element: `::doc` for its `data-doc`, `::<item>` for a requirement. `render` shows the element |

@@ -40,14 +40,14 @@ Leave it out for things that happen outside the screen, such as a network result
 
 ## choices
 
-Alternative flows: ways a step could go, of which one will be built. Optional. Each has a letter and a name, and holds the screens it takes at that step; then the outer flow goes on. The first is the recommended one. One choice can be used on several screens, which then switch together. The picked option is set on the property of the same name (`this.undo` above).
+Alternative flows: ways a step could go, of which one will be built. Optional. Each has a letter and a name, and holds the screens it takes at that step; then the outer flow goes on. The first is the recommended one. One choice can be used on several screens, which then switch together. The picked one is set on the property of the same name (`this.undo` above).
 
 - Override only what differs with `"undo=C": {…}`
-- Use an array when an option takes several screens. Use `null` for a screen the option does not have
-- Screens that differ by option are stacked in one frame. The frame is headed by `as`, each row by the name of the option
+- Use an array when an alternative takes several screens. Use `null` for a screen the alternative does not have
+- Screens that differ by alternative are stacked in one frame. The frame is headed by `as`, each row by the name of the alternative
 - A following `from: "struck"` connects to the last of them, `from: "struck/1"` to the first
 
-`agreed`, next to `choices`, records the decided option. It becomes the usual one, and `brief` describes only that one.
+`agreed`, next to `choices`, records the decided one. It becomes the usual one, and `brief` describes only that one.
 
 ```js
 agreed: { undo: "A" },

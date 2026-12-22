@@ -16,7 +16,7 @@ This page explains what proto is made of and what it can do. When to use it, in 
 - **Screens are real.** Each one is a working element that can be pressed and typed in, not a picture. The same element draws every state, so moving from one to the next can be tried as it would feel
 - **A screen is a state.** Loading, empty, failed and long content are screens in a flow like any other
 - **Alternatives sit side by side.** The flows a step could take are shown together and can be switched on the spot. The decided one is recorded in the files
-- **Everything can be pointed at.** Features, screens, options, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
+- **Everything can be pointed at.** Features, screens, alternatives, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
 - **Self-contained.** Nothing outside the folder is read, and the HTML loads nothing from outside
 
 ## Layers
@@ -60,14 +60,14 @@ What it is written in:
 | `man [topic]` | The manual. The syntax of each file is only here |
 | `create app`, `create feature <id>` | Writes the starting files of a prototype or a feature |
 | `tree` | Features, requirements, flows and screens, with their refs |
-| `render <ref>` | A PNG of a flow, a screen or an element, under any choice and condition |
-| `diagnostics` | Performs every step under each choice and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, requirements and screens that do not match, and options that look the same |
+| `render <ref>` | A PNG of a flow, a screen or an element, for any alternative and condition |
+| `diagnostics` | Performs every step for each alternative and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, requirements and screens that do not match, and alternatives that look the same |
 | `serve` | A local URL that follows file changes and saves comments in the project |
 | `comments`, `comments reply`, `comments done` | Reads, answers and resolves those comments |
 | `build` | One HTML file |
-| `brief <id>` | What is needed to build and check a feature, from the current files and the agreed choices |
+| `brief <id>` | What is needed to build and check a feature, from the current files and the agreed alternatives |
 
-[assets/sample/](assets/sample/) is a complete prototype: `strike` has choices, `offline` has none.
+[assets/sample/](assets/sample/) is a complete prototype: `strike` has alternative flows, `offline` has none.
 
 ## Viewing and comments
 
@@ -85,4 +85,4 @@ The anchor of a comment on a screen can be passed to `render` as it is.
 
 ## What it is not
 
-The code in `screen.js` is a stand-in, not product code. What a prototype settles is in its requirements, its `data-doc` rules and its agreed choices; `brief` collects them.
+The code in `screen.js` is a stand-in, not product code. What a prototype settles is in its requirements, its `data-doc` rules and its agreed alternatives; `brief` collects them.
