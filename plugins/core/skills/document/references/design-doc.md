@@ -21,7 +21,7 @@ Google の書籍では、各チームが承認したテンプレートを使う�
 - **Summary**: 解決する問題、提案する方針、レビューで決めたいことを短く書く。
 - **Goals / Non-Goals**: 達成したい結果と、今回の対象範囲を定める。
 - **Background**: 現状、制約、設計に必要な前提を示す。関連する PRD や既存設計はリンクする。
-- **Design**: 全体像と主要な設計判断を説明する。関係が複雑なら図を添え、必要な API・データの契約を TS 風の擬似コードで示す。集約・型・表・API を決める設計では、[domain-modeling](../../domain-modeling/SKILL.md#visualize-the-model) の tool で、擬似コードとその図を Design 節の中に入れる。
+- **Design**: 全体像と主要な設計判断を説明する。関係が複雑なら図を添え、必要な API・データの契約を TS 風の擬似コードで示す。ドメインモデル（概念・関係・境界・ルール）は [domain-modeling](../../domain-modeling/SKILL.md) に従って Design 節に書く。集約・型・表・API を決める時は、その [tool](../../domain-modeling/SKILL.md#visualize-the-model) で擬似コードと図を作り、同じ節に入れる。
 - **Alternatives Considered**: 現状維持も含め、現実的な代替案と採否の理由を比較する。
 - **Cross-Cutting Concerns**: 関係する懸念と対策を示す。対象外と判断したものには、その理由を書く。
 
