@@ -6,6 +6,8 @@
   --quiet: light-dark(#5c5c61, #a5a5ab);
   --line: light-dark(#dcdcdc, #45454b);
   --mark: light-dark(#0b57d0, #8ab4ff);
+  --ring: #e5262b;
+  --ring-width: 2px;
   --float: 0 0 0 .5px rgb(0 0 0 / .12), 0 6px 24px rgb(0 0 0 / .1);
   --edge: 12px;
   --side: 312px;
@@ -22,7 +24,7 @@ a, button { color: inherit; font: inherit; }
 a { text-decoration: none; }
 button { cursor: pointer; }
 em { margin-left: 8px; color: var(--mark); font-size: 13px; font-style: normal; font-weight: 700; }
-:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tag { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--ink); color: var(--ground); font-size: 13px; line-height: 1; }
 
 /* 図は画面いっぱい。パネルと道具は、その上に浮く */
@@ -78,18 +80,21 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .grid { position: relative; display: grid; justify-items: end; grid-auto-columns: max-content; justify-content: start; gap: 0 var(--gap); width: max-content; padding: 12px 0; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .edge { fill: none; stroke: var(--mark); stroke-width: 1.5; }
-.edge.other { stroke-dasharray: 5 5; }
+.other .edge { stroke-dasharray: 5 5; }
 .head { fill: var(--mark); stroke: none; }
+.reach { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
+.lit .edge { stroke: var(--ring); stroke-width: 2.5; }
+.lit .head { fill: var(--ring); }
 .node { display: grid; grid-template-rows: subgrid; justify-items: end; }
 .cause { display: flex; align-self: end; gap: 0 5px; min-height: 24px; width: calc(var(--w) * var(--k)); padding-bottom: 6px; color: var(--mark); font-size: 12px; line-height: 1.5; }
 .cause:has(.changed) { flex-wrap: wrap; }
 .cause .tag { width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; background: var(--mark); font-size: 11px; }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 40px; }
-.shot { position: relative; display: block; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
-.shot:hover { box-shadow: 0 0 0 3px var(--mark); }
+.shot { --ring-width: 4px; position: relative; display: block; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+.shot:hover { box-shadow: 0 0 0 1px var(--quiet), 0 4px 16px rgb(0 0 0 / .12); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
-.node.broken .shot { box-shadow: 0 0 0 4px #d93025; }
+.node.broken .shot { outline: 3px dashed var(--ring); outline-offset: 2px; }
 .device { display: block; background: #fff; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 
@@ -105,13 +110,15 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 #player { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; padding: var(--edge) 0 0 var(--left); background: var(--ground); }
 .bar { justify-self: center; max-width: calc(100% - 24px); }
 .bar > :disabled { opacity: .3; cursor: default; }
-.where { min-width: 176px; padding: 0 8px; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.where { min-width: 64px; padding: 0 8px; color: var(--quiet); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage { display: flex; justify-content: safe center; align-items: center; gap: 24px; padding: 16px 24px; overflow: auto hidden; }
 .stage figure { display: grid; flex: none; justify-items: end; }
 figcaption { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-bottom: 8px; font-size: 13px; font-weight: 600; }
 figcaption .turn { min-height: 28px; padding: 0 6px; }
 figcaption .turn svg, .picks svg { width: 16px; }
-.picks { display: flex; gap: 2px; }
+.picks { display: flex; flex: none; gap: 2px; margin-left: auto; }
+.picks ~ .turn { margin-left: 0; }
 .picks > * { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--quiet); font-size: 12px; }
 .picks > :hover { background: color-mix(in srgb, var(--mark) 12%, transparent); }
 .picks > [aria-current] { background: var(--mark); color: var(--panel); }
@@ -121,7 +128,7 @@ figcaption .turn svg, .picks svg { width: 16px; }
 
 .commenting [data-spot], .commenting .shot { cursor: crosshair; }
 .commenting .shot > .device { pointer-events: auto; }
-[data-spot][data-aim] { outline: 3px solid #d9480f; outline-offset: -1px; border-radius: 8px; }
+[data-spot][data-aim] { outline: 2px solid var(--ring); outline-offset: -1px; border-radius: 8px; }
 
 @media (max-width: 760px) {
   body { display: flex; flex-direction: column; }

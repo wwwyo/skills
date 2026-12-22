@@ -73,7 +73,7 @@ const SCREEN_JS = `prototype({
   },
   flows: [
     {
-      id: "main", title: "TODO 流れの名前",
+      id: "main", title: "TODO 流れの名前", as: "画面を開く",
       start: { pressed: false },
       steps: [{ do: "press", as: "「押す」を押す" }],
     },
@@ -291,7 +291,7 @@ const tree = () => browse(async ({ kit }) => {
     for (const [id, options] of Object.entries(p.choices)) console.log(`  決める所 ${id}: ${options.join("・")}`);
     for (const flow of p.flows) {
       console.log(`  流れ ${flow.id}: ${flow.title}${flow.from ? `（${flow.from} から）` : ""}`);
-      for (const screen of flow.screens) console.log(`    ${screen.ref}  ${screen.as || "最初"}`);
+      for (const screen of flow.screens) console.log(`    ${screen.ref}  ${screen.as}`);
     }
   }
 });

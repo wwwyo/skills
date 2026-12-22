@@ -29,7 +29,7 @@ prototype({
 
   flows: [
     {
-      id: "first", title: "はじめて足す",
+      id: "first", title: "はじめて足す", as: "はじめて開く",
       start: { items: [], sheet: false, draft: "", offline: false },
       steps: [
         { do: "open", as: "「足す」を押す" },
@@ -38,7 +38,7 @@ prototype({
       ],
     },
     {
-      id: "nosignal", title: "電波が無い店で足す",
+      id: "nosignal", title: "電波が無い店で足す", as: "ごみ袋と打ったところ",
       start: { items: [item("牛乳")], sheet: true, draft: "ごみ袋", offline: true },
       steps: [
         { do: "save", as: "「入れる」を押す", id: "waiting" },

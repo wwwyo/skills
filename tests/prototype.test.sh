@@ -74,6 +74,8 @@ try {
     assert.match(change("screens/strike/requirements.md", "- tidy:", "- neat:"), /要件「消した物をまとめて片付けられる」を満たす要素[^]*「tidy」が requirements にありません/);
     assert.match(change("screens/strike/requirements.md", "- tap: ", "- "), /requirements\.md: 7行目/);
     assert.match(change("screens/strike/screen.js", 'do: "undo", as', 'do: "undone", as'), /undone/);
+    assert.match(change("screens/strike/screen.js", ', as: "一覧を開く"', ""), /見出し（as）の無い画面/);
+    assert.match(change("screens/strike/screen.js", 'do: "cancel", as: "「やめる」を押す"', 'do: "cancel"'), /見出し（as）の無い画面/);
     assert.match(change("screens/offline/screen.js", "prototype({", "prototype({ ("), /offline\/screen\.js/);
   }
 } finally {

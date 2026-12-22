@@ -84,6 +84,9 @@
 
     const flows = [];
     for (const flow of F.flows) {
+      const everyStep = flow.steps.flatMap((s) => (s.choice ? choices.flatMap((c) => Object.keys(c.options)).map((o) => s[o]).filter(Boolean) : s));
+      const headed = flow.from ? everyStep : [flow, ...everyStep];
+      if (headed.some((s) => !s.as)) report(`「${flow.title}」に、見出し（as）の無い画面があります`);
       const [parentId, at] = flow.from?.split("/") ?? [];
       const parent = flows.find((f) => f.id === parentId);
       const origin = parent ? parent.names.indexOf(at) : 0;
@@ -178,7 +181,7 @@
       const host = el("div", { className: "device" });
       const root = host.attachShadow({ mode: "open" });
       root.innerHTML = `<style>:host{display:block;position:relative;overflow:hidden;contain:layout paint;container-type:size;text-align:start}
-        *{box-sizing:border-box}#app{height:100%}[data-next]{outline:3px solid #0b57d0;outline-offset:3px}[data-lit]{outline:2px solid #0b57d0;outline-offset:2px}[data-aim]{outline:3px solid #d9480f!important;outline-offset:-1px;cursor:crosshair}</style>
+        *{box-sizing:border-box}#app{height:100%}[data-lit],[data-aim]{outline:var(--ring-width) solid var(--ring)!important;outline-offset:var(--ring-width)!important}[data-aim]{cursor:crosshair}</style>
         <style>${window.APP_CSS ?? ""}</style><style>${F.css ?? ""}</style><style id="still">${STILL}</style><div id="app"></div>`;
       queueMicrotask(ready);
       const app = root.getElementById("app");
@@ -442,7 +445,6 @@
       const aimAt = (e) => {
         const target = e.step.auto ? null : control(e.from.app, e.step);
         e.source = target?.nodeName === "FORM" ? target.querySelector("[type=submit]") ?? target : target;
-        e.source?.setAttribute("data-next", "");
       };
       const lay = (flow, offset) => {
         const placed = [];
@@ -508,8 +510,20 @@
       svg.setAttribute("aria-hidden", "true");
       for (const e of edges.sort((a, b) => b.other - a.other)) {
         aimAt(e);
-        e.path = drawn("path", `edge${e.other ? " other" : ""}`, svg);
-        e.head = drawn("path", "head", svg);
+        const line = drawn("g", `line${e.other ? " other" : ""}`, svg);
+        e.path = drawn("path", "edge", line);
+        e.head = drawn("path", "head", line);
+        // 細い線でも乗せられるように、見えない太い線を重ねる
+        e.reach = drawn("path", "reach", line);
+        const light = (on) => {
+          line.classList.toggle("lit", on);
+          e.source?.toggleAttribute("data-lit", on);
+        };
+        // 矢印と、その先の画面の見出しは、同じ出来事を指す
+        for (const node of [e.reach, e.to.querySelector(".cause")]) {
+          node.addEventListener("pointerenter", () => light(true));
+          node.addEventListener("pointerleave", () => light(false));
+        }
       }
       boards.push({ grid, svg, edges });
       again.forEach((run) => run());
@@ -578,6 +592,7 @@
             const mid = x2 - wide[e.to.column] - GAP * (1 - e.channel);
             const turn = Math.sign(y2 - y1) * 8;
             e.path.setAttribute("d", level ? `M${x1} ${y1}H${x2 - 6}` : `M${x1} ${y1}H${mid - 8}Q${mid} ${y1} ${mid} ${y1 + turn}V${y2 - turn}Q${mid} ${y2} ${mid + 8} ${y2}H${x2 - 6}`);
+            e.reach.setAttribute("d", e.path.getAttribute("d"));
             e.head.setAttribute("d", `M${x2} ${y2}l-9 -5v10z`);
           }
         }
@@ -604,17 +619,18 @@
       const run = flow.runs[lane(option)];
       const to = (i, how = mode) => `#${here}/${i}${how ? `/${how}` : ""}${condition.query}`;
       const where = el("span", { className: "where" });
+      const heading = el("span", { className: "heading" });
       const bar = el("div", { className: "bar" });
       // いま見えている手順と、その前後へ動く帯
       const steer = (i) => {
-        const name = (x, k) => `${k + 1} ${x.as || "最初"}`;
         const back = run.findLastIndex((x, k) => x && k < i);
         const next = run.findIndex((x, k) => x && k > i);
-        where.textContent = name(run[i], i);
+        where.textContent = `${i + 1} / ${run.length}`;
+        heading.textContent = run[i].as;
         bar.replaceChildren(
           tool("up", "流れに戻る", `#${model.id}`),
-          tool("back", back < 0 ? "前の手順はない" : `前へ: ${name(run[back], back)}`, back >= 0 && to(back + 1)), where,
-          tool("next", next < 0 ? "次の手順はない" : `次へ: ${name(run[next], next)}`, next >= 0 && to(next + 1)),
+          tool("back", back < 0 ? "前の手順はない" : `前へ: ${run[back].as}`, back >= 0 && to(back + 1)), where,
+          tool("next", next < 0 ? "次の手順はない" : `次へ: ${run[next].as}`, next >= 0 && to(next + 1)),
           tool("again", "やり直す", () => play(model, flow, n, mode)));
       };
       steer(Math.max(0, run.indexOf(at(run))));
@@ -647,7 +663,9 @@
           fitAll();
           paint();
         };
-        const head = el("figcaption", {}, ...pickers, shown.length > 1 && el("b", { className: "tag", textContent: o }), shown.length > 1 && choice.options[o].title, switchOf(pane));
+        const head = el("figcaption", {}, ...(shown.length > 1
+          ? [el("b", { className: "tag", textContent: o }), el("span", { className: "heading", textContent: choice.options[o].title })]
+          : [heading, ...pickers]), switchOf(pane));
         stage.append(el("figure", {}, head, el("div", { className: "hold" }, shown.length === 1 && side, fit)));
         const paint = () => {
           const markup = put(F.view(pane.state));

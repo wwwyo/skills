@@ -38,9 +38,9 @@ prototype({
 
   flows: [
     {
-      id: "wrong", title: "押し間違えて、戻す",
+      id: "wrong", title: "押し間違えて、戻す", as: "一覧を開く",
       start: { items: [item("牛乳"), item("卵"), item("食パン"), item("玉ねぎ")], last: "", toast: false, asking: false },
-      doc: "店に入って、1つ目を手に取ったところ",
+      doc: "店の中で、1つ目を手に取ったところ",
       steps: [
         { do: "toggle", arg: "卵", as: "「卵」を押す", id: "struck" },
         // 案で手順が違う所は、choice と案ごとの手順を書く
