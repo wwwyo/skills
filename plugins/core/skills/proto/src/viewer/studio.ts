@@ -39,7 +39,7 @@ export const device = (id: string, condition: Condition) => {
 };
 
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
-const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen, prepare }: Condition): Promise<Bare> => {
+const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
   const about = chosen && `（${chosen}）`;
   const report = (text: string) => problems.push(`screens/${id}: ${text}`);
   const choices = choicesOf(F);
@@ -57,9 +57,8 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
     return [{ ...kept, ...first, state: { ...base.state, ...first.state } }, ...rest, ...more];
   }, [told]);
 
-  // 最初に書いた続きは同じ流れに並べ、2つ目からは枝分かれさせる
   const nodes: Model["nodes"] = new Map();
-  const chains: Model["chains"] = [];
+  const flows: Model["flows"] = [];
   // その名前の最後の画面。この案に無い名前なら、手前の画面
   const ends = new Map<string, Node | undefined>();
   const at = (from: string) => nodes.get(from.replace(/\/1$/, "")) ?? ends.get(from.split("/")[0] ?? "");
@@ -77,13 +76,10 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
       if (!step.as) report(`「${nodeId}」に、見出し（as）がありません`);
       const raw: State = { ...(parent ? parent.raw : set), ...structuredClone(step.state ?? {}) };
       try {
-        const state = prepare(structuredClone(raw));
+        const state = structuredClone(raw);
         const seenAs = await look(state);
-        const chain = parent?.children.length === 0 ? parent.chain : { title: told.flow, parent: parent?.chain, nodes: [] };
-        if (!chain.nodes.length) chains.push(chain);
-        const node: Node = { id: nodeId, name, parent, children: [], chain, raw, state, step, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
-        chain.nodes.push(node);
-        parent?.children.push(node);
+        const node: Node = { id: nodeId, name, parent, children: [], raw, state, step, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
+        if (parent) parent.children.push(node); else flows.push({ title: told.flow, first: node });
         nodes.set(nodeId, node);
         ends.set(name, (parent = node));
       } catch (error) {
@@ -97,7 +93,7 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
   if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`文書の「${item}: ${words}」を指す要素が、どの画面にもありません（data-meets="${item}"）`);
   for (const m of met) if (!F.items[m]) report(`data-meets の「${m}」が、どの .md の項目にもありません`);
   const looks = new Map(Object.keys(F.nodes).map((name) => [name, [...nodes.values()].filter((n) => n.name === name).map((n) => n.look).join("\n")]));
-  return { id, F, choices, nodes, chains, looks, at };
+  return { id, F, choices, nodes, flows, looks, at };
 };
 
 export type Studio = ReturnType<typeof createStudio>;
@@ -122,9 +118,7 @@ export const createStudio = (APP: AppConfig) => {
     return {
       W, H, picked, set, looks: text(looks), chosen: text(taken),
       query: whole && `?${whole}`,
-      begins: picked.filter((p) => p.state).map((p) => `${p.id}=${p.key}`).join(),
       next: (id, key) => conditionOf(text([[id, key], ...[...taken, ...looks].filter(([other]) => other !== id)]), feature),
-      prepare: (state) => picked.reduce((s, p) => p.state?.(s) ?? s, state),
     };
   };
 
@@ -150,6 +144,10 @@ export const createStudio = (APP: AppConfig) => {
         asks: marked.filter((n) => n.matches(PRESSABLE)).flatMap(itemsOf),
         // flow.js で操作する要素が指す要件
         targets: Object.fromEntries(operated(F).map((selector) => [selector, itemsOf(root.querySelector(selector))])),
+        heights: Object.fromEntries(operated(F).flatMap((selector) => {
+          const box = root.querySelector(selector)?.getBoundingClientRect();
+          return box ? [[selector, (box.top + box.bottom) / 2 - screen.getBoundingClientRect().top]] : [];
+        })),
       };
     } finally { holder.remove(); }
   };

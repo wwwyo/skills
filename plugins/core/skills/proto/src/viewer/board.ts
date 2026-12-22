@@ -1,13 +1,15 @@
-// 流れの図。1つの流れを左から右へ、枝分かれをその下に置き、押す所から次の画面へ線を引く
+// 流れの図。1つの流れを左から右へ、枝分かれを上下に置き、押す所から次の画面へ、交差しないように線を引く
 import { html, render } from "lit";
 import { settle } from "./author.ts";
 import { Camera } from "./camera.ts";
 import { nameOf, notesOn, type Note } from "./look.ts";
 import { device, dress, give, type Studio } from "./studio.ts";
-import type { Chain, Choice, Condition, Model, Node, Screen, Step } from "./types.ts";
+import type { Choice, Condition, Model, Node, Screen, Step } from "./types.ts";
 import { conditions, icon, option, picked } from "./ui.ts";
 
 const GAP = 80;
+/** 同じ画面から上下へ分かれる線どうしの間 */
+const LANE = 12;
 /** 案を選ぶ枠の、中の画面からの余白 */
 const EDGE = 14;
 const SVG = "http://www.w3.org/2000/svg";
@@ -46,7 +48,8 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 export interface Shown { screen: Screen; place: string; condition: Condition; query(): string; turn(next: Condition): Promise<void> }
 interface Group { box: HTMLElement; frames: Frame[] }
 export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group }
-interface Edge { from: Frame; to: Frame; step: Step; source?: Element | null; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
+/** out は、同じ所から分かれる線の全部 */
+interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
 interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[]; again: (() => Promise<void>)[] }
 
 export class Board {
@@ -82,7 +85,9 @@ export class Board {
   room() {
     const panel = document.querySelector<HTMLElement>("#panel:not([hidden])");
     const left = panel && innerWidth > 760 ? panel.getBoundingClientRect().right : 0;
-    return { left, width: this.host.clientWidth - left, height: this.host.clientHeight };
+    const files = document.querySelector<HTMLElement>("#files:not([hidden])");
+    const right = files && innerWidth > 760 ? files.offsetWidth + 10 : 0;
+    return { left, width: this.host.clientWidth - left - right, height: this.host.clientHeight };
   }
   /** 見え始めの位置 */
   home() {
@@ -119,7 +124,7 @@ export class Board {
     this.frames = [];
     this.#noted = false;
     const held = document.activeElement?.closest("ui-radio-group")?.getAttribute("data-choice");
-    this.#world.replaceChildren(...model.chains.filter((c) => !c.parent).map((root) => this.#flow(model, root)));
+    this.#world.replaceChildren(...model.flows.map(({ title, first }) => this.#flow(model, first, title)));
     // 案を替えて描き直しても、押したラジオにいたままにする
     if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="radio"][data-checked]`)?.focus({ preventScroll: true }));
     const mine = this.frames;
@@ -150,39 +155,37 @@ export class Board {
 
   #aim(e: Edge) { const selector = e.step.click ?? e.step.type; e.source = selector ? e.from.screen.shadowRoot.querySelector(selector) : null; }
 
-  #flow(model: Model, root: Chain) {
+  #flow(model: Model, first: Node, heading?: string) {
     const grid = el("div", { className: "grid" });
     const flow: Flow = { grid, svg: drawn("svg", "edges", grid), edges: [], frames: [], again: [] };
     flow.svg.setAttribute("aria-hidden", "true");
     const placed = new Map<Node | string, Frame>();
-    // その画面の続きを置く列。枠の中の画面なら、枠の右
-    const ends = new Map<Node, number>();
-    const taken = new Set<string>();
-    const link = (from: Frame | undefined, to: Frame | undefined, step: Step) => { if (from && to) flow.edges.push({ from, to, step }); };
-    type Run = { name: string; at: number; wide: number; n: Node; rows?: { c: Choice; o: string; own: Model; frames: Node[] }[] };
+    const link = (from: Frame | undefined, to: Frame | undefined, step: Step, out: Edge[] = []) => {
+      if (!from || !to) return;
+      const edge: Edge = { out, from, to, step };
+      out.push(edge);
+      flow.edges.push(edge);
+    };
+    /** 1か所に置く物。1枚の画面か、案で違う画面をまとめた枠 */
+    interface Spot { name: string; n: Node; wide: number; rows?: { c: Choice; o: string; own: Model; frames: Node[] }[]; next: Spot[] }
 
-    // 1つの流れを1段に置く。案で違う画面は枠にまとめ、案ごとの画面を縦に積む。空いている所があれば、段を詰める
-    const lay = (chain: Chain, above: number) => {
-      const parent = chain.nodes[0]?.parent;
-      const start = (parent && ends.get(parent)) ?? 0;
-      const runs: Run[] = [];
-      for (const n of chain.nodes) {
-        const last = runs.at(-1);
-        if (last?.rows && last.name === n.name) continue;
-        const at = last ? last.at + last.wide : start;
-        const rows = n.id === n.name ? (model.stacks.get(n.name) ?? []).map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length) : [];
-        runs.push(rows.length ? { name: n.name, n, at, rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { name: n.name, n, at, wide: 1 });
-      }
-      const cells = runs.flatMap(({ at, wide, rows }) => Array.from({ length: wide * (rows?.length ?? 1) }, (_, i) => [Math.floor(i / wide), at + i % wide] as const));
-      let row = above + 1;
-      while (cells.some(([down, across]) => taken.has(`${row + down},${across}`))) row += 1;
-      for (const [down, across] of cells) taken.add(`${row + down},${across}`);
-      for (const { n, at, rows, wide, name } of runs) {
-        if (!rows) {
-          placed.set(n, this.#frame(flow, grid, model, n, row, at));
-          ends.set(n, at + 1);
-          continue;
-        }
+    // 続きは、押す所が上にある物から上に置く。操作の無い続きは線を出す高さを選べるので、先に書いた物なら一番上、ほかは一番下
+    const spot = (n: Node): Spot => {
+      const rows = n.id === n.name ? (model.stacks.get(n.name) ?? []).map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length) : [];
+      const inside = rows.length ? [...model.nodes.values()].filter((x) => x.name === n.name) : [n];
+      const main = inside.at(-1)?.children[0];
+      const height = (x: Node) => x.parent?.heights[x.step.click ?? x.step.type ?? ""] ?? (x === main ? -Infinity : Infinity);
+      const next = inside.flatMap((x) => x.children).filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y));
+      return { name: n.name, n, next: next.map(({ x }) => spot(x)), ...(rows.length ? { rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { wide: 1 }) };
+    };
+    const reach = ({ wide, next }: Spot, at: number): number => Math.max(at + wide - 1, ...next.map((s) => reach(s, at + wide)));
+
+    // 上の続きを、その先まで全部置いてから、次の続きをその下に置く。使う列のどこにも、先に置いた物が下に残らない段まで
+    // 下げるので、線が交差しない。列ごとに見るので、短い枝の下は空けずに詰まる
+    const deepest: number[] = [];
+    const lay = ({ name, n, rows, wide, next }: Spot, row: number, at: number) => {
+      for (let i = at; i < at + wide; i += 1) deepest[i] = Math.max(deepest[i] ?? 0, row + (rows?.length ?? 1) - 1);
+      if (rows) {
         const group: Group = { box: grid.appendChild(el("div", { className: "group" })), frames: [] };
         let holder: HTMLElement | undefined;
         for (const [down, { c, o, own, frames }] of rows.entries()) {
@@ -193,17 +196,26 @@ export class Board {
             group.frames.push(frame);
             // 続きの流れは、選んでいる案の画面から出る
             const mine = own.condition.set[c.id] === model.condition.set[c.id] ? model.nodes.get(x.id) : undefined;
-            if (mine) { placed.set(mine, frame); ends.set(mine, at + wide); }
+            if (mine) placed.set(mine, frame);
             if (i) link(before, frame, x.step);
           }
         }
-        const [first] = group.frames;
-        if (first) placed.set(name, first);
+        const [top] = group.frames;
+        if (top) placed.set(name, top);
+      } else placed.set(n, this.#frame(flow, grid, model, n, row, at));
+
+      const out: Edge[] = [];
+      for (const [i, s] of next.entries()) {
+        const column = at + wide;
+        lay(s, i ? Math.max(...Array.from({ length: reach(s, column) - column + 1 }, (_, c) => deepest[column + c] ?? 0)) + 1 : row, column);
+        if (s.n.parent) link(placed.get(s.n.parent), placed.get(s.rows ? s.name : s.n), s.n.step, out);
       }
-      for (const { n, rows, name } of runs) if (n.parent) link(placed.get(n.parent), placed.get(rows ? name : n), n.step);
-      for (const c of model.chains) if (c.parent === chain) lay(c, row);
+      // 縦に並んで通る線の分だけ、列の間を広げる
+      lanes = Math.max(lanes, out.length - 1);
     };
-    lay(root, 0);
+    let lanes = 1;
+    lay(spot(first), 1, 0);
+    grid.style.setProperty("--gap", `${GAP + (lanes - 1) * LANE}px`);
 
     for (const e of flow.edges) {
       const line = drawn("g", "line", flow.svg);
@@ -222,7 +234,7 @@ export class Board {
       }
     }
     this.#flows.push(flow);
-    return el("section", { className: "flow" }, ...(root.title ? [el("h2", {}, root.title)] : []), grid);
+    return el("section", { className: "flow" }, ...(heading ? [el("h2", {}, heading)] : []), grid);
   }
 
   /** 案ごとの画面を入れる ui-radio-group。どこで選んでも、続きの流れがその案になる */
@@ -291,8 +303,14 @@ export class Board {
   // 線の高さ。画面の上の端から測る。同じ段の画面へはまっすぐ、上下の段へは縦の真ん中へ入る
   #leaves(e: Edge) {
     const a = e.from.shot.getBoundingClientRect();
-    const s = e.source?.getBoundingClientRect() ?? a;
-    return (Math.min(Math.max((s.top + s.bottom) / 2, a.top + 8), a.bottom - 8) - a.top) / this.camera.pose.z;
+    const { z } = this.camera.pose;
+    const inside = (y: number) => Math.min(Math.max(y, 8), a.height / z - 8);
+    const middle = (n: Element) => { const s = n.getBoundingClientRect(); return inside(((s.top + s.bottom) / 2 - a.top) / z); };
+    if (e.source) return middle(e.source);
+    // 操作の無い線は、上の画面へ行く線より下、下の画面へ行く線より上から出す
+    const at = e.out.indexOf(e);
+    const heights = (edges: Edge[]) => edges.flatMap(({ source }) => (source ? [middle(source)] : []));
+    return inside(Math.min(Math.max(a.height / z / 2, ...heights(e.out.slice(0, at)).map((y) => y + 20)), ...heights(e.out.slice(at + 1)).map((y) => y - 20)));
   }
   #straight(e: Edge) { return Math.abs(e.from.shot.getBoundingClientRect().top - e.to.shot.getBoundingClientRect().top) < 4; }
   #enters(e: Edge) { return this.#straight(e) ? this.#leaves(e) : e.to.shot.offsetHeight / 2; }
@@ -338,7 +356,10 @@ export class Board {
       const y1 = (a.top - base.top) / z + this.#leaves(e);
       const x2 = (b.left - base.left) / z - 3 - (e.to.group && !inner ? EDGE : 0);
       const y2 = (b.top - base.top) / z + this.#enters(e);
-      const mid = x2 - (wide[e.to.column] ?? 0) - GAP / 2;
+      // 遠い段へ行く線ほど左を通す。近い段へ入る線をまたがない
+      const way = (o: Edge) => o.to.shot.getBoundingClientRect().top - a.top;
+      const lane = e.out.filter((o) => way(o) * way(e) > 0 && Math.abs(way(o)) > 4 && Math.abs(way(o)) < Math.abs(way(e)) - 4).length;
+      const mid = x2 - (wide[e.to.column] ?? 0) - GAP / 2 - lane * LANE;
       const bend = Math.sign(y2 - y1) * 12;
       const path = this.#straight(e) ? `M${x1} ${y1}H${x2 - 1}` : `M${x1} ${y1}H${mid - 12}Q${mid} ${y1} ${mid} ${y1 + bend}V${y2 - bend}Q${mid} ${y2} ${mid + 12} ${y2}H${x2 - 1}`;
       e.path?.setAttribute("d", path);

@@ -1,8 +1,9 @@
-// コメント。claude.ai の Comment を、押した要素の名前で受け取り、その要素の所にピンを出す。
+// コメントの宛先。押した要素に名前を付け、その名前から要素とピンの場所を探す。
+// 書いた文を持つのは、つないだ先。ふだんは notebook.ts、claude.ai のコメントが使える所ではそちら（届いて、ほかの人とも話せる）
 // 名前は「<機能>/<画面>?<案>&<条件> <要素の selector>」か「<機能> <文書の塊か項目>」で、そのまま render の ref になる
 import type { Shown } from "./board.ts";
 import { nameOf, seen } from "./look.ts";
-import type { Comments as Shell, Model, Point, Thread } from "./types.ts";
+import type { Comments as Shell, CommentsShell, Model, Point, Thread } from "./types.ts";
 
 const LONGEST = 256;
 interface Hooks {
@@ -15,6 +16,8 @@ interface Hooks {
   /** その宛先が見えるように、ページ・案・条件・文書のタブを替える */
   open: (anchor: string) => Promise<void>;
   bring: (node: Element) => void;
+  /** claude.ai のコメントが無い所で使う、proto が持つコメント */
+  own: () => CommentsShell;
 }
 
 export class Comments {
@@ -29,7 +32,7 @@ export class Comments {
   constructor(hooks: Hooks) {
     this.#hooks = hooks;
     this.#listen();
-    this.#join().catch(() => {});
+    void this.#join();
   }
   get ready() { return this.#shell !== undefined; }
 
@@ -86,7 +89,7 @@ export class Comments {
     const target = e.target instanceof Element ? e.target : null;
     const spot = target?.closest<HTMLElement>("#panel [data-spot]");
     if (spot) return { node: spot, anchor: `${this.#hooks.model()?.id} ${spot.dataset.spot}` };
-    if (!target || target.closest("#panel, .float, .turn, .tool, .option")) return null;
+    if (!target || target.closest("#side, .pin, .float, .turn, .tool, .option")) return null;
     for (const s of this.#hooks.screens()) {
       const box = s.screen.getBoundingClientRect();
       if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) continue;
@@ -116,9 +119,7 @@ export class Comments {
     document.addEventListener("scroll", () => this.pins(), { capture: true, passive: true });
   }
   async #join() {
-    const shell = await window.claude?.use("comments");
-    if (!shell) return;
-    this.#shell = await shell.customAnchors({
+    const on: Parameters<CommentsShell["customAnchors"]>[0] = {
       mode: (on) => {
         if (!on) this.#threads = [];
         this.#mode(on);
@@ -133,7 +134,9 @@ export class Comments {
         this.pins();
       },
       composing: (open) => { if (!open) this.#composing = null; this.#aim(); this.pins(); },
-    });
+    };
+    const claude = await window.claude?.use("comments").then((shell) => shell?.customAnchors(on)).catch(() => undefined);
+    this.#shell = claude ?? await this.#hooks.own().customAnchors(on);
     this.#hooks.ready();
     this.pins();
   }

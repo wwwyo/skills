@@ -43,10 +43,8 @@ export class Player {
       get place() { return studio.placeOf(this.model, here() ?? this.node); },
       query: () => studio.queryOf(live.model, here() ?? live.node, live.condition),
       turn: async (next) => {
-        const begins = next.begins !== live.condition.begins;
         Object.assign(live, { model: await studio.make(model.id, next), condition: next });
         dress(screen, next);
-        if (begins) begin();
         this.#paint();
         this.layout();
         await drawn();

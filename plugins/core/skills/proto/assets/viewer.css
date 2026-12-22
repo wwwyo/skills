@@ -7,15 +7,17 @@
   --proto-glass: light-dark(rgb(255 255 255 / .82), rgb(38 38 38 / .8));
   --proto-ink: light-dark(#191919, #ededed);
   --proto-quiet: light-dark(#646464, #a6a6a6);
+  --proto-faint: light-dark(#a3a3a3, #757575);
   --proto-line: light-dark(#dedede, #3d3d3d);
   --proto-hover: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .07));
   --proto-fill: light-dark(rgb(0 0 0 / .075), rgb(255 255 255 / .12));
-  --proto-ring: light-dark(#e5262b, #ff5a5e);
+  --proto-ring: var(--proto-ink);
   --proto-ring-width: 2px;
   /* 上の縁の明るい線と、柔らかい影だけで浮かせる */
   --proto-float: 0 0 0 .5px light-dark(rgb(0 0 0 / .1), rgb(0 0 0 / .6)), inset 0 .5px 0 light-dark(#fff, rgb(255 255 255 / .16)), 0 1px 3px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .1);
   --proto-away: 10px;
   --proto-side: 304px;
+  --proto-files: 272px;
   --proto-spring: cubic-bezier(.22, 1, .36, 1);
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -47,11 +49,21 @@ button:enabled, label { cursor: pointer; }
 [data-slot="tooltip-content"]:is([data-starting-style], [data-ending-style]) { opacity: 0; }
 kbd { margin-left: 8px; font: inherit; opacity: .6; }
 
+/* ---- パネルの幅。枠の大きさを窓に合わせて変えないので、窓を広げてもパネルの幅は変わらない */
+#side { position: fixed; z-index: 3; inset: var(--proto-away) auto var(--proto-away) var(--proto-away); width: min(640px, 60vw); pointer-events: none; }
+#side > * { pointer-events: auto; }
+#side-rest { pointer-events: none !important; }
+[data-slot="resizable-handle"] { position: relative; width: 10px; outline: none; }
+[data-slot="resizable-handle"]::after { content: ""; position: absolute; inset: calc(50% - 22px) 3px; border-radius: 2px; background: var(--proto-ink); opacity: 0; transition: opacity .16s; }
+[data-slot="resizable-handle"][data-hovering]::after { opacity: .3; }
+[data-slot="resizable-handle"][data-dragging]::after { opacity: .7; }
+[data-slot="resizable-handle"]:focus-visible::after { background: var(--proto-ring); opacity: 1; }
+.folded #side { visibility: hidden; }
+
 /* ---- パネル。一覧・要件・ファイルが、同じ場所で入れ替わる */
 #panel { position: fixed; z-index: 3; inset: var(--proto-away) auto var(--proto-away) var(--proto-away); display: flex; flex-direction: column; width: var(--proto-side); overflow: hidden; }
 #panel > header { display: flex; flex: none; align-items: center; gap: 2px; padding: 8px 8px 6px 16px; }
 #panel h1 { flex: 1; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; line-height: 1.35; letter-spacing: -.005em; }
-#panel .tool[aria-pressed="true"] { background: var(--proto-fill); color: inherit; }
 #panel .up { display: flex; align-items: center; gap: 2px; max-width: 100%; min-height: 32px; margin-left: -8px; padding: 4px 8px 4px 2px; border-radius: 9px; font-weight: 650; text-align: start; }
 @media (hover: hover) { #panel .up:hover { background: var(--proto-hover); } }
 #panel .up span { word-break: auto-phrase; }
@@ -101,6 +113,12 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 [data-slot="tree-indicator"][data-expanded] { rotate: 90deg; }
 [data-slot="tree-indicator"] .icon { width: 12px; height: 12px; }
 
+/* 右上の道具と、そこから開くファイル。左のパネルとは別の物 */
+#tools { position: fixed; z-index: 4; top: var(--proto-away); right: var(--proto-away); }
+#tools .tool[aria-pressed="true"] { background: var(--proto-fill); color: inherit; }
+#files { position: fixed; z-index: 3; top: 58px; right: var(--proto-away); bottom: 60px; display: flex; flex-direction: column; width: var(--proto-files); overflow: hidden; }
+#files h2 { flex: none; padding: 12px 16px 6px; font-size: 13px; font-weight: 650; }
+
 #folded { position: fixed; z-index: 3; top: var(--proto-away); left: var(--proto-away); max-width: min(300px, calc(100vw - 2 * var(--proto-away))); }
 #folded .now { overflow: hidden; min-height: 32px; padding: 0 10px 0 4px; border-radius: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #zoom { position: fixed; z-index: 2; right: var(--proto-away); bottom: var(--proto-away); }
@@ -108,7 +126,7 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 /* パネルに隠れない所の真ん中 */
 #modes { position: fixed; z-index: 4; bottom: 36px; left: calc(50% + (var(--proto-side) + var(--proto-away)) / 2); translate: -50%; }
 .folded #modes { left: 50%; }
-#problems { position: fixed; z-index: 5; top: var(--proto-away); right: var(--proto-away); max-width: min(460px, calc(100vw - 2 * var(--proto-away))); max-height: 60dvh; padding: 0 14px; overflow: auto; background: #b3261e; color: #fff; }
+#problems { position: fixed; z-index: 5; top: 58px; right: var(--proto-away); max-width: min(460px, calc(100vw - 2 * var(--proto-away))); max-height: 60dvh; padding: 0 14px; overflow: auto; background: #b3261e; color: #fff; }
 #problems summary { padding: 9px 0; font-weight: 600; cursor: pointer; }
 #problems ul { padding: 0 0 12px 1.2em; line-height: 1.6; }
 #problems li + li { margin-top: 6px; }
@@ -122,9 +140,9 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .grid { position: relative; display: grid; grid-auto-columns: max-content; justify-content: start; justify-items: end; gap: 0 var(--gap); width: max-content; padding: 14px 0; }
 .row { display: contents; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.edge, .head { fill: none; stroke: var(--proto-ink); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-.reach { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; }
-.lit :is(.edge, .head) { stroke: var(--proto-ring); stroke-width: 2; }
+.edge, .head { fill: none; stroke: var(--proto-faint); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.reach { fill: none; stroke: transparent; stroke-width: calc(32px / var(--z, 1)); pointer-events: stroke; }
+.lit :is(.edge, .head) { stroke: var(--proto-ink); stroke-width: 1.5; }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
 .lead { display: grid; align-self: end; gap: 12px; }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
@@ -142,7 +160,7 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
 
 /* 案で違う画面を縦に積む枠。選んだ案の続きが、枠の右に出る */
-.group { position: absolute; border: 1px solid var(--proto-ink); border-radius: 24px; pointer-events: none; }
+.group { position: absolute; border: 1px solid var(--proto-faint); border-radius: 24px; pointer-events: none; }
 .option { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; line-height: 20px; }
 [data-slot="radio"] { display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3px; border: 1px solid var(--proto-ink); border-radius: 50%; cursor: pointer; }
 [data-slot="radio-indicator"] { width: 6px; height: 6px; border-radius: 50%; background: var(--proto-paper); transition: scale .24s var(--proto-spring); }
@@ -156,22 +174,26 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .notes { position: relative; flex: none; width: 0; }
 .notes.some, .stage .notes { width: 208px; }
 .group ~ .row .notes.some { margin-right: var(--edge); }
-.note { position: absolute; left: 0; right: 24px; font-size: 12px; line-height: 1.55; text-align: end; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; }
-.note::after { content: ""; position: absolute; top: .78em; right: -18px; width: 12px; height: 1px; background: currentColor; }
-.note:hover { color: var(--proto-ring); }
+.note { position: absolute; left: 0; right: 14px; padding-right: 10px; border-right: 1px solid var(--proto-faint); color: var(--proto-quiet); font-size: 12px; line-height: 1.55; text-align: end; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; }
+.note:hover { border-color: currentColor; color: var(--proto-ink); }
 
 /* ---- 画面ごとの条件 */
-[data-slot="popover-content"] { --proto-glass: light-dark(rgb(255 255 255 / .94), rgb(46 46 46 / .94)); display: grid; gap: 6px; padding: 8px; border: 0; color: var(--proto-ink); font-size: 13px; transform-origin: var(--transform-origin); transition: opacity .16s, transform .32s var(--proto-spring); }
+[data-slot="popover-content"] { --proto-glass: light-dark(rgb(255 255 255 / .94), rgb(46 46 46 / .94)); display: grid; min-width: 168px; padding: 5px; border: 0; color: var(--proto-ink); font-size: 13px; transform-origin: var(--transform-origin); transition: opacity .16s, transform .32s var(--proto-spring); }
+/* 条件。Apple のメニューと同じく、1行に1つ並べて、選んだ物に印を付ける。文の長さや数が違っても左がそろう */
+.menu { display: grid; }
+.menu + .menu { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--proto-line); }
+.menu label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 14px 0 7px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.menu [data-slot="radio"], .menu [data-slot="radio"][data-checked] { flex: none; width: 16px; height: 16px; margin: 0; border: 0; background: none; outline: none; }
+.menu [data-slot="radio-indicator"] { display: grid; width: 16px; height: 16px; border-radius: 0; background: none; }
+.menu [data-slot="radio"]:not([data-checked]) [data-slot="radio-indicator"] { visibility: hidden; }
+.menu label:has(:focus-visible) { background: var(--proto-hover); }
+@media (hover: hover) { .menu label:hover { background: var(--proto-hover); } }
 [data-slot="popover-content"]:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(.92); }
-[data-slot="segmented-control"] { position: relative; display: flex; gap: 0; padding: 2px; border-radius: 9px; background: var(--proto-fill); isolation: isolate; }
-[data-slot="segmented-control-item"] { display: grid; flex: 1; place-items: center; min-height: 28px; padding: 0 12px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
-[data-slot="segmented-control-indicator"] { position: absolute; z-index: -1; top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); border-radius: 7px; background: light-dark(#fff, #5a5a5a); box-shadow: 0 0 0 .5px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .14); transition: left .32s var(--proto-spring), width .32s var(--proto-spring); }
-[data-slot="segmented-control-indicator"]:not([data-visible]) { visibility: hidden; }
-[data-slot="segmented-control-indicator"][data-activation-direction="none"] { transition: none; }
 
 /* ---- 触る画面 */
 #player { position: fixed; z-index: 1; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: var(--proto-away) 0 0 calc(var(--proto-side) + var(--proto-away)); background: var(--proto-ground); }
 .folded #player { padding-left: 0; }
+.filing :is(#player, #file) { padding-right: calc(var(--proto-files) + var(--proto-away)); }
 #player .bar { z-index: 1; justify-self: center; }
 .where { min-width: 52px; color: var(--proto-quiet); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .stage { display: flex; justify-content: safe center; align-items: flex-start; padding-top: 20px; overflow: auto hidden; scrollbar-width: none; }
@@ -189,10 +211,10 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 .leaving :is(.bar, figcaption, .notes, .picks) { visibility: hidden; }
 
 /* ---- ファイルの中身 */
-#file { position: fixed; z-index: 1; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: var(--proto-away) var(--proto-away) 0 calc(var(--proto-side) + 2 * var(--proto-away)); background: var(--proto-ground); animation: arrive .3s var(--proto-spring); }
+#file { position: fixed; z-index: 1; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding: var(--proto-away) var(--proto-away) 0 calc(var(--proto-side) + 2 * var(--proto-away)); background: var(--proto-ground); animation: arrive .3s var(--proto-spring); }
 .folded #file { padding-left: calc(var(--proto-away) + 12px); }
 .folded #file h2 { padding-left: 300px; }
-#file header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 4px 0 12px; }
+#file header { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px 0 12px; }
 #file h2 { overflow: hidden; font: 12px/1.5 ui-monospace, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
 #file pre { padding: 4px 12px 40px; overflow: auto; font: 12.5px/1.75 ui-monospace, Menlo, monospace; tab-size: 2; scrollbar-width: none; }
 #file img { max-width: 100%; max-height: 100%; place-self: center; border-radius: 12px; }
@@ -203,19 +225,56 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 .commenting .shot > .device { pointer-events: auto; }
 [data-spot][data-aim] { border-radius: 6px; outline: 2px solid var(--proto-ring); outline-offset: 1px; }
 
+/* ---- proto が持つコメント */
+.pin { position: fixed; z-index: 4; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--proto-ink); color: var(--proto-paper); font-size: 11px; font-weight: 650; box-shadow: 0 0 0 2px var(--proto-paper), 0 2px 6px rgb(0 0 0 / .2); animation: pop .3s var(--proto-spring); }
+.pin::before { content: ""; position: absolute; inset: -9px; }
+.pin[aria-expanded="true"] { outline: 2px solid var(--proto-ink); outline-offset: 4px; }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+.card, #notebook { --proto-glass: light-dark(rgb(255 255 255 / .96), rgb(46 46 46 / .96)); position: fixed; z-index: 8; animation: pop .24s var(--proto-spring); }
+.card { display: grid; gap: 6px; width: 288px; padding: 10px; transform-origin: 0 0; }
+.card textarea { width: 100%; height: 76px; padding: 2px 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.55; resize: none; outline: none; }
+.card textarea::placeholder { color: var(--proto-quiet); }
+:is(.card, #notebook) small { overflow: hidden; color: var(--proto-quiet); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.card > small { padding: 0 4px; }
+:is(.card, #notebook) footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card footer i { flex: 1; }
+:is(.card, #notebook) footer button { min-height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 600; }
+:is(.card, #notebook) .solid { background: var(--proto-ink); color: var(--proto-paper); }
+.solid:disabled { opacity: .3; }
+#noted { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px 0 9px; border-radius: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#notebook { top: 58px; right: var(--proto-away); display: grid; grid-template-rows: minmax(0, 1fr) auto; width: min(340px, calc(100vw - 2 * var(--proto-away))); max-height: min(480px, calc(100dvh - 76px)); transform-origin: 100% 0; }
+#notebook ol { padding: 6px; overflow: auto; list-style: none; counter-reset: note; scrollbar-width: none; }
+#notebook li button { position: relative; display: grid; gap: 2px; width: 100%; padding: 9px 10px 9px 34px; border-radius: 9px; text-align: start; }
+#notebook li button::before { counter-increment: note; content: counter(note); position: absolute; top: 9px; left: 10px; color: var(--proto-quiet); font-variant-numeric: tabular-nums; }
+#notebook li span { overflow-wrap: anywhere; white-space: pre-line; }
+#notebook footer { padding: 8px 10px 8px 16px; border-top: 1px solid var(--proto-line); }
+@media (hover: hover) { :is(#noted, #notebook li button, .card footer button:not(.solid)):hover { background: var(--proto-hover); } }
+
 @media (max-width: 760px) {
+  .pin, #tools { z-index: 7; }
+  .card textarea { font-size: 16px; }
+  :is(.card, #notebook) footer button { min-height: 40px; }
+  /* 触る画面では、上に手順の帯が並ぶので、件数は下に出す */
+  body:has(#player:not([hidden])) #tools { top: auto; bottom: var(--proto-away); }
+  body:has(#player:not([hidden])) #tools > ui-tooltip { display: none; }
+  body:has(#player:not([hidden])) #tools:not(:has(#noted)) { display: none; }
+  #files { inset: 66px var(--proto-away) auto; z-index: 7; width: auto; max-height: min(70dvh, 600px); }
+  #folded { max-width: calc(100vw - 190px); }
+  body:has(#player:not([hidden])) #notebook { top: auto; bottom: 58px; }
   .tool { width: 40px; height: 40px; }
   .turn { min-width: 32px; height: 28px; justify-content: center; }
   .tail { margin-block: -4px; }
   .turn .icon { width: 16px; height: 16px; }
   #panel { inset: var(--proto-away) var(--proto-away) auto; width: auto; max-height: min(76dvh, 640px); }
+  [data-slot="resizable-handle"] { display: none; }
   .list a { padding-block: 11px; }
   [data-slot="tree-label"] { height: 38px; }
-  [data-slot="tabs-tab"], [data-slot="segmented-control-item"] { min-height: 36px; }
+  [data-slot="tabs-tab"] { min-height: 36px; }
+  .menu label { min-height: 40px; }
   #folded .now { min-height: 40px; }
   #zoom ui-tooltip:not(:last-child), #zoom output { display: none; }
   #modes, .folded #modes { bottom: 28px; left: 50%; }
-  #player, .folded #player { z-index: 6; padding: 6px 0 0; }
+  #player, .folded #player, .filing #player { z-index: 6; padding: 6px 0 0; }
   .stage { justify-content: center; padding-top: 6px; }
   .stage .notes { display: none; }
   .stage .hold { flex-direction: column; align-items: center; }
@@ -231,7 +290,7 @@ figcaption .turn .icon { width: 16px; height: 16px; }
   body:has(#player:not([hidden])) #modes ui-tooltip:first-child { display: none; }
   body:has(#player:not([hidden])) :is(#panel, #folded) { visibility: hidden; }
   body:has(#modes:not([hidden])) #player > .bar { justify-self: start; margin-left: 6px; }
-  #file, .folded #file { padding: 68px 0 0; }
+  #file, .folded #file, .filing #file { padding: 68px 0 0; }
   .folded #file h2 { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -247,7 +306,7 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 
 /* ---- CLI が撮る姿 */
 body.bare { height: auto; overflow: visible; }
-.bare :is(#panel, #folded, #zoom, #modes, #problems, .tail) { display: none; }
+.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .tail) { display: none; }
 .bare #board { position: absolute; inset: 0 auto auto 0; width: 100vw; height: 100vh; overflow: visible; }
 .bare .world { padding: 0 20px; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }

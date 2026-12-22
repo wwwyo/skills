@@ -7,19 +7,17 @@ window.APP = {
   conditions: {
     theme: { light: { title: "ライト" }, dark: { title: "ダーク" } },
     width: { phone: { title: "スマホ" }, small: { title: "小さいスマホ", size: [320, 568] } },
-    text: { usual: { title: "ふつうの文字" }, long: { title: "長い文字", state: (s) => { s.name = "とても長い名前"; } } },
   },
 };
 ```
 
 - `size`: 画面の大きさ。スマホは `[390, 780]`、PC は `[1280, 800]`
-- `conditions`: 画面ごとに切り替えて見る姿。それぞれ先頭がふだん。無くてもよい
+- `conditions`: 画面ごとに切り替えて見る姿。それぞれ先頭がふだん。無くてもよい。使う人の端末や設定で変わる物（明るさ・幅・言語）だけを書く。長い名前や 0 件のような中身の違いは、`flow.js` の画面にする
 
-条件で変わる所の書き方は 3 つ。
+条件で変わる所の書き方は 2 つ。
 
 - 色など: 選んだ名前が画面の `data-*` に付く。CSS の `:host([data-theme="dark"])` で受ける
 - 幅: `size` を書く。幅で変わる layout は `@media` でなく `@container` で書く
-- 中身: `state(s)` で、`flow.js` の `state` を書き換える
 
 ## tokens/*.css
 

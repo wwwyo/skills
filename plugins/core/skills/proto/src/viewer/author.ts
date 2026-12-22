@@ -21,7 +21,7 @@ const { tokens = "", shared = "" } = window.protoCss ?? {};
 const SHARED = sheet(`:host{display:block}*{box-sizing:border-box}${shared}`);
 // 道具側の文字や色が画面に染み出さないように、ふだんの値へ戻してから tokens/ を重ねる
 const TOKENS = sheet(`:host{position:relative;overflow:hidden;contain:layout paint;container-type:size;background:#fff;color:#000;font:16px/1.5 system-ui,sans-serif;letter-spacing:normal;text-align:start;cursor:auto}${tokens}`);
-const MARKS = sheet(":is([data-lit],[data-aim]){outline:var(--proto-ring-width) solid var(--proto-ring)!important;outline-offset:var(--proto-ring-width)!important}[data-aim]{cursor:crosshair}");
+const MARKS = sheet(":is([data-lit],[data-aim]){outline:var(--proto-ring-width) solid var(--proto-ring)!important;outline-offset:var(--proto-ring-width)!important;box-shadow:0 0 0 var(--proto-ring-width) var(--proto-paper)!important}[data-aim]{cursor:crosshair}");
 const STILL = sheet(":host,*,*::before,*::after{transition:none!important;animation:none!important}");
 
 const framed = new WeakSet<object>();

@@ -1,8 +1,9 @@
-// 外枠。浮いたパネル（一覧・要件・ファイル）と道具の帯を描き、URL の # で図・触る画面・ファイルを行き来する
+// 外枠。左のパネル（一覧・要件）、右のファイル、道具の帯を描き、URL の # で図・触る画面・ファイルを行き来する
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { problems } from "./author.ts";
 import { Board, type Shown } from "./board.ts";
 import { Comments } from "./comments.ts";
+import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import type { Doc, Model } from "./types.ts";
@@ -39,9 +40,11 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
-  declare pane: "list" | "spec" | "files";
+  declare pane: "list" | "spec";
+  /** 右のファイルを開いているか */
+  declare filing: boolean;
   declare tab: string;
   declare folded: boolean;
   declare file: string;
@@ -53,22 +56,34 @@ export class ProtoApp extends LitElement {
   board!: Board;
   #player!: Player;
   #comments!: Comments;
+  #notebook?: Notebook;
   #asked = 0;
-  /** パネルのファイルから開いた文書。図が変わっても、そのタブを開く */
+  /** ファイルの並びから開いた文書。図が変わっても、そのタブを開く */
   #wanted?: { id: string; name: string };
   readonly studio: Studio;
 
   constructor(studio: Studio) {
     super();
     this.studio = studio;
-    Object.assign(this, { pane: "list", tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
+    Object.assign(this, { pane: "list", filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
 
   protected override firstUpdated() {
     const [board, player] = ["board", "player"].map((id) => this.querySelector<HTMLElement>(`#${id}`));
-    if (!board || !player) return;
+    const side = this.querySelector<HTMLElement>("#side > ui-resizable-panel");
+    if (!board || !player || !side) return;
+    // パネルの幅は ui-resizable が決める。図・触る画面・下の帯は、この値で場所を合わせる
+    const widen = () => {
+      document.documentElement.style.setProperty("--proto-side", `${side.offsetWidth}px`);
+      this.#player?.layout();
+      this.#comments?.pins();
+    };
+    widen();
+    // 幅が決まるのは、部品が初めて並んだ後。図の見え始めの位置も、そこで合わせ直す
+    let first = true;
+    new ResizeObserver(() => { widen(); if (first) this.board.home(); first = false; }).observe(side);
     this.board = new Board(board, this.studio, () => {
       this.zoom = Math.round(this.board?.camera.pose.z * this.board?.k * 100) || 0;
       this.#comments?.pins();
@@ -79,6 +94,11 @@ export class ProtoApp extends LitElement {
       commentable: () => this.commentable,
     });
     this.#comments = new Comments({
+      own: () => {
+        this.#notebook = document.body.appendChild(new Notebook(this.studio.APP.title));
+        this.#notebook.addEventListener("change", () => this.requestUpdate());
+        return this.#notebook;
+      },
       screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.frames),
       model: () => this.model,
       dragged: () => !this.#player.live && this.board.camera.dragged,
@@ -96,7 +116,8 @@ export class ProtoApp extends LitElement {
     document.body.classList.toggle("folded", this.folded);
     document.body.classList.toggle("commenting", this.commenting);
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
-    if (changed.has("folded")) this.#player?.layout();
+    document.body.classList.toggle("filing", this.filing);
+    if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
     this.#comments?.pins();
   }
 
@@ -132,7 +153,7 @@ export class ProtoApp extends LitElement {
       const first = !this.model;
       this.model = model;
       document.title = `${model.F.title} | ${studio.APP.title}`;
-      // 一覧やファイルを開いている間はそのまま。要件を開いている間は、図のページの要件にする
+      // 一覧を開いている間はそのまま。要件を開いている間は、図のページの要件にする
       if (moved) this.tab = "";
       if (first && asks === id) this.pane = "spec";
       this.board.draw(model);
@@ -180,17 +201,27 @@ export class ProtoApp extends LitElement {
   // ---- 見た目
   override render() {
     const { commenting, folded, file, playing, wrong } = this;
+    const noted = this.#notebook?.notes.length ?? 0;
     return html`
       <main>
         <div id="board"></div>
         <div id="player" hidden></div>
         ${file ? this.#sheet(file) : nothing}
       </main>
-      ${this.#panel()}
+      <ui-resizable id="side" auto-save-id="proto-side">
+        <ui-resizable-panel id="side-panel" default-size="304px" min-size="240px" max-size="100">${this.#panel()}</ui-resizable-panel>
+        <ui-resizable-handle aria-label="パネルの幅"></ui-resizable-handle>
+        <ui-resizable-panel id="side-rest"></ui-resizable-panel>
+      </ui-resizable>
       <div id="folded" class="bar float" ?hidden=${!folded}>
         ${tool("panel", "パネルを開く", { go: () => { this.folded = false; }, side: "right", expanded: false })}
         <button type="button" class="now" @click=${() => { this.folded = false; if (this.pane === "list") this.pane = "spec"; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
       </div>
+      <div id="tools" class="bar float">
+        ${tool("folder", "ファイル", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
+        ${noted ? html`<button type="button" id="noted" aria-label="コメントの一覧（${noted} 件）" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${noted}</button>` : nothing}
+      </div>
+      ${this.filing ? html`<aside id="files" class="float" aria-label="ファイル"><h2>ファイル</h2><div class="body">${this.#files()}</div></aside>` : nothing}
       <div id="zoom" class="bar float" role="group" aria-label="図の大きさ" ?hidden=${playing || Boolean(file)}>
         ${tool("less", "小さくする", { go: () => this.board.zoom(0.8), side: "top", hint: "−" })}
         <output aria-label="実寸に対する大きさ">${this.zoom}%</output>
@@ -206,16 +237,13 @@ export class ProtoApp extends LitElement {
 
   #panel() {
     const { model, pane, folded } = this;
-    const files = pane === "files";
-    const head = files ? html`<h1>ファイル</h1>`
-      : pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="一覧に戻る（${model.F.title}）" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
+    const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="一覧に戻る（${model.F.title}）" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1>${this.studio.APP.title}</h1>`;
     return html`<aside id="panel" class="float" aria-label="一覧と要件" ?hidden=${folded}>
       <header>${head}
-        ${tool("folder", files ? "ファイルを閉じる" : "ファイル", { go: () => { this.pane = files ? "spec" : "files"; }, pressed: files })}
         ${tool("panel", "パネルを畳む", { go: () => { this.folded = true; }, expanded: true })}
       </header>
-      ${files ? html`<div class="body">${this.#files()}</div>` : pane === "spec" && model ? this.#spec(model) : html`<div class="body">${this.#list()}</div>`}
+      ${pane === "spec" && model ? this.#spec(model) : html`<div class="body">${this.#list()}</div>`}
     </aside>`;
   }
   #list() {
@@ -249,9 +277,9 @@ export class ProtoApp extends LitElement {
   #pick(path: string) {
     const [, id, name] = path.match(/^screens\/([^/]+)\/(.*)$/) ?? [];
     const own = id && this.studio.models.has(id) ? id : undefined;
-    if (path.endsWith("/")) { if (own && !name) this.#go(own); return; }
-    if (own && name?.endsWith(".md")) { this.#wanted = { id: own, name }; this.#go(own); return; }
-    if (narrow()) this.folded = true;
+    if (path.endsWith("/")) { if (own && !name) { if (narrow()) this.filing = false; this.#go(own); } return; }
+    if (own && name?.endsWith(".md")) { this.#wanted = { id: own, name }; if (narrow()) this.filing = false; this.folded = false; this.#go(own); return; }
+    if (narrow()) this.filing = false;
     location.hash = `#/${path}`;
   }
   #go(id: string) {
@@ -261,7 +289,7 @@ export class ProtoApp extends LitElement {
   }
   #sheet(path: string) {
     const image = path.startsWith("images/") ? window.protoImages?.[path.slice(7)] : undefined;
-    return html`<article id="file"><header><h2>${path}</h2>${tool("close", "流れに戻る", { go: this.model ? homeOf(this.model) : "#", hint: "Esc", side: "left" })}</header>
+    return html`<article id="file"><header>${tool("back", "流れに戻る", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
       ${image ? html`<img src=${image} alt=${path}>` : html`<pre tabindex="0">${FILES[path]}</pre>`}</article>`;
   }
 }

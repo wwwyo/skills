@@ -30,7 +30,7 @@ const act = (screen: Screen, { click, type, text = "", wait }: Action) => {
   (hit as HTMLElement).click();
 };
 
-const rehearse = async (model: Model, usual: string) => {
+const rehearse = async (model: Model) => {
   const { condition } = model;
   const say = (v: unknown) => JSON.stringify(v) ?? "無し";
   for (const x of model.nodes.values()) {
@@ -52,8 +52,6 @@ const rehearse = async (model: Model, usual: string) => {
       act(screen, x.step);
       await settle(screen);
       if (thrown[0]) throw new Error(thrown[0]);
-      // 文字の長さのように state を替えた姿では、打った文字までは替わらないので、押せるかだけを見る
-      if (condition.begins !== usual) continue;
       const now = take(screen);
       const wrong = [...new Set([...Object.keys(x.state), ...Object.keys(now)])].filter((key) => !same(x.state[key], now[key]));
       if (wrong.length) problems.push(`${where}に書いた state と、操作した結果が違います: ${wrong.map((key) => `${key} は、書いたのが ${say(x.state[key])}、結果が ${say(now[key])}`).join("、")}`);
@@ -70,8 +68,7 @@ const rehearse = async (model: Model, usual: string) => {
 /** 全部の画面で書いてある操作を本当に行い、書いてある state になるかを見る。案と条件も1つずつ替える */
 export const check = async ({ axes, models, others, make, conditionOf }: Studio) => {
   const looks = ["", ...axes.flatMap(({ id, options }) => Object.keys(options).slice(1).map((key) => `${id}=${key}`))];
-  const usual = conditionOf("").begins;
   for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) for (const look of looks)
-    await rehearse(await make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id)), usual);
+    await rehearse(await make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id)));
   return [...new Set(problems)];
 };

@@ -21,7 +21,7 @@ export interface Feature {
 }
 export interface Choice { id: string; options: Record<string, string>; pick: string }
 
-export interface ConditionOption { title: string; size?: [number, number]; state?: (state: State) => State | void }
+export interface ConditionOption { title: string; size?: [number, number] }
 export interface AppConfig { title: string; size: [number, number]; conditions?: Record<string, Record<string, ConditionOption>> }
 
 /** 画面1枚をどの姿で見るか。条件（明るさ・幅など）と、選んでいる案 */
@@ -35,10 +35,7 @@ export interface Condition {
   /** ふだんと違う案だけの query */
   chosen: string;
   query: string;
-  /** state まで変わる条件。同じなら、触っている途中の state のまま見た目だけを替えられる */
-  begins: string;
   next(id: string, key: string): Condition;
-  prepare(state: State): State;
 }
 
 /** 描いてみて分かること */
@@ -49,27 +46,28 @@ export interface Look {
   docs: [text: string, name: string][];
   asks: string[];
   targets: Record<string, string[]>;
+  /** 押す所・打つ所の、画面の中での高さ */
+  heights: Record<string, number>;
 }
 export interface Node extends Look {
   id: string;
   name: string;
   parent?: Node;
   children: Node[];
-  chain: Chain;
   raw: State;
   state: State;
   step: Step;
   as: string;
   proves: string[];
 }
-export interface Chain { title?: string; parent?: Chain; nodes: Node[] }
 export interface Model {
   id: string;
   F: Feature;
   condition: Condition;
   choices: Choice[];
   nodes: Map<string, Node>;
-  chains: Chain[];
+  /** 流れごとの、最初の画面 */
+  flows: { title?: string; first: Node }[];
   /** 名前ごとの姿。案どうしを比べるのに使う */
   looks: Map<string, string>;
   at(from: string): Node | undefined;
@@ -80,7 +78,7 @@ export interface Model {
 }
 export type Screen = LitElement & Record<string, unknown> & { shadowRoot: ShadowRoot };
 
-// ---- claude.ai の Artifact が渡す、コメントの口
+// ---- コメントの口。claude.ai の Artifact が渡す物と同じ形で、notebook.ts も同じ形で答える
 export interface Point { x: number; y: number }
 export interface Thread { id: string; anchor: string }
 export interface Comments {
@@ -92,7 +90,7 @@ export interface CommentsShell {
   customAnchors(on: {
     mode(on: boolean): void;
     threads(all: Thread[]): void;
-    reveal(id: string): void;
+    reveal(id: string): void | Promise<void>;
     composing(open: boolean): void;
   }): Promise<Comments>;
 }

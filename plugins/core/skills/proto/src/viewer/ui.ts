@@ -13,7 +13,7 @@ const ICONS = {
   panel: "M3.8 3h8.4a1.3 1.3 0 0 1 1.3 1.3v7.4a1.3 1.3 0 0 1-1.3 1.3H3.8a1.3 1.3 0 0 1-1.3-1.3V4.3A1.3 1.3 0 0 1 3.8 3zM6.3 3v10",
   folder: "M2.5 4.8v6.7a1.3 1.3 0 0 0 1.3 1.3h8.4a1.3 1.3 0 0 0 1.3-1.3V6.6a1.3 1.3 0 0 0-1.3-1.3H8.2L6.7 3.5H3.8a1.3 1.3 0 0 0-1.3 1.3z",
   page: "M4.8 2.5h4l3 3v6.7a1.3 1.3 0 0 1-1.3 1.3H4.8a1.3 1.3 0 0 1-1.3-1.3V3.8a1.3 1.3 0 0 1 1.3-1.3zM8.8 2.5v3h3",
-  close: "M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6",
+  check: "M3.4 8.4l3 3l6.2-6.8",
   cursor: "M3.6 3.2l8.8 3.5l-3.7 1.5l-1.5 3.7z",
   comment: "M3.8 3h8.4a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3H8.4L5.6 13.2v-2.4H3.8a1.3 1.3 0 0 1-1.3-1.3V4.3A1.3 1.3 0 0 1 3.8 3z",
   flow: "M2.5 5.2h3.6v5.6H2.5zM9.9 5.2h3.6v5.6H9.9zM6.1 8h3.8",
@@ -52,9 +52,8 @@ export const conditions = ({ axes }: Studio, { condition, open, turn, reopen }: 
   return html`<ui-popover @openchange=${told} @openchangecomplete=${told}>
     <ui-popover-trigger><button class="turn" type="button" aria-label=${label} title="条件を変える">${icon("tune")}${changed ? html`<span>${changed}</span>` : nothing}</button></ui-popover-trigger>
     <ui-popover-content class="float" side="bottom" align="end" side-offset="6" collision-padding="12" aria-label="この画面の条件">${open ? axes.map(({ id, options }) => html`
-      <ui-segmented-control aria-label=${id} .value=${condition.picked.find((p) => p.id === id)?.key} @valuechange=${(e: Event) => turn(condition.next(id, picked(e)))}>
-        <ui-segmented-control-indicator></ui-segmented-control-indicator>
-        ${Object.entries(options).map(([key, { title }]) => html`<ui-segmented-control-item value=${key}>${title}</ui-segmented-control-item>`)}
-      </ui-segmented-control>`) : nothing}</ui-popover-content>
+      <ui-radio-group class="menu" aria-label=${id} .value=${condition.picked.find((p) => p.id === id)?.key} @valuechange=${(e: Event) => turn(condition.next(id, picked(e)))}>
+        ${Object.entries(options).map(([key, { title }]) => html`<label><ui-radio value=${key}><ui-radio-indicator>${icon("check")}</ui-radio-indicator></ui-radio>${title}</label>`)}
+      </ui-radio-group>`) : nothing}</ui-popover-content>
   </ui-popover>`;
 };

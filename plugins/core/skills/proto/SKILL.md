@@ -33,7 +33,7 @@ proto man flow          # topic ごとの書き方（docs・screen・flow・proj
 3. **`screen.js`**: どの姿もプロパティだけから描く Lit の要素 1 つ（`man screen`）
 
 - 流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる
-- 文言・名前・数字は、実際にありそうな物にする。長い名前や 0 件など、崩れやすい中身も `conditions` か画面で見せる
+- 文言・名前・数字は、実際にありそうな物にする。長い名前や 0 件など、崩れやすい中身も、流れの中の画面にして見せる
 - 案は、決め手が本当に分かれる所にだけ作り、違いが一目で分かるものにする。案ごとに得るもの・失うものを `.md` に書く
 - 見て分かることは説明しない。見えない決まり（いつ消えるか、上限、続けて押した時）だけを `data-doc` に書く
 
@@ -44,7 +44,7 @@ proto render strike -o <一時 dir>/flow.png                                # �
 proto render strike/struck --context undo=B --context theme=dark -o …     # 1画面。案と条件を替えて
 ```
 
-書いた物から見た目を想像しない。撮った PNG を開いて、重なり・はみ出し・文字の切れ・目立つ順番を見て直す。全部の案と、暗い画面・小さい幅・長い文字を見る。撮った画像は置き場に入れない。
+書いた物から見た目を想像しない。撮った PNG を開いて、重なり・はみ出し・文字の切れ・目立つ順番を見て直す。全部の案と、暗い画面・小さい幅・長い中身の画面を見る。撮った画像は置き場に入れない。
 
 ## 4. 確かめる
 
@@ -53,7 +53,9 @@ proto render strike/struck --context undo=B --context theme=dark -o …     # 1�
 
 ## 見せる
 
-`build` した `index.html` は外から何も読まないので、そのまま開ける。Artifact を作れるなら publish してリンクを渡し、直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡すと、見る人が要素を選んでコメントできる。コメントの宛先（`strike/struck?undo=A&theme=dark #restore`）は、そのまま `render` に渡せる。Artifact を作れなければ、HTML の path とスクリーンショットを渡す。
+`build` した `index.html` は外から何も読まないので、そのまま開ける。見る人は下の真ん中のボタンから要素を選んでコメントを書ける。書いた物は見た人のブラウザに残り、右上の一覧の「全部コピー」で宛先付きの文になるので、それを貼ってもらう。
+
+Artifact を作れるなら publish してリンクを渡し、直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡すと、コメントは claude.ai のコメントになり、コピーしなくても届く。コメントの宛先（`strike/struck?undo=A&theme=dark #restore`）は、そのまま `render` に渡せる。Artifact を作れなければ、HTML の path とスクリーンショットを渡す。
 
 伝えるのは、触ってほしい流れと、決めてほしい所だけにする。
 

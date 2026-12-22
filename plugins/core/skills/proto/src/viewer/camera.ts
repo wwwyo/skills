@@ -86,6 +86,7 @@ export class Camera {
   #place(pose: Pose) {
     this.pose = this.#within(pose);
     this.#world.style.transform = `translate(${this.pose.x}px, ${this.pose.y}px) scale(${this.pose.z})`;
+    this.#world.style.setProperty("--z", String(this.pose.z));
     this.#hooks.moved();
   }
   #at(e: { clientX: number; clientY: number }): Point {
