@@ -13,7 +13,7 @@ const HELP = `使い方: prototype.mjs <command> [options]
                         --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
   add <id>            機能を screens/<id>/ に足す（1フォルダ = 1ページ）
                         --title <機能の名前>
-  tree [id]           要件・流れ・画面の ref を出す
+  tree [id]           文書の項目・流れ・画面の ref を出す
                         --json
   diagnostics         条件を1つずつ替えながら全部の流れを辿り、問題を出す。あれば exit 1
   render <ref>        PNG を撮る
@@ -55,15 +55,14 @@ const TOKENS_CSS = `/* アプリの token の CSS をそのまま写す（:root 
 :host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
 :host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
 `;
-const REQUIREMENTS_MD = (title) => `# ${title}
+const REQUIREMENTS_MD = `# 要件
 
 TODO: 誰がどんな時に困っているか
 
-## 要件
-
 - first: TODO はい・いいえで答えられる1文
 `;
-const SCREEN_JS = `prototype({
+const SCREEN_JS = (title) => `prototype({
+  title: ${JSON.stringify(title)},
   view: (s) => html\`
     <main>
       <button data-do="press" data-meets="first">\${s.pressed ? "押した" : "押す"}</button>
@@ -87,51 +86,51 @@ const place = () => {
 };
 const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
-// ---- requirements.md。見出しと箇条書きの形だけで決まる
-const parseRequirements = (text) => {
-  const docs = { title: "", why: "", requirements: {}, choices: [] };
-  const problems = [];
-  let section = "why";
-  let last = null;
-  const why = [];
-  text.split(/\r?\n/).forEach((line, i) => {
-    const wrong = (message) => problems.push(`${i + 1}行目: ${message}`);
-    if (line.includes("TODO")) wrong("TODO が残っています");
-    const heading = line.match(/^(#{1,3})\s+(.*?)\s*$/);
-    if (heading) {
-      const [, { length: level }, name] = heading;
-      last = null;
-      if (level === 1) docs.title = name;
-      else if (level === 2) section = { 要件: "requirements", 決める所: "choices" }[name] ?? "other";
-      else if (section === "choices") {
-        const [, id, title] = name.match(/^([\w-]+):\s*(.+)$/) ?? [];
-        if (id) docs.choices.push({ id, title, options: {} });
-        else wrong("「### <id>: <何を決めるか>」と書いてください");
-      }
-      return;
-    }
-    if (section === "why") return void why.push(line.trim());
-    if (section === "other" || !line.trim()) return;
-    if (/^\s/.test(line) && last) return last(line.trim());
-    const [, id, body] = line.match(/^[-*]\s+([\w-]+):\s*(.+?)\s*$/) ?? [];
-    if (!id) return wrong(section === "requirements" ? "「- <id>: <要件>」と書いてください" : "「- A: <案の名前>」と書いてください");
-    if (section === "requirements") {
-      if (docs.requirements[id]) wrong(`要件の id「${id}」が2つあります`);
-      docs.requirements[id] = body;
-      last = (more) => { docs.requirements[id] += more; };
+// ---- Markdown をパネルに出す HTML にする。扱うのは、見出し・段落・箇条書き・表・引用・コード・太字・リンク
+// 「- tap: 文」のように頭に名前を付けた項目は、画面の要素から data-meets="tap" で指せる
+const ITEM = /^([a-z][\w-]*):\s+(.+)$/;
+const markdown = (text) => {
+  const inline = (v) => v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+    .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  // 行の端が日本語なら、つなぐ時に空白を入れない
+  const join = (lines) => lines.map((l) => l.trim()).reduce((a, b) => a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b, "");
+  const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+  const KINDS = [
+    ["code", /^```/], ["heading", /^#{1,6}\s/], ["table", /^\s*\|/], ["quote", /^>/], ["ol", /^\d+[.)]\s/], ["ul", /^[-*]\s/],
+  ];
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  while (lines.length) {
+    const line = lines[0];
+    if (!line.trim()) { lines.shift(); continue; }
+    const kind = KINDS.find(([, test]) => test.test(line))?.[0] ?? "p";
+    const take = (more) => { const got = [lines.shift()]; while (lines.length && more(lines[0])) got.push(lines.shift()); return got; };
+    const same = (l) => l.trim() && (KINDS.find(([, test]) => test.test(l))?.[0] ?? "p") === kind;
+    if (kind === "code") {
+      const body = take((l) => !/^```/.test(l)).slice(1);
+      lines.shift();
+      out.push(`<pre>${body.join("\n").replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</pre>`);
+    } else if (kind === "heading") {
+      out.push(`<h3>${inline(lines.shift().replace(/^#+\s+/, "").trim())}</h3>`);
+    } else if (kind === "table") {
+      const [head, ...rows] = take(same).filter((l) => !/^[\s|:-]+$/.test(l)).map(cells);
+      out.push(`<table><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`);
+    } else if (kind === "quote") {
+      out.push(`<blockquote>${inline(join(take(same).map((l) => l.replace(/^>\s?/, ""))))}</blockquote>`);
+    } else if (kind === "p") {
+      out.push(`<p>${inline(join(take(same)))}</p>`);
     } else {
-      const choice = docs.choices.at(-1);
-      if (!choice) return wrong("案の前に「### <id>: <何を決めるか>」がありません");
-      const option = (choice.options[id] = { title: body, note: "" });
-      last = (more) => { option.note += more; };
+      const mark = KINDS.find(([name]) => name === kind)[1];
+      const items = [];
+      for (const l of take((l) => same(l) || /^\s+\S/.test(l))) mark.test(l) ? items.push([l.replace(mark, "")]) : items.at(-1).push(l.replace(/^\s+([-*]|\d+[.)])\s/, "・"));
+      out.push(`<${kind}>${items.map((i) => {
+        const [, id, body] = join(i).match(ITEM) ?? [, "", join(i)];
+        return `<li${id ? ` data-item="${id}"` : ""}>${inline(body)}</li>`;
+      }).join("")}</${kind}>`);
     }
-  });
-  docs.why = why.filter(Boolean).join("");
-  if (!docs.title) problems.push("「# <機能の名前>」がありません");
-  if (!docs.why) problems.push("名前の下に、誰がどんな時に困っているかがありません");
-  if (!Object.keys(docs.requirements).length) problems.push("「## 要件」に要件がありません");
-  for (const c of docs.choices) if (Object.keys(c.options).length < 2) problems.push(`決める所「${c.title}」の案が2つ以上ありません`);
-  return { docs, problems };
+  }
+  return out;
 };
 
 // ---- 置き場と土台を1つの HTML にする。tokens・components・blocks・screens の順に読み、screens/ の1フォルダが1ページになる
@@ -149,11 +148,22 @@ const bundle = (dir) => {
   const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
   const scripts = pages.flatMap((id) => {
     const at = (file) => `screens/${id}/${file}`;
-    const text = read(join(dir, at("requirements.md")));
-    const { docs, problems: found } = parseRequirements(text);
-    problems.push(...(text ? found : ["ありません"]).map((p) => `${at("requirements.md")}: ${p}`));
+    const names = list(`screens/${id}`).map((d) => d.name).filter((name) => name !== "screen.js");
+    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `${at(name)}: 読まれません（置けるのは screen.js と *.md。見た目は screen.js の css に書く）`));
+    const items = {};
+    const docs = names.filter((name) => name.endsWith(".md")).map((name) => {
+      const text = read(join(dir, at(name)));
+      text.split("\n").forEach((line, i) => { if (line.includes("TODO")) problems.push(`${at(name)}: ${i + 1}行目: TODO が残っています`); });
+      const [, title, rest] = text.match(/^\s*#\s+(.+?)[ \t]*(?:\r?\n([^]*))?$/) ?? [, "", text];
+      const body = markdown(rest ?? "");
+      for (const [, item, words] of body.join("").matchAll(/<li data-item="([^"]+)">(.*?)<\/li>/g)) {
+        if (items[item]) problems.push(`${at(name)}: 「${item}:」という項目が、screens/${id}/ に2つあります`);
+        items[item] = words.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code));
+      }
+      return { name, title: title || name.replace(/\.md$/, ""), headed: Boolean(title), body };
+    });
     return [
-      script(`prototypeDocs(${json({ id, ...docs, title: docs.title || id, css: read(join(dir, at("screen.css"))) })})`, at("requirements.md")),
+      script(`prototypeDocs(${json({ id, items, docs })})`, `screens/${id}/*.md`),
       script(`{${read(join(dir, at("screen.js")))}\n}`, at("screen.js")),
     ];
   });
@@ -182,8 +192,8 @@ const add = () => {
   const dir = join(place(), "screens", target);
   if (existsSync(dir)) fail(`${dir} はもうあります`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD(opt.title ?? target));
-  writeFileSync(join(dir, "screen.js"), SCREEN_JS);
+  writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD);
+  writeFileSync(join(dir, "screen.js"), SCREEN_JS(opt.title ?? target));
   console.log(`足しました: ${dir}`);
 };
 
@@ -287,8 +297,8 @@ const tree = () => browse(async ({ kit }) => {
   for (const p of shown) {
     console.log(`\n${p.id}  ${p.title}`);
     const screens = p.flows.flatMap((f) => f.screens);
-    for (const [id, text] of Object.entries(p.requirements)) console.log(`  要件 ${id}: ${text}  → ${screens.find((s) => s.meets.includes(id))?.ref ?? "満たす要素が無い"}`);
-    for (const [id, options] of Object.entries(p.choices)) console.log(`  決める所 ${id}: ${options.join("・")}`);
+    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${screens.find((s) => s.meets.includes(id))?.ref ?? "要素が無い"}`);
+    for (const [id, options] of Object.entries(p.choices)) console.log(`  案 ${id}: ${options.join("・")}`);
     for (const flow of p.flows) {
       console.log(`  流れ ${flow.id}: ${flow.title}${flow.from ? `（${flow.from} から）` : ""}`);
       for (const screen of flow.screens) console.log(`    ${screen.ref}  ${screen.as}`);

@@ -1,4 +1,4 @@
-// 一覧の画面。over にはその上に重ねる物、meets には部品ごとの要件を渡す
+// 一覧の画面。over にはその上に重ねる物、meets には部品ごとの data-meets を渡す
 const listScreen = (s, { notice, row, over, meets = {} } = {}) => html`
   <main class="screen">
     <header>

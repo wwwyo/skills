@@ -1,7 +1,13 @@
 const lastName = (s) => s.items.find((i) => i.id === s.last)?.name;
 
 prototype({
-  // 決める所の答えは s.<決める所の id> に入る。案ごとの違いは、これを見て描き分ける
+  title: "買った物を消す",
+
+  // 決めてもらう案。先頭が推し。選ばれた案は s.undo に入るので、違いはこれを見て描き分ける
+  choices: {
+    undo: { A: "下に「元に戻す」を出す", B: "行の中に「戻す」を出す", C: "消す前に聞く" },
+  },
+
   view: (s) => listScreen(s, {
     // C は2回押すので、「1回押すだけで消せる」を満たさない
     meets: { left: "left", row: s.undo !== "C" && "tap" },
@@ -60,4 +66,16 @@ prototype({
       ],
     },
   ],
+
+  css: `
+    .clear { display: block; min-height: 48px; margin: 8px 24px; padding: 0; color: var(--leaf); font-weight: 700; }
+    li .back { flex: none; margin-left: auto; padding: 6px 12px; border-radius: 10px; background: var(--mint); color: var(--leaf); font-size: 15px; font-weight: 700; }
+    .toast { position: absolute; inset: auto 24px 108px; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 18px; border-radius: 14px; background: var(--bar); color: #fff; opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .2s, transform .2s, visibility .2s; }
+    .toast.open { opacity: 1; visibility: visible; transform: none; }
+    .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast button { flex: none; min-height: 44px; padding: 0 12px; color: #ffc9a8; font-weight: 700; }
+    .sheet b { grid-column: 1 / -1; font-size: 19px; }
+    .sheet b + button { grid-column: 1 / -1; }
+    .sheet .plain { grid-column: 1 / -1; background: var(--field); color: var(--ink); }
+  `,
 });

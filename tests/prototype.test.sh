@@ -30,15 +30,25 @@ try {
   ok(fresh, "add", "first", "--title", "最初の機能");
   for (const id of ["first", "Bad Id"]) assert.notEqual(run(fresh, "add", id).status, 0, `add ${id} は断る`);
   const html = readFileSync(ok(fresh, "build").trim(), "utf8");
-  assert.match(html, /"id":"first","title":"最初の機能"/);
+  assert.match(html, /title: "最初の機能"/);
   assert.match(html, /TODO が残っています/);
   assert.notEqual(run(work, "build").status, 0, "置き場でない所では断る");
 
   // 文の中の </script> や $& で HTML が壊れない
-  const odd = "# 変な名前 $& </script>\n\n困る\n\n## 要件\n\n- first: 押せる\n";
+  const odd = "# 変な名前 $& </script>\n\n困る\n\n- first: 押せる\n";
   writeFileSync(join(fresh, "screens/first/requirements.md"), odd);
   const safe = readFileSync(ok(fresh, "build").trim(), "utf8");
   assert.ok(safe.includes("変な名前 $& \\u003c/script>"));
+
+  // ほかの Markdown はタブになり、書いた HTML はそのまま動かない
+  writeFileSync(join(fresh, "screens/first/notes.md"), '# 調べたこと\n\n**太字** と <img src=x onerror="alert(1)"> と [外](https://example.com/a) と [悪](javascript:alert)\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n- 一\n  続き\n- 二\n');
+  const docs = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/prototypeDocs\((\{.*\})\)/)[1]);
+  assert.equal(docs.docs[0].title, "調べたこと");
+  assert.equal(docs.docs[0].body.join(""), '<p><b>太字</b> と &#60;img src=x onerror=&#34;alert(1)&#34;&#62; と <a href="https://example.com/a" target="_blank" rel="noopener">外</a> と [悪](javascript:alert)</p><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table><ul><li>一続き</li><li>二</li></ul>');
+
+  // 拡張子だけで拾い、ファイル名の順に並ぶ。名前の付いた項目は、どの文書のどこにあっても拾う
+  assert.deepEqual(docs.docs.map((d) => d.name), ["notes.md", "requirements.md"]);
+  assert.deepEqual(docs.items, { first: "押せる" });
 
   const probe = run(fresh, "tree");
   if (/Chrome か Chromium が見つかりません/.test(probe.out)) {
@@ -71,9 +81,12 @@ try {
       assert.equal(status, 1, `${to} を見逃した`);
       return out;
     };
-    assert.match(change("screens/strike/requirements.md", "- tidy:", "- neat:"), /要件「消した物をまとめて片付けられる」を満たす要素[^]*「tidy」が requirements にありません/);
-    assert.match(change("screens/strike/requirements.md", "- tap: ", "- "), /requirements\.md: 7行目/);
+    assert.match(change("screens/strike/requirements.md", "- tidy:", "- neat:"), /「neat: 消した物をまとめて片付けられる」を指す要素[^]*「tidy」が、どの \.md の項目にもありません/);
+    assert.match(change("screens/strike/requirements.md", "- tap: ", "- left: "), /「left:」という項目が、screens\/strike\/ に2つあります/);
     assert.match(change("screens/strike/screen.js", 'do: "undo", as', 'do: "undone", as'), /undone/);
+    writeFileSync(join(sample, "screens/strike/screen.css"), ".a {}");
+    assert.match(run(sample, "diagnostics").out, /screens\/strike\/screen\.css: 読まれません/);
+    rmSync(join(sample, "screens/strike/screen.css"));
     assert.match(change("screens/strike/screen.js", ', as: "一覧を開く"', ""), /見出し（as）の無い画面/);
     assert.match(change("screens/strike/screen.js", 'do: "cancel", as: "「やめる」を押す"', 'do: "cancel"'), /見出し（as）の無い画面/);
     assert.match(change("screens/offline/screen.js", "prototype({", "prototype({ ("), /offline\/screen\.js/);

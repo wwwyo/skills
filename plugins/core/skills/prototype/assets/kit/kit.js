@@ -15,7 +15,7 @@
   // images/ の画像。<img src="${image("milk.jpg")}"> のように使う
   window.image = (name) => window.prototypeImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
 
-  // requirements.md から作った docs を先に受け取り、続く screen.js の prototype({…}) と合わせる
+  // .md から作った docs を先に受け取り、続く screen.js の prototype({…}) と合わせる
   const features = new Map();
   let reading = null;
   window.prototypeDocs = (docs) => features.set(docs.id, (reading = docs));
@@ -58,9 +58,8 @@
 
   // ---- 1つの prototype から、案ごとの画面を全部作り、宣言どおりに辿れるかを確かめる
   const build = (id, F, look, prepare) => {
-    const report = (text) => problems.push(`${F.title}: ${text}`);
-    const requirements = Object.keys(F.requirements ?? {});
-    const choices = (F.choices ?? []).map((c) => ({ ...c, pick: Object.keys(c.options)[0] }));
+    const report = (text) => problems.push(`screens/${id}: ${text}`);
+    const choices = Object.entries(F.choices ?? {}).map(([id, options]) => ({ id, options, pick: Object.keys(options)[0] }));
     const picks = Object.fromEntries(choices.map((c) => [c.id, c.pick]));
     // 決める所の先頭の案が推し。残りは、決める所を1つだけ別の案に替えたもの
     const variants = [{ set: picks }, ...choices.flatMap((c) =>
@@ -125,13 +124,13 @@
 
     const met = new Set(flows.flatMap((f) => f.runs[0].filter(Boolean).flatMap((x) => x.meets)));
     const claimed = new Set(flows.flatMap((f) => f.runs.flat().filter(Boolean).flatMap((x) => x.meets)));
-    for (const r of requirements) if (!met.has(r)) report(`要件「${F.requirements[r]}」を満たす要素が、どの画面にもありません（data-meets="${r}"）`);
-    for (const m of claimed) if (!requirements.includes(m)) report(`data-meets の「${m}」が requirements にありません`);
+    for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`文書の「${item}: ${words}」を指す要素が、どの画面にもありません（data-meets="${item}"）`);
+    for (const m of claimed) if (!F.items[m]) report(`data-meets の「${m}」が、どの .md の項目にもありません`);
     for (const c of choices) {
       const differs = (v) => flows.some((f) => f.runs[v].some((x, n) => x?.look !== f.runs[0][n]?.look));
-      variants.forEach((v, n) => { if (v.choice === c && !differs(n)) report(`案${v.option}「${c.options[v.option].title}」が、どの画面でも案${c.pick}と同じです`); });
+      variants.forEach((v, n) => { if (v.choice === c && !differs(n)) report(`案${v.option}「${c.options[v.option]}」が、どの画面でも案${c.pick}と同じです`); });
     }
-    return { id, F, choices, variants, flows, requirements, act, control };
+    return { id, F, choices, variants, flows, act, control };
   };
 
   const start = async () => {
@@ -227,7 +226,8 @@
     const usual = conditionOf("");
     const models = new Map();
     for (const [id, F] of features) {
-      if (!F.view || !F.flows) { problems.push(`screens/${id}/screen.js を読めないか、prototype({ view, act, flows }) がありません`); continue; }
+      if (!F.view || !F.flows) { problems.push(`screens/${id}/screen.js を読めないか、prototype({ title, view, act, flows }) がありません`); continue; }
+      if (!F.title) problems.push(`screens/${id}/screen.js: title がありません`);
       try { models.set(id, await make(id, usual)); } catch (error) { problems.push(`screens/${id}/screen.js: ${error.message}`); }
     }
     if (!features.size) problems.push("screens/ に機能がまだありません");
@@ -255,7 +255,7 @@
     };
     const notesOn = (F, app, doc) => {
       const found = [...(doc ? [{ text: doc }] : []), ...[...app.querySelectorAll("[data-meets],[data-doc]")].filter(seen).flatMap((node) => [
-        ...(node.dataset.meets ?? "").split(" ").filter((r) => F.requirements[r]).map((r) => ({ node, requirement: r, text: F.requirements[r] })),
+        ...(node.dataset.meets ?? "").split(" ").filter((item) => F.items[item]).map((item) => ({ node, text: F.items[item] })),
         ...(node.dataset.doc ? [{ node, text: node.dataset.doc }] : []),
       ])];
       return found.filter((note, i) => found.findIndex((o) => o.text === note.text) === i);
@@ -266,9 +266,8 @@
       const scaled = box.height / side.offsetHeight || 1;
       let floor = 0;
       const placed = notes.map((note) => ({ ...note, y: note.node ? Math.max(0, (note.node.getBoundingClientRect().top - box.top) / scaled) : 0 }));
-      for (const { node, requirement, text, y } of placed.sort((a, b) => a.y - b.y)) {
-        const note = el("p", { className: `note${requirement ? " requirement" : ""}${node ? "" : " screen"}` }, text);
-        if (requirement) Object.assign(note.dataset, { requirement }), note.title = "要件";
+      for (const { node, text, y } of placed.sort((a, b) => a.y - b.y)) {
+        const note = el("p", { className: "note" }, text);
         note.onpointerenter = () => node?.setAttribute("data-lit", "");
         note.onpointerleave = () => node?.removeAttribute("data-lit");
         side.append(note);
@@ -301,24 +300,21 @@
       };
       return el("li", {}, a);
     }))); };
-    const spec = (model) => {
+    const spec = (model, open = 0) => {
       listing = false;
-      const { F, choices } = model;
-      const item = (r) => spot(`要件/${r}`, el("li", { textContent: F.requirements[r] }));
-      const decide = (c) => {
-        return el("section", { className: "choice" },
-          el("h3", { textContent: c.title }),
-          el("ul", {}, ...Object.entries(c.options).map(([o, option]) => spot(`決める所/${c.id}/${o}`, el("li", {},
-            el("b", { className: "tag", textContent: o }),
-            el("div", {}, el("strong", { textContent: option.title }), o === c.pick && el("em", { textContent: "推し" }), el("p", { textContent: option.note })))))));
-      };
+      const { F } = model;
+      const doc = F.docs[open];
+      const tabbed = F.docs.length > 1;
+      // コメントの宛先にするため、塊には「ファイル名/順番」、名前の付いた項目には「#名前」を付ける
+      const body = (doc?.body ?? []).map((part, i) => spot(`${doc.name}/${i + 1}`, parse(part).firstElementChild));
+      for (const part of body) for (const item of part.querySelectorAll("[data-item]")) spot(`#${item.dataset.item}`, item);
       const back = el("button", { type: "button", className: "up", title: "一覧に戻る", onclick: () => list(model) }, icon("back"), F.title);
-      fill(
-        el("h2", {}, back),
-        spot("なぜ", el("p", { textContent: F.why })),
-        el("h3", { textContent: "要件" }),
-        el("ul", { className: "requirements" }, ...model.requirements.map(item)),
-        ...choices.map(decide));
+      fill(el("h2", {}, back), !tabbed && doc?.headed && el("h3", { textContent: doc.title }), ...body);
+      if (tabbed) $("side").firstChild.after(el("nav", { className: "tabs" }, ...F.docs.map((page, i) => {
+        const tab = el("button", { type: "button", textContent: page.title, onclick: () => { spec(model, i); $("side").querySelectorAll(".tabs button")[i].focus(); } });
+        tab.setAttribute("aria-pressed", String(i === open));
+        return tab;
+      })));
     };
 
     // ---- 画面ごとの条件。見出しの横のボタンで、その画面だけを切り替える
@@ -355,6 +351,7 @@
 
     // ---- 道具はアイコンだけの小さな帯にする
     const ICONS = {
+      play: "M5 3.2v9.6L12.8 8z",
       tune: "M2 5h6M12 5h2M2 11h2M8 11h6M10 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M6 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
       less: "M3 8h10",
       more: "M3 8h10M8 3v10",
@@ -457,20 +454,21 @@
             const { host, app } = device({ F: model.F, condition: model.condition }, x.markup, () => { styled += 1; redraw(); });
             host.inert = true;
             const place = placeOf(model, flow, n, variant);
-            const shot = el("a", { className: "shot" }, host);
-            shot.setAttribute("aria-label", `${flow.title} の ${n + 1}${variant.option ? ` 案${variant.option}` : ""} から触る`);
+            const shot = el("div", { className: "shot", role: "img" }, host);
+            shot.setAttribute("aria-label", `${flow.title}: ${x.as}${variant.option ? `（案${variant.option}）` : ""}`);
+            const start = tool("play", "ここから触る", "#");
             const splits = v === 0 && variants.find((o, i) => o.choice && flow.runs[i][n] && flow.runs[i][n].look !== x.look)?.choice;
             const letter = variant.option ?? splits?.pick;
             const side = el("div", { className: "notes" });
             const node = el("div", { className: `node${x.broken ? " broken" : ""}` },
-              el("div", { className: "cause" }, letter && el("b", { className: "tag", textContent: letter }), x.as,
-                splits && el("span", { className: "tail" }, tool("beside", `${Object.keys(splits.options).join("・")} を並べて触る`, `#${model.id}/${flow.id}/${n + 1}/${splits.id}`))),
+              el("div", { className: "cause" }, letter && el("b", { className: "tag", textContent: letter }), el("span", { className: "name", textContent: x.as }),
+                el("span", { className: "tail" }, start, splits && tool("beside", `${Object.keys(splits.options).join("・")} を並べて触る`, `#${model.id}/${flow.id}/${n + 1}/${splits.id}`))),
               el("div", { className: "hold" }, side, shot));
             const size = () => {
               const { W, H, query } = node.condition;
               node.style.setProperty("--w", `${W}px`);
               node.style.setProperty("--h", `${H}px`);
-              shot.href = `#${place}${query}`;
+              start.href = `#${place}${query}`;
             };
             Object.assign(node, { app, host, place, shot, side, variant, model, doc: x.step.doc, column: offset + n, condition: turned.get(place) ?? model.condition, async turn(next) {
               const same = (await make(model.id, next)).flows.find((f) => f.id === flow.id).runs[v][n];
@@ -636,7 +634,7 @@
       steer(Math.max(0, run.indexOf(at(run))));
       const pickers = shown.length > 1 ? [] : choices.map((c) => {
         const now = choice === c ? option : c.pick;
-        return el("span", { className: "picks", title: c.title }, ...Object.entries(c.options).map(([o, { title }]) => {
+        return el("span", { className: "picks" }, ...Object.entries(c.options).map(([o, title]) => {
           const a = tool("", `${o} ${title}`, to(n, `${c.id}=${o}`), o);
           a.toggleAttribute("aria-current", o === now);
           return a;
@@ -664,7 +662,7 @@
           paint();
         };
         const head = el("figcaption", {}, ...(shown.length > 1
-          ? [el("b", { className: "tag", textContent: o }), el("span", { className: "heading", textContent: choice.options[o].title })]
+          ? [el("b", { className: "tag", textContent: o }), el("span", { className: "heading", textContent: choice.options[o] })]
           : [heading, ...pickers]), switchOf(pane));
         stage.append(el("figure", {}, head, el("div", { className: "hold" }, shown.length === 1 && side, fit)));
         const paint = () => {
@@ -837,7 +835,14 @@
             const at = screen();
             const next = conditionOf(query);
             if (at && at.condition.query !== next.query) { await at.turn(next); at.relabel(); }
-            if (!path.includes("/")) { fold(false); spec(current.model); }
+            if (!path.includes("/")) {
+              fold(false);
+              // 宛先の塊があるタブを開く
+              const { model } = current;
+              const [name] = anchor.slice(path.length + 1).split("/");
+              const tab = model.F.docs.findIndex((d) => d.name === name || d.body.some((part) => part.includes(`data-item="${name.slice(1)}"`)));
+              spec(model, Math.max(0, tab));
+            }
             find(anchor)?.scrollIntoView({ block: "center", inline: "center" });
             pins();
           };
@@ -902,7 +907,7 @@
         prototypes: [...models.values()].map((model) => ({
           id: model.id,
           title: model.F.title,
-          requirements: model.F.requirements,
+          items: model.F.items,
           choices: Object.fromEntries(model.choices.map((c) => [c.id, Object.keys(c.options)])),
           flows: model.flows.map((flow) => ({
             id: flow.id,
