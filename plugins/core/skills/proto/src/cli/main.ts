@@ -19,7 +19,7 @@ const HELP = `Usage: proto.mjs <command> [options]
                         --title <app name>
                         --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
                           the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
-                        --icon <image file or emoji> (the icon of the browser tab)
+                        --icon <image file or emoji> (the app icon, shown in the browser tab too)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 

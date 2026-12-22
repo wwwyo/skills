@@ -7,16 +7,15 @@ import "@ui-sdk/web/tooltip";
 import "@ui-sdk/web/tree";
 import { problems } from "./author.ts";
 import { ProtoApp } from "./app.ts";
+import { faceOf } from "./icons.ts";
 import { createKit } from "./kit.ts";
 import { createStudio } from "./studio.ts";
 
-/** タブの絵。images/ の画像の名前か、絵文字 */
-const showIcon = (icon: string) => {
+const showIcon = (href: string) => {
   const link = document.createElement("link");
   link.rel = "icon";
-  const drawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="50" font-size="84" text-anchor="middle" dominant-baseline="central">${icon.replace(/[<&]/g, "")}</text></svg>`;
-  link.href = icon.includes(".") ? window.image(icon) : `data:image/svg+xml,${encodeURIComponent(drawn)}`;
-  if (link.getAttribute("href")) document.head.append(link);
+  link.href = href;
+  document.head.append(link);
 };
 
 const start = async () => {
@@ -26,7 +25,8 @@ const start = async () => {
     document.body.textContent = problems.join("\n");
     throw new Error(problems.join("\n"));
   }
-  if (APP.icon) showIcon(APP.icon);
+  const face = faceOf(APP.icon);
+  if (face) showIcon(face);
   const studio = createStudio(APP);
   await studio.load();
   const app = new ProtoApp(studio);

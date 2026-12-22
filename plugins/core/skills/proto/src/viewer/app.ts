@@ -8,7 +8,7 @@ import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, Node, View } from "./types.ts";
-import { icon, type IconName } from "./icons.ts";
+import { faceOf, icon, type IconName } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
@@ -85,10 +85,12 @@ export class ProtoApp extends LitElement {
   /** ファイルの並びから開いた文書。図が変わっても、そのタブを開く */
   #wanted?: { id: string; name: string };
   readonly studio: Studio;
+  readonly #face: string;
 
   constructor(studio: Studio) {
     super();
     this.studio = studio;
+    this.#face = faceOf(studio.APP.icon);
     const { pane, shut, view } = kept();
     Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, commentable: false, wrong: [] });
   }
@@ -304,7 +306,7 @@ export class ProtoApp extends LitElement {
   #panel() {
     const { model, pane, folded } = this;
     const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
-      : html`<h1>${this.studio.APP.title}</h1>`;
+      : html`<h1 class="app">${this.#face ? html`<img src=${this.#face} alt="">` : nothing}<span>${this.studio.APP.title}</span></h1>`;
     return html`<aside id="panel" class="float" aria-label="Features and requirements" ?hidden=${folded}>
       <header>${head}
         ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}

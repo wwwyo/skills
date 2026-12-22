@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 3ed9a6ae53fcfed14ecd1eb6aef1f7053642c5da4267d33385062a9539d47de0
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: bfe5554c81dfd16c3c60ea91e4ad5436df4d09868fd24f242bb1a56c4c522040
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -448,7 +448,7 @@ var HELP = `Usage: proto.mjs <command> [options]
                         --title <app name>
                         --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
                           the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
-                        --icon <image file or emoji> (the icon of the browser tab)
+                        --icon <image file or emoji> (the app icon, shown in the browser tab too)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 

@@ -64,8 +64,10 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 /* ---- パネル。一覧・要件・ファイルが、同じ場所で入れ替わる */
 #panel { position: fixed; z-index: 3; inset: var(--proto-away) auto var(--proto-away) var(--proto-away); display: flex; flex-direction: column; width: var(--proto-side); overflow: hidden; }
 #panel > header { display: flex; flex: none; align-items: center; gap: 2px; padding: 8px 8px 6px 16px; }
-#panel h1 { flex: 1; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; line-height: 1.35; letter-spacing: -.005em; }
-#panel .up { display: flex; align-items: center; gap: 2px; max-width: 100%; min-height: 32px; margin-left: -8px; padding: 4px 8px 4px 2px; border-radius: 9px; font-weight: 650; text-align: start; }
+#panel h1 { flex: 1; overflow-wrap: anywhere; font-size: 14px; font-weight: 400; line-height: 1.35; letter-spacing: -.005em; }
+#panel .app { display: flex; align-items: center; gap: 8px; }
+#panel .app img { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
+#panel .up { display: flex; align-items: center; gap: 2px; max-width: 100%; min-height: 32px; margin-left: -8px; padding: 4px 8px 4px 2px; border-radius: 9px; text-align: start; }
 @media (hover: hover) { #panel .up:hover { background: var(--proto-hover); } }
 #panel .up span { word-break: auto-phrase; }
 .body { flex: 1; min-height: 0; padding: 4px 16px 24px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 8px calc(100% - 20px), transparent); }
