@@ -121,7 +121,8 @@ def main() -> int:
         "plugins": codex_entries,
     })
     roots = {name: f"plugins/{name}/skills" for name in plugins}
-    expected[SKILLCTRL_CONFIG] = dump({"version": 1, "skillRoots": roots})
+    # skill は plugin として Claude Code に届くので、.claude/skills に link を張ると二重に読まれる
+    expected[SKILLCTRL_CONFIG] = dump({"version": 1, "skillRoots": roots, "claudeLinks": False})
     pi = json.loads(PI.read_text(encoding="utf-8"))
     pi["pi"]["skills"] = [f"./{root}" for root in roots.values()]
     expected[PI] = dump(pi)

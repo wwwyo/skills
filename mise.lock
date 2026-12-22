@@ -167,7 +167,7 @@ checksum = "sha256:178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1
 url = "https://dl.google.com/go/go1.27.4.windows-amd64.zip"
 
 [[tools."go:github.com/wwwyo/skillctrl"]]
-version = "ba18581c16128f193f5c90094cf8e2bd5b3814c8"
+version = "f1585c13261190b1625b82c1264121eb92870008"
 backend = "go:github.com/wwwyo/skillctrl"
 
 [[tools.node]]
