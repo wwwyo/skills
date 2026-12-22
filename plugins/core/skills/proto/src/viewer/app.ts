@@ -8,7 +8,7 @@ import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
-import { icon } from "./icons.ts";
+import { icon, type IconName } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
@@ -27,6 +27,11 @@ const branchOf = (paths: string[], at = ""): Branch[] => {
 };
 const tree = branchOf(Object.keys(FILES).sort());
 const folders = (branches: Branch[]): string[] => branches.flatMap(({ path, children }) => (children ? [path, ...folders(children)] : []));
+/** 種類ごとのファイルのアイコン */
+const kindOf = (name: string): IconName => {
+  const end = name.split(".").at(-1)?.toLowerCase() ?? "";
+  return end === "css" || end === "js" || end === "md" ? end : /^(png|jpe?g|gif|webp|avif|svg|ico)$/.test(end) ? "image" : "page";
+};
 const spotted = new WeakMap<Doc, Element[]>();
 /** コメントの宛先にするため、塊には「ファイル名/順番」、名前の付いた項目には「#名前」を付ける */
 const bodyOf = (doc: Doc) => {
@@ -116,7 +121,7 @@ export class ProtoApp extends LitElement {
       screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.shown),
       model: () => this.model,
       dragged: () => !this.#player.live && this.board.camera.dragged,
-      mode: (on) => { this.commenting = on; this.board.comment(on); },
+      mode: (on) => { this.commenting = on; },
       ready: () => { this.commentable = true; this.updateComplete.then(() => this.#player.layout()); },
       open: (anchor) => this.#show(anchor),
       bring: (node) => { if (node.closest("#panel") || this.#player.live) node.scrollIntoView({ block: "center" }); else this.board.reveal(node, true); },
@@ -343,7 +348,7 @@ export class ProtoApp extends LitElement {
     const { model } = this;
     const current = this.file || (model ? `screens/${model.id}/` : "");
     const row = ({ name, path, children }: Branch): unknown => html`<ui-tree-item value=${path}>
-      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "feature" : isTokens(path) ? "swatch" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
+      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "feature" : isTokens(path) ? "swatch" : "folder") : kindOf(name))}<span>${name}</span></ui-tree-item-label>
       ${children ? html`<ui-tree-group>${children.map(row)}</ui-tree-group>` : nothing}
     </ui-tree-item>`;
     return html`<ui-tree aria-label="Files" mode="none" expand-on-press="false" .current=${current} default-expanded=${folders(tree).join(",")} @action=${(e: CustomEvent<{ value: string }>) => this.#pick(e.detail.value)}>${tree.map(row)}</ui-tree>`;

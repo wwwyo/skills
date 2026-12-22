@@ -165,13 +165,14 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
-/* 再生は、画面に乗せるか Tab で移ると右上の角に、枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
+/* 初期状態に戻すボタンと再生は、画面に乗せるか Tab で移ると、右上の角に枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }
-.turn { position: absolute; z-index: 1; top: -12px; right: -12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: calc(.8 * min(1 / var(--z, 1), 1.6)); transition: opacity .16s, scale .32s var(--proto-spring); }
-.turn:focus-visible { opacity: 1; scale: min(1 / var(--z, 1), 1.6); }
-@media (hover: hover) { .face:hover .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
-@media (hover: none) { .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
-.commenting .turn { display: none; }
+.acts { position: absolute; z-index: 1; top: -12px; right: -12px; display: flex; gap: 6px; scale: min(1 / var(--z, 1), 1.6); transform-origin: calc(100% - 16px) 50%; }
+.turn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: .8; transition: opacity .16s, scale .32s var(--proto-spring); }
+:is(.turn:focus-visible, .shot[data-touched] + .acts button) { opacity: 1; scale: 1; }
+@media (hover: hover) { .face:hover .turn { opacity: 1; scale: 1; } }
+@media (hover: none) { .acts a { opacity: 1; scale: 1; } .shot:not([data-touched]) + .acts button { display: none; } }
+.commenting .acts { display: none; }
 .tool[data-open] { background: var(--proto-fill); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 44px; }
@@ -179,7 +180,7 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .which { transform-origin: 0 0; margin: 6px 0 16px; color: var(--proto-quiet); font-size: 11px; line-height: 1.5; }
 .which:last-child { margin-bottom: 0; }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
-.shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
+.shot > .device { transform: scale(var(--k)); transform-origin: 0 0; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
 
@@ -270,7 +271,6 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 
 /* ---- コメントする要素を選んでいる間 */
 .commenting :is([data-spot], .shot) { cursor: crosshair; }
-.commenting .shot > .device { pointer-events: auto; }
 [data-spot][data-aim] { border-radius: 6px; outline: 2px solid var(--proto-ring); outline-offset: 1px; }
 
 /* ---- proto が持つコメント */
@@ -357,7 +357,7 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 
 /* ---- CLI が撮る姿 */
 body.bare { height: auto; overflow: visible; }
-.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .turn) { display: none; }
+.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .acts) { display: none; }
 .bare #board { position: absolute; inset: 0 auto auto 0; width: 100vw; height: 100vh; overflow: visible; }
 .bare .world { padding: 0 20px; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }

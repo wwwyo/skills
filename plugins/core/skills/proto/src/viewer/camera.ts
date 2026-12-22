@@ -10,6 +10,17 @@ const SLOP = 4;
 const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content]";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
+/** 触っている画面の中に、その向きへまだ送れる所があるか */
+const scrolls = (e: WheelEvent) => {
+  const path = e.composedPath().filter((n) => n instanceof HTMLElement);
+  const edge = path.findIndex((n) => n.hasAttribute("data-touched"));
+  return path.slice(0, Math.max(0, edge)).some((n) => {
+    const { overflowX, overflowY } = getComputedStyle(n);
+    const room = (at: number, size: number, all: number, by: number) => (by < 0 ? at > 0 : by > 0 && at + size < all - 1);
+    return (/auto|scroll/.test(overflowY) && room(n.scrollTop, n.clientHeight, n.scrollHeight, e.deltaY)) || (/auto|scroll/.test(overflowX) && room(n.scrollLeft, n.clientWidth, n.scrollWidth, e.deltaX));
+  });
+};
+
 export class Camera {
   pose: Pose = { x: 0, y: 0, z: 1 };
   /** 直前の押下が、図を動かすためのものだったか。続く click を無視するのに使う */
@@ -102,6 +113,7 @@ export class Camera {
     window.addEventListener("wheel", (e) => {
       const pinching = e.ctrlKey || e.metaKey;
       const mine = this.#inside(e) && !this.#hooks.still();
+      if (mine && !pinching && scrolls(e)) return;
       if (pinching || mine) e.preventDefault();
       if (!mine) return;
       const unit = e.deltaMode === 1 ? 16 : 1;
@@ -124,6 +136,8 @@ export class Camera {
     view.addEventListener("pointerdown", (e) => {
       if (this.#fingers.size === 0) this.dragged = false;
       if (e.button > 1 || this.#hooks.still() || !(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
+      // 画面の中の入力欄と、自分でドラッグを受ける要素は、画面に任せる
+      if (e.defaultPrevented || e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || n.matches("input, textarea, select")))) return;
       this.stop();
       this.#fingers.set(e.pointerId, this.#at(e));
       this.#trail = [];

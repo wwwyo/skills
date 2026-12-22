@@ -29,7 +29,7 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 - Left panel: the list of features, each with its flows under it. Picking either moves the diagram there; the icon in front of a feature folds its flows; the document button on its row opens its requirements in the panel. The width can be changed
 - Top right: the folder button opens the files above and their contents, where `tokens/` appears as previews. The button next to it sets the conditions for every screen. Several can be checked at once, and each screen is then stacked once per combination; while using a screen, one is picked. The count at the end opens the list of comments
 - Flow: the screens joined by lines, with requirements and rules next to the elements they are about. Choices are stacked in one frame; the radio button picks which one continues to the right
-- On each screen: the play button on its top right corner, shown on hover, opens the screen to use it
+- On each screen: in Select mode the screen itself can be used in place, while dragging moves the diagram. The buttons on its top right corner, shown on hover, reset it to its `state` and open it at full size
 
 ## topics
 

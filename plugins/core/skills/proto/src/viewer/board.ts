@@ -1,8 +1,8 @@
 // 流れの図。1つの流れを左から右へ、枝分かれを上下に置き、押す所から次の画面へ、交差しないように線を引く
 import { html, nothing, render } from "lit";
-import { settle } from "./author.ts";
+import { settle, wake } from "./author.ts";
 import { Camera } from "./camera.ts";
-import { nameOf, notesOn, type Note } from "./look.ts";
+import { elementOf, nameOf, notesOn, type Note } from "./look.ts";
 import { device, give, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
 import { icon } from "./icons.ts";
@@ -31,11 +31,11 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
   const box = side.getBoundingClientRect();
   const scaled = box.height / side.offsetHeight || 1;
   let floor = 0;
-  const placed = notes.map((note) => ({ ...note, y: note.node ? Math.max(0, (note.node.getBoundingClientRect().top - box.top) / scaled) : 0 }));
-  for (const { node, text, y } of placed.sort((a, b) => a.y - b.y)) {
-    const note = el("p", { className: "note" }, text);
-    note.onpointerenter = () => node?.setAttribute("data-lit", "");
-    note.onpointerleave = () => node?.removeAttribute("data-lit");
+  const placed = notes.map((told) => ({ told, y: told.node ? Math.max(0, (told.node.getBoundingClientRect().top - box.top) / scaled) : 0 }));
+  for (const { told, y } of placed.sort((a, b) => a.y - b.y)) {
+    const note = el("p", { className: "note" }, told.text);
+    note.onpointerenter = () => told.node?.setAttribute("data-lit", "");
+    note.onpointerleave = () => told.node?.removeAttribute("data-lit");
     side.append(note);
     let top = Math.max(floor, y);
     for (const line of [...taken].sort((a, b) => a - b)) if (line > top - 8 && line < top + note.offsetHeight + 8) top = line + 10;
@@ -48,9 +48,9 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 /** コメントを付けられる、いま見えている画面 */
 export interface Shown { screen: Screen; place: string; condition: Condition; query(): string }
 interface Group { box: HTMLElement; frames: Frame[] }
-export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group }
+export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
 /** out は、同じ所から分かれる線の全部 */
-interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
+interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; /** 触る前の画面で測った、線の高さ */ leaves?: number; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
 interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[] }
 
 export class Board {
@@ -67,7 +67,6 @@ export class Board {
   #flows: Flow[] = [];
   #noted = false;
   #waiting = 0;
-  #commenting = false;
   #view: View = {};
 
   constructor(host: HTMLElement, studio: Studio, moved: () => void) {
@@ -81,7 +80,13 @@ export class Board {
     host.style.setProperty("--gap", `${GAP}px`);
     host.style.setProperty("--edge", `${EDGE}px`);
     this.camera = new Camera(host, this.#world, { min: 0.15, max: 1 / this.k }, { moved, still: () => host.inert });
-    host.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) this.reveal(e.target, false); });
+    host.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) this.reveal((e.composedPath()[0] as Element | undefined) ?? e.target, false); });
+    // 図を動かした後の click は、画面を押したことにしない。キーボードの click は detail が 0
+    host.addEventListener("click", (e) => {
+      if (!this.camera.dragged || !e.detail || !(e.target instanceof Element) || !e.target.closest(".face")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
   }
 
   /** パネルに隠れない所 */
@@ -122,11 +127,6 @@ export class Board {
     const { x, y } = this.camera.pose;
     this.camera.glide({ x: x + left + width / 2 - (box.left + box.right) / 2, y: y + height / 2 - (box.top + box.bottom) / 2 });
   }
-  comment(on: boolean) {
-    this.#commenting = on;
-    for (const { screen } of this.shown) screen.inert = !on;
-  }
-
   async draw(model: Model, view: View) {
     this.#view = view;
     this.#flows = [];
@@ -140,6 +140,8 @@ export class Board {
     const mine = this.frames;
     await Promise.all(this.shown.map(({ screen }) => settle(screen)));
     if (mine !== this.frames) return;
+    // 描いている間は inert にして、autofocus などで画面が動かないようにする
+    for (const { screen } of this.shown) screen.inert = false;
     for (const { edges } of this.#flows) for (const e of edges) this.#aim(e);
     this.redraw();
   }
@@ -263,28 +265,58 @@ export class Board {
     const several = axes.filter(({ id }) => chosenOf(this.#view, id).length > 1).map(({ id }) => id);
     const all = combos(this.#view).map((look) => {
       const condition = dressed(own.condition, look, model.id);
-      const screen = device(model.id, condition);
-      screen.inert = !this.#commenting;
-      give(screen, n.state);
+      const fresh = () => {
+        const screen = device(model.id, condition);
+        screen.inert = true;
+        return give(screen, n.state);
+      };
+      const screen = fresh();
       const shot = el("div", { className: "shot" }, screen);
       const title = condition.picked.filter(({ id }) => several.includes(id)).map((p) => p.title).join(", ");
-      shot.setAttribute("role", "img");
+      shot.setAttribute("role", "group");
       shot.setAttribute("aria-label", [n.as, title].filter(Boolean).join(", "));
       shot.style.cssText = `--w:${condition.W}px;--h:${condition.H}px`;
-      return { shot, title, shown: { screen, place, condition, query: () => studio.queryOf(model, n, condition) } };
+      const shown: Shown = { screen, place, condition, query: () => studio.queryOf(model, n, condition) };
+      // 押すか書くかした画面だけ、止めておいた時間と動きを始める
+      const touch = () => {
+        if (shot.hasAttribute("data-touched")) return;
+        shot.setAttribute("data-touched", "");
+        wake(shown.screen);
+        shown.screen.addController({ hostUpdated: () => this.#moved() });
+      };
+      shot.addEventListener("click", touch, true);
+      shot.addEventListener("input", touch, true);
+      // 画面の中のキー操作を、図や案のラジオに渡さない
+      shot.addEventListener("keydown", (e) => e.stopPropagation());
+      const reset = async () => {
+        const next = fresh();
+        shown.screen.replaceWith(next);
+        shown.screen = next;
+        shot.removeAttribute("data-touched");
+        await settle(next);
+        if (shown.screen !== next) return;
+        next.inert = false;
+        if (frame.shot === shot) {
+          frame.screen = next;
+          for (const e of flow.edges) if (e.from === frame) this.#aim(e);
+          for (const { note, name } of frame.notes) note.node = elementOf(next, name) as HTMLElement ?? undefined;
+        }
+        this.#moved();
+      };
+      return { shot, title, shown, reset };
     });
     const [main] = all;
     if (!main) throw new Error("no condition to draw");
     // 並べて比べている時だけ、どの条件かを下に書く
     const stack = el("div", { className: "stack" });
-    render(all.map(({ shot, title, shown }) => html`<div class="face">${shot}<a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
+    render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const title = inside?.top ? el("h3", {}, n.as) : undefined;
     const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
     render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>`, cause);
-    const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group };
+    const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
     root.style.gridRow = `${row * 2 - 1} / span 2`;
@@ -296,6 +328,10 @@ export class Board {
 
   // 線の高さ。画面の上の端から測る。同じ段の画面へはまっすぐ、上下の段へは縦の真ん中へ入る
   #leaves(e: Edge) {
+    if (e.leaves !== undefined && e.from.shot.hasAttribute("data-touched")) return e.leaves;
+    return (e.leaves = this.#measured(e));
+  }
+  #measured(e: Edge) {
     const a = e.from.shot.getBoundingClientRect();
     const { z } = this.camera.pose;
     const inside = (y: number) => Math.min(Math.max(y, 8), a.height / z - 8);
@@ -321,6 +357,7 @@ export class Board {
           told.add(same).add(note.text);
           return true;
         });
+        frame.notes = fresh.flatMap((note) => (note.node ? [{ note, name: nameOf(note.node, screen) }] : []));
         side.replaceChildren();
         side.classList.toggle("some", fresh.length > 0);
         callouts(side, fresh, edges.filter((e) => e.to === frame).map((e) => this.#enters(e)));
