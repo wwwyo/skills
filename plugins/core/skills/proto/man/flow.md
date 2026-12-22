@@ -20,7 +20,7 @@ flow({
 
 ## nodes
 
-Each one is a screen. Its name becomes the ref (`strike/struck`).
+Each one is a step and the screen it shows. Its name becomes the ref (`strike/struck`). One that differs by alternative is still one step: each alternative has its own screens there, numbered from 1.
 
 | Key | Meaning |
 | --- | --- |
@@ -30,13 +30,13 @@ Each one is a screen. Its name becomes the ref (`strike/struck`).
 | `from` | The previous screen. What follows is placed to the right. If several screens follow, they are ordered top to bottom by where their press happens, so that lines do not cross |
 | `flow` | A screen without `from` starts a new flow, and this is its name. Each flow starts from a different situation. It heads that part of the diagram and is listed under the feature |
 
-Write one of these for what was done on the previous screen.
+Write one of these for the action done on the previous screen.
 
 - `click: "#id"`: press
 - `type: "#id"` with `text: "Milk"`: type
 - `wait: 4000`: wait. The same milliseconds as `after` in the screen
 
-Leave it out for things that happen outside the screen, such as a network result. `diagnostics` performs each step and checks that the result equals `state`.
+Leave it out for things that happen outside the screen, such as a network result. `diagnostics` performs each action and checks that the result equals `state`.
 
 ## choices
 

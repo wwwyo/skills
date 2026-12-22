@@ -57,7 +57,7 @@ const rehearse = async (model: Model) => {
       if (wrong.length) problems.push(`${where}: the state in flow.js differs from the result: ${wrong.map((key) => `${key} is ${say(x.state[key])} in flow.js but ${say(now[key])} in the result`).join("; ")}`);
       else if (lookOf(screen) !== x.look) problems.push(`${where}: the state matches but the screen did not change. Assign a new value, like this.done = [...this.done, id]`);
     } catch (error) {
-      problems.push(`${where}: the step failed: ${error instanceof Error ? error.message : error}`);
+      problems.push(`${where}: the action failed: ${error instanceof Error ? error.message : error}`);
     } finally {
       window.removeEventListener("error", caught);
       holder.remove();

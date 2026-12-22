@@ -202,8 +202,8 @@ try {
       },
 
       // 書いた操作を本当に行い、書いた state と比べる
-      caught(flow, 'click: "#restore"', 'click: "#none"', /"restored": the step failed: #none does not exist/),
-      caught(flow, "wait: 4000", "wait: 3000", /"struck\/2": the step failed: nothing is waiting 3000 ms/),
+      caught(flow, 'click: "#restore"', 'click: "#none"', /"restored": the action failed: #none does not exist/),
+      caught(flow, "wait: 4000", "wait: 3000", /"struck\/2": the action failed: nothing is waiting 3000 ms/),
       caught(flow, '{ state: { last: "卵", done: ["卵"] } }', '{ state: { last: "卵", done: ["牛乳"] } }', /"struck" \(undo=B\): the state in flow\.js differs from the result: done is \["牛乳"\] in flow\.js but \["卵"\] in the result/),
       caught(screen, ".back {", "#page::before { content: ''; position: absolute; inset: 0; z-index: 9; } .back {", /is covered by/),
       caught(screen, "last: {}, ", "", /state "last" is not in static properties/),
