@@ -36,4 +36,4 @@ pi は 4 つの plugin の skill をすべて読み込みます。一部だけ�
 
 ## 開発
 
-構成と規約は [AGENTS.md](AGENTS.md) を参照してください。
+規約は [AGENTS.md](AGENTS.md) を参照してください。
