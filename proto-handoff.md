@@ -37,6 +37,10 @@ Elyx（デザインツール）の代わりになる道具として、proto を�
 
 ## 見た目と動きの決まり
 
+UI は全体を通して mode の design と Apple のデザインを意識し、0から作る。
+
+作る時に読むもの: `plugins/core/skills/mode/`（UI は `playbooks/feature.md` と `playbooks/polish.md`、動きは `playbooks/motion.md`）、`plugins/core/skills/apple-design/`、`plugins/core/skills/design-system/`。これは作る人が読むもので、出来たスキルから参照はしない。
+
 見た目は作り直してよい。下は触り方の決まりとして残す。
 
 - パネルは図の上に浮き、縦は画面いっぱい、畳める。一覧は見出しだけで、選ぶと同じパネルの中が要件に替わる（右に開かない）。戻る所は「‹ 機能のタイトル」
