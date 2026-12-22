@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 42e6e3ecd1c7fdc7713ba3e4b9e5f68fe8a13ffee822ea7dc4362ccda52fd751
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 184f087fef25403ea02f4d31d31edf36f82574ceafaa945c5706fbb4c44bd6c2
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -323,6 +323,7 @@ var browse = async (source, work) => {
 };
 
 // cli/notes.ts
+import { randomUUID } from "node:crypto";
 import { appendFileSync, closeSync, openSync, renameSync, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join4 } from "node:path";
 var FILE = ".comments.json";
@@ -385,7 +386,7 @@ var reply = (dir, id, text) => {
     return fail('Missing id or text: comments reply <id> "<text>"');
   change(dir, (notes) => {
     known(notes, [id]);
-    return notes.map((n) => n.id === id ? added(n, { id: Date.now().toString(36), by: "agent", text: text.trim() }) : n);
+    return notes.map((n) => n.id === id ? added(n, { id: randomUUID(), by: "agent", text: text.trim() }) : n);
   });
 };
 var drop = (dir, id) => change(dir, (notes) => notes.filter((n) => n.id !== id));

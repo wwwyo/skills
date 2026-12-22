@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 node --input-type=module - <<'NODE'
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -123,6 +123,9 @@ try {
     await send({ id: "gone", anchor: "first/start", text: "消えた", reply: { id: "r4", by: "agent", text: "まだ要る" } });
     assert.deepEqual((await state()).notes.at(-1), { id: "gone", anchor: "first/start", text: "消えた", replies: [{ id: "r4", by: "person", text: "まだ要る" }] });
     await send({ id: "gone", anchor: "", text: "" });
+    // 同じ時刻の返信も、別の返信として残る
+    for (const text of ["同じ時刻 1", "同じ時刻 2"]) execFileSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>1", join(SKILL, "scripts/proto.mjs"), "comments", "reply", "b2", text], { cwd: fresh });
+    assert.equal((await state()).notes.find((n) => n.id === "b2").replies.filter((r) => r.text.startsWith("同じ時刻")).length, 2);
     // serve と comments が同時に書いても、どれも消えない
     const many = Array.from({ length: 6 }, (_, i) => i);
     await Promise.all(many.flatMap((i) => [ok(fresh, "comments", "reply", "b2", `手元 ${i}`), send({ id: `m${i}`, anchor: "first/start", text: `同時 ${i}` })]));
