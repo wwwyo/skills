@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 7a52440261466312ca526110f7bf3ac671000b7ab08a20f4fe588b3f376007a4
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0f090fee79de3fd190ced583b909b0f9ce5f15a5f3deafba3d89d6354bc4a9a7
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -103,6 +103,39 @@ var markdown = (text) => {
   return out;
 };
 
+// cli/names.ts
+var NAME = "--[^\\s:;,(){}\"'`$]+";
+var lineOf = (text, at) => text.slice(0, at).split(`
+`).length;
+var apart = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (const [i, x] of [...a].entries())
+    row = [...b].reduce((next, y, j) => [...next, Math.min(next[j] + 1, row[j + 1] + 1, row[j] + Number(x !== y))], [i + 1]);
+  return row.at(-1);
+};
+var defined = (text) => ({
+  names: [...text.matchAll(new RegExp(`(?<!var\\(\\s*)(${NAME})["'\`]?\\s*[:,]|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
+  starts: [...text.matchAll(/(?<!var\(\s*)(--[\w-]*)\$\{/g)].map((m) => m[1])
+});
+var strays = (sources) => {
+  const all = Object.entries(sources).flatMap(([file, text]) => text && /\.(css|js)$/.test(file) ? [{ file, text, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(text) }] : []);
+  return all.flatMap(({ file, text, home }) => {
+    const near = all.filter((one) => !one.home || one.home === home);
+    const names = [...new Set(near.flatMap((one) => one.names))];
+    const starts = near.flatMap((one) => one.starts);
+    const told = new Set;
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+    return [...code.matchAll(new RegExp(`var\\(\\s*(${NAME})\\s*\\)`, "g"))].flatMap((m) => {
+      const name = m[1];
+      if (names.includes(name) || starts.some((start) => name.startsWith(start)) || told.has(name))
+        return [];
+      told.add(name);
+      const [best] = names.map((other) => ({ other, far: apart(name, other) })).filter(({ far }) => far <= Math.max(1, Math.floor((name.length - 2) / 3))).sort((a, b) => a.far - b.far);
+      return [`${file}: line ${lineOf(code, m.index)}: ${name} is not defined${best ? `. Did you mean ${best.other}?` : ""}`];
+    });
+  });
+};
+
 // cli/bundle.ts
 var SKILL = join2(dirname(fileURLToPath(import.meta.url)), "..");
 var read = (file) => existsSync(file) ? readFileSync(file, "utf8") : "";
@@ -167,6 +200,7 @@ var bundle = (dir, served) => {
     ...features.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))
   ];
   const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
+  problems.push(...strays(sources));
   const css = (path) => files(path, ".css").map(at).join(`
 `);
   const viewer = (file) => read(join2(SKILL, "assets", file));

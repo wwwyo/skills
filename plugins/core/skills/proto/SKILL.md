@@ -62,7 +62,7 @@ What it is written in:
 | `create app`, `create feature <id>` | Writes the starting files of a prototype or a feature |
 | `tree` | Features, requirements, flows, steps and screens, with their refs |
 | `render <ref>` | A PNG of a flow, a screen or an element, for any alternative and condition |
-| `diagnostics` | Performs every action for each alternative and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, requirements and screens that do not match, and alternatives that look the same |
+| `diagnostics` | Performs every action for each alternative and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, token names that nothing defines, requirements and screens that do not match, and alternatives that look the same |
 | `serve` | A local URL that follows file changes and saves comments in the project |
 | `comments`, `comments reply`, `comments done` | Reads, answers and resolves those comments |
 | `build` | One HTML file |

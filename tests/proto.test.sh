@@ -276,6 +276,18 @@ try {
         writeFileSync(join(dir, "screens/f/flow.js"), nodes(', next: { from: "open", as: "次", "v=A": null }'));
         assert.match((await run(dir, "diagnostics")).out, /choice "v" only adds or removes screens/);
       },
+      // どこにも無い変数の名前を、行と近い名前を添えて知らせる
+      caught("components/item-row.js", "var(--quiet)", "var(--quiett)", /components\/item-row\.js: line \d+: --quiett is not defined\. Did you mean --quiet\?/),
+      // 無くてよいと書いた物・コードで決める物・コメントは知らせない。ほかの機能だけで決めた名前は、無い物として知らせる
+      async () => {
+        const dir = sample();
+        writeFileSync(join(dir, "components/extra.css"), "/* var(--gone) */\n.x { color: var(--maybe, red); --tone: var(--by-code); top: var(--step-2); left: var(--tone); }\n");
+        writeFileSync(join(dir, "components/extra.js"), 'const paint = (n) => { n.style.setProperty("--by-code", "red"); n.style.cssText = `--step-${1 + 1}: 2px`; };');
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
+        writeFileSync(join(dir, "components/extra.css"), "\n.x { color: var(--only-strike); }\n");
+        edit(dir, screen, "static styles = css`", "static styles = css`:host { --only-strike: red; }");
+        assert.match((await run(dir, "diagnostics")).out, /components\/extra\.css: line 2: --only-strike is not defined$/m);
+      },
       // 外と通信しようとしたら知らせる
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 

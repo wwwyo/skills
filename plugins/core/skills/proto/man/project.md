@@ -31,4 +31,6 @@ The colors, type and spacing of the app, as custom properties. They apply to eve
 
 Viewers see custom properties as previews under `tokens/` in the file list, with values that depend on a condition side by side. `--text-*` is previewed as a text size, `--round-*` and `--radius-*` as a corner radius, and `--font-*` as a font.
 
+`diagnostics` reports a `var(--name)` that nothing defines, since CSS itself says nothing and falls back to another value. Names defined in `tokens/` and `components/` count for every screen, names defined in `screens/<id>/` only for that feature. `var(--name, fallback)` is not reported: a fallback says the name may be missing.
+
 External fonts are not loaded. Use fonts that come with the OS.
