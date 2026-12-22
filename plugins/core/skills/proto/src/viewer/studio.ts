@@ -101,7 +101,7 @@ export const createStudio = (APP: AppConfig) => {
   // query で、条件と、機能ごとの案を選ぶ。先頭の選択肢がふだんの姿
   const sizes = Object.entries(APP.breakpoints ?? {});
   if (!sizes.length) { problems.push("proto.js: breakpoints is missing, like breakpoints: { sp: [390, 780] }"); sizes.push(["sp", [390, 780]]); }
-  const breakpoint: Record<string, ConditionOption> = Object.fromEntries(sizes.map(([name, size]) => [name, { title: `${name} ${size[0]}`, size }]));
+  const breakpoint: Record<string, ConditionOption> = Object.fromEntries(sizes.map(([name, size]) => [name, { title: name, size }]));
   // 大きさが1つだけなら、選ぶ物が無いので並べない
   const axes = Object.entries<Record<string, ConditionOption>>({ ...APP.conditions, ...(sizes.length > 1 && { breakpoint }) }).map(([id, options]) => ({ id, options }));
   const conditionOf = (query = "", feature = ""): Condition => {

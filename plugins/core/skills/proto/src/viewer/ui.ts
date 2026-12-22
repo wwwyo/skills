@@ -33,8 +33,8 @@ export const conditions = ({ axes, chosenOf }: Studio, { view, many, open, pick,
   return html`<ui-popover @openchange=${told} @openchangecomplete=${told}>
     <ui-popover-trigger><button class="tool" type="button" aria-label="Conditions (${now})" title="Conditions">${icon("tune")}</button></ui-popover-trigger>
     <ui-popover-content class="float" side="bottom" align="end" side-offset="8" collision-padding="12" aria-label="Conditions">${open ? axes.map(({ id, options }) => html`
-      <div class="menu" role="group" aria-label=${id}>${Object.entries(options).map(([key, { title }]) => html`
-        <label><input type=${many ? "checkbox" : "radio"} name="condition-${id}" .checked=${live(chosenOf(view, id).includes(key))} @change=${() => pick(id, key)}>${icon("check")}${title}</label>`)}
+      <div class="menu" role="group" aria-label=${id}>${Object.entries(options).map(([key, { title, size }]) => html`
+        <label><input type=${many ? "checkbox" : "radio"} name="condition-${id}" .checked=${live(chosenOf(view, id).includes(key))} @change=${() => pick(id, key)}>${icon("check")}<span>${title}</span>${size ? html`<small>${size[0]}</small>` : nothing}</label>`)}
       </div>`) : nothing}</ui-popover-content>
   </ui-popover>`;
 };

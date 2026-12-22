@@ -163,9 +163,9 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: calc(var(--w) * var(--k)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
-/* 再生は、画面に乗せるか Tab で移ると右上に浮かぶ。図を縮めても押せる大きさに保つ */
+/* 再生は、画面に乗せるか Tab で移ると右上の角に、枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }
-.turn { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: calc(.8 * min(1 / var(--z, 1), 1.6)); transform-origin: 100% 0; transition: opacity .16s, scale .32s var(--proto-spring); }
+.turn { position: absolute; z-index: 1; top: -12px; right: -12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: calc(.8 * min(1 / var(--z, 1), 1.6)); transition: opacity .16s, scale .32s var(--proto-spring); }
 .turn:focus-visible { opacity: 1; scale: min(1 / var(--z, 1), 1.6); }
 @media (hover: hover) { .face:hover .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
 @media (hover: none) { .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
@@ -204,7 +204,8 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 /* Apple のメニューと同じく、1行に1つ並べて、選んだ物に印を付ける。文の長さや数が違っても左がそろう */
 .menu { display: grid; }
 .menu + .menu { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--proto-line); }
-.menu label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 14px 0 7px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.menu label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px 0 7px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.menu small { margin-left: auto; padding-left: 24px; color: var(--proto-quiet); font-size: inherit; font-variant-numeric: tabular-nums; }
 .menu input { position: absolute; opacity: 0; pointer-events: none; }
 .menu input:not(:checked) + .icon { visibility: hidden; }
 .menu label:has(:focus-visible) { background: var(--proto-hover); }
