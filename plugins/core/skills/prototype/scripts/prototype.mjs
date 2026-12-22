@@ -133,7 +133,7 @@ const markdown = (text) => {
   return out;
 };
 
-// ---- 置き場と土台を1つの HTML にする。tokens・components・blocks・screens の順に読み、screens/ の1フォルダが1ページになる
+// ---- 置き場と土台を1つの HTML にする。tokens・components・screens の順に読み、screens/ の1フォルダが1ページになる
 const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
 const bundle = (dir) => {
   const problems = [];
@@ -169,9 +169,9 @@ const bundle = (dir) => {
   });
   const kit = (file) => read(join(ASSETS, "kit", file));
   return kit("index.html").replace("/* kit.css */", () => kit("kit.css")).replace("<!-- scripts -->", () => [
-    script(`window.prototypeProblems = ${json(problems)}; window.APP_CSS = ${json(["tokens", "components", "blocks"].flatMap((path) => files(path, ".css")).map((file) => read(join(dir, file))).join("\n"))}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
+    script(`window.prototypeProblems = ${json(problems)}; window.APP_CSS = ${json(["tokens", "components"].flatMap((path) => files(path, ".css")).map((file) => read(join(dir, file))).join("\n"))}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
     script(kit("kit.js"), "kit.js"),
-    ...["prototype.js", ...files("components", ".js"), ...files("blocks", ".js")].map((file) => script(read(join(dir, file)), file)),
+    ...["prototype.js", ...files("components", ".js")].map((file) => script(read(join(dir, file)), file)),
     ...scripts,
   ].join("\n"));
 };

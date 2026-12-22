@@ -12,21 +12,20 @@ disable-model-invocation: true
 
 ## 規約
 
-フォルダ名と分け方は Elyx の project に揃える。
+フォルダ名は Elyx の project に揃える。
 
 ```
 design/                        無ければ作る。呼び出した playbook が別の場所を決めたらそこ
 ├── prototype.js               アプリの名前・画面の大きさ・条件（window.APP）
 ├── tokens/                    色・文字・余白の値（*.css）
 ├── components/                部品（*.js と *.css）
-├── blocks/                    部品を組み合わせたまとまり（*.js と *.css）
 ├── images/                    画像。画面では image("milk.jpg") で使う
 └── screens/<id>/              1フォルダ = 1機能 = 1ページ = パネルの1項目。id は URL と ref にもなる
     ├── *.md                   要件など、パネルに出す文書。名前も中身も自由
     └── screen.js              prototype({ title, choices, view, act, flows, css })。画面はこの1ファイルに書く
 ```
 
-`tokens/`・`components/`・`blocks/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
+`tokens/`・`components/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
 
 ### *.md
 
