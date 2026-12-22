@@ -1,4 +1,4 @@
-// 置き場と viewer を1つの HTML にする。tokens・components・screens の順に読み、screens/ の1フォルダが1ページになる
+// 置き場と viewer を1つの HTML にする。tokens・components・screens の順に読み、screens/ の1フォルダが1機能になる
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,8 +22,8 @@ export const bundle = (dir: string, served?: string) => {
     return type ? [[name, `data:${type};base64,${readFileSync(join(dir, "images", name)).toString("base64")}`]] : [];
   }));
 
-  const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
-  const pageOf = (id: string) => {
+  const features = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
+  const featureOf = (id: string) => {
     const names = list(`screens/${id}`).map((d) => d.name).filter((name) => !["screen.js", "flow.js"].includes(name));
     problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `screens/${id}/${name}: not read (only screen.js, flow.js and *.md go here; put styles in static styles in screen.js)`));
     const items: Record<string, string> = {};
@@ -44,11 +44,11 @@ export const bundle = (dir: string, served?: string) => {
       ...["flow.js", "screen.js"].map((file) => script(`{${at(`screens/${id}/${file}`)}\n}`, `screens/${id}/${file}`)),
     ];
   };
-  const scripts = pages.flatMap(pageOf);
+  const scripts = features.flatMap(featureOf);
 
   // ファイルの並びから中身を開けるように、読んだファイルだけを添える
   const used = ["proto.js", ...["tokens", "components"].flatMap((path) => files(path, ".css")), ...files("components", ".js"),
-    ...pages.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))];
+    ...features.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))];
   const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
   const css = (path: string) => files(path, ".css").map(at).join("\n");
   const viewer = (file: string) => read(join(SKILL, "assets", file));

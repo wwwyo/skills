@@ -13,7 +13,7 @@ interface Hooks {
   dragged: () => boolean;
   mode: (on: boolean) => void;
   ready: () => void;
-  /** その宛先が見えるように、ページ・案・条件・文書のタブを替える */
+  /** その宛先が見えるように、機能・案・条件・文書のタブを替える */
   open: (anchor: string) => Promise<void>;
   bring: (node: Element) => void;
   /** claude.ai のコメントが無い所で使う、proto が持つコメント */

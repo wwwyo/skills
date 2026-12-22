@@ -17,7 +17,7 @@ const HELP = `Usage: proto.mjs <command> [options]
 
   init [dir]          Create a prototype (default: design)
                         --title <app name>  --size <width x height> (default: 390x780)
-  add <id>            Add a feature in screens/<id>/ (1 folder = 1 page)
+  add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 
   tree [id]           List the items in the documents and the ref of each screen

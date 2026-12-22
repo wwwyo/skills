@@ -90,9 +90,14 @@ export class Board {
     return { left, width: this.host.clientWidth - left - right, height: this.host.clientHeight };
   }
   /** 見え始めの位置 */
-  home() {
-    const { left } = this.room();
-    this.camera.set({ x: left + (innerWidth > 760 ? 40 : 4), y: innerWidth > 760 ? 28 : 68, z: 1 });
+  #start() { return { x: this.room().left + (innerWidth > 760 ? 40 : 4), y: innerWidth > 760 ? 28 : 68 }; }
+  home() { this.camera.set({ ...this.#start(), z: 1 }); }
+  /** nth 番目の場面の見出しを、見え始めの位置に合わせる */
+  scene(nth: number) {
+    const top = this.#world.children[nth]?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    const { x, y } = this.#start();
+    this.camera.glide({ x, y: y - (top - this.#world.getBoundingClientRect().top) });
   }
   /** 全体を入れる */
   whole() {

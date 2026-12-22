@@ -157,7 +157,7 @@ export class ProtoApp extends LitElement {
       const moved = this.model?.id !== id;
       this.model = model;
       document.title = `${model.F.title} | ${studio.APP.title}`;
-      // 一覧を開いている間はそのまま。要件を開いている間は、図のページの要件にする
+      // 一覧を開いている間はそのまま。要件を開いている間は、図の機能の要件にする
       if (moved) this.tab = "";
       this.board.draw(model);
       if (moved) this.board.home();
@@ -174,7 +174,7 @@ export class ProtoApp extends LitElement {
   }
   report() { this.wrong = [...new Set(problems)]; }
 
-  /** コメントの宛先が見えるように、ページ・案・条件・文書のタブを替える */
+  /** コメントの宛先が見えるように、機能・案・条件・文書のタブを替える */
   async #show(anchor: string) {
     const { studio } = this;
     const [place = ""] = anchor.split(" ");
@@ -252,18 +252,30 @@ export class ProtoApp extends LitElement {
   }
   #list() {
     // 行は図を替えるだけにし、パネルの中身は、隣のボタンを押した時だけ要件に替える
-    return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F }) => {
+    return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F, flows }) => {
       const here = id === this.model?.id;
       return html`<div class="row ${here ? "here" : ""}"><a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        // いま図に出ているページなら、図はそのままにする
+        // いま図に出ている機能なら、図はそのままにする
         if (here && !this.file && !this.playing) e.preventDefault();
         if (narrow()) this.folded = true;
       }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
         this.pane = "spec";
         if (!here) location.hash = id;
-      }, side: "right" }) : nothing}</div>`;
+      }, side: "right" }) : nothing}</div>${flows.some((f) => f.title) ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
+        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${title}</button></li>` : nothing)}</ul>` : nothing}`;
     })}</nav>`;
+  }
+  /** その機能の図の、nth 番目の場面へ動かす */
+  async #scene(id: string, nth: number) {
+    if (narrow()) this.folded = true;
+    if (this.model?.id !== id || this.file || this.playing) {
+      history.pushState(null, "", `#${id}`);
+      await this.route();
+    }
+    await this.updateComplete;
+    await this.board.drawn();
+    if (this.model?.id === id) this.board.scene(nth);
   }
   #spec({ F }: Model) {
     const [only] = F.docs;

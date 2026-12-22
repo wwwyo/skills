@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 3108e5be24337fded20b1ddfd374be5db78d6d9e557f7c6c6c029797d63a04b4
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: c8621dfa39c386c56c38052d9cb64faf30f3682cf236a7c18d90160fa662db5d
 // cli/main.ts
 import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -94,8 +94,8 @@ var bundle = (dir, served) => {
     const type = TYPES[name.split(".").at(-1)?.toLowerCase() ?? ""];
     return type ? [[name, `data:${type};base64,${readFileSync(join2(dir, "images", name)).toString("base64")}`]] : [];
   }));
-  const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
-  const pageOf = (id) => {
+  const features = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
+  const featureOf = (id) => {
     const names = list(`screens/${id}`).map((d) => d.name).filter((name) => !["screen.js", "flow.js"].includes(name));
     problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `screens/${id}/${name}: not read (only screen.js, flow.js and *.md go here; put styles in static styles in screen.js)`));
     const items = {};
@@ -122,12 +122,12 @@ var bundle = (dir, served) => {
 }`, `screens/${id}/${file}`))
     ];
   };
-  const scripts = pages.flatMap(pageOf);
+  const scripts = features.flatMap(featureOf);
   const used = [
     "proto.js",
     ...["tokens", "components"].flatMap((path) => files(path, ".css")),
     ...files("components", ".js"),
-    ...pages.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))
+    ...features.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))
   ];
   const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
   const css = (path) => files(path, ".css").map(at).join(`
@@ -443,7 +443,7 @@ var HELP = `Usage: proto.mjs <command> [options]
 
   init [dir]          Create a prototype (default: design)
                         --title <app name>  --size <width x height> (default: 390x780)
-  add <id>            Add a feature in screens/<id>/ (1 folder = 1 page)
+  add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 
   tree [id]           List the items in the documents and the ref of each screen

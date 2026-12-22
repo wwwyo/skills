@@ -75,6 +75,9 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list a { flex: 1; min-width: 0; padding: 8px; border-radius: inherit; font-size: 14px; line-height: 1.45; }
 .list .tool { margin-right: 2px; color: var(--proto-quiet); }
 @media (hover: hover) { .list .row:hover { background: var(--proto-hover); } .list .tool:hover { color: var(--proto-ink); } }
+.list ul { display: grid; margin: 0 0 8px; padding: 0; list-style: none; }
+.list li button { width: 100%; padding: 6px 8px 6px 24px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
+@media (hover: hover) { .list li button:hover { background: var(--proto-hover); color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -301,6 +304,7 @@ figcaption .turn .icon { width: 16px; height: 16px; }
   #panel { inset: var(--proto-away) var(--proto-away) auto; width: auto; max-height: min(76dvh, 640px); }
   [data-slot="resizable-handle"] { display: none; }
   .list a { padding-block: 11px; }
+  .list li button { padding-block: 10px; }
   [data-slot="tree-label"] { height: 38px; }
   [data-slot="tabs-tab"] { min-height: 36px; }
   .menu label { min-height: 40px; }

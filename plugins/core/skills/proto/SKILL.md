@@ -1,6 +1,6 @@
 ---
 name: proto
-description: Build an HTML prototype that shows requirements and the screen flow side by side, so people can check them by using them. One folder is one feature page, with its requirements, a diagram of connected screens, and A/B/C choices to switch between on the spot. Screens are written in Lit; a CLI scaffolds, checks, takes screenshots and writes a single HTML file.
+description: Build an HTML prototype that shows requirements and the screen flow side by side, so people can check them by using them. One folder is one feature, with its requirements, a diagram of connected screens, and A/B/C choices to switch between on the spot. Screens are written in Lit; a CLI scaffolds, checks, takes screenshots and writes a single HTML file.
 disable-model-invocation: true
 ---
 

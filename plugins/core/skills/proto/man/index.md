@@ -8,7 +8,7 @@ design/
 ├── tokens/*.css        colors, type, spacing                           → man project
 ├── components/         parts (*.js) and CSS added to every screen (*.css)
 ├── images/             images, used in a screen as image("milk.jpg")
-└── screens/<id>/       1 folder = 1 feature = 1 page; the id is also its URL and ref
+└── screens/<id>/       1 folder = 1 feature; the id is also its URL and ref
     ├── *.md            requirements and other documents for the panel  → man docs
     ├── flow.js         the screens and the steps between them          → man flow
     └── screen.js       the Lit element that draws the screens          → man screen
@@ -18,9 +18,15 @@ Everything in `tokens/` and `components/` is loaded in name order and available 
 
 Nothing outside the folder is read, and the HTML it builds loads nothing from outside.
 
+## Words
+
+- **Feature**: one folder in `screens/`. Requirements belong to a feature
+- **Use case**: one flow in a feature, starting from a situation of its own (`flow` in `flow.js`)
+- **Screen**: one state along a use case (one of the `nodes` in `flow.js`)
+
 ## What the viewer sees
 
-- Left panel: the list of features. Picking one changes the flow; the document button on its row opens its requirements in the panel. The width can be changed
+- Left panel: the list of features, each with its use cases under it. Picking either moves the diagram there; the document button on its row opens its requirements in the panel. The width can be changed
 - Top right: the folder button opens the files above and their contents, where `tokens/` appears as previews. The count next to it opens the list of comments
 - Flow: the screens joined by lines, with requirements and rules next to the elements they are about. Choices are stacked in one frame; the radio button picks which one continues to the right
 - Next to a screen's heading: the play button opens the screen to use it, and the button beside it changes the conditions of that screen alone

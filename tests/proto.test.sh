@@ -49,7 +49,7 @@ try {
   for (const topic of topics) assert.match(await ok(work, "man", topic), new RegExp(`^# ${topic}`));
   assert.equal((await run(work, "man", "none")).status, 1);
 
-  // init と add だけで、登録なしに1ページになる
+  // init と add だけで、登録なしに1機能が出る
   const fresh = join(work, "fresh");
   await ok(work, "init", fresh, "--title", "試し");
   assert.notEqual((await run(work, "init", fresh)).status, 0, "もうある置き場を上書きしない");
