@@ -3,7 +3,7 @@ import type { Point } from "./types.ts";
 
 export interface Pose extends Point { z: number }
 interface Limits { min: number; max: number }
-interface Hooks { moved: () => void; still: () => boolean; /** マウスのドラッグで図を動かすか。動かさない時も、指と中ボタンでは動かせる */ grips: () => boolean }
+interface Hooks { moved: () => void; still: () => boolean; /** マウスのドラッグで図を動かすか。動かさない時も、指と中ボタンでは動かせる */ grips: () => boolean; /** 指で触っても、図を動かさずに中へ任せる所 */ leaves?: (target: Element) => boolean }
 
 const SLOP = 4;
 const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content], [data-slot=segmented-control]";
@@ -132,10 +132,11 @@ export class Camera {
       this.set(this.zoomed(from * scale, this.#at({ clientX, clientY })));
     }, { passive: false });
 
+    // コメント中は、画面の上の pointerdown がここまで届かないので、先に受け取って戻す
+    window.addEventListener("pointerdown", () => { if (this.#fingers.size === 0) this.dragged = false; }, true);
     view.addEventListener("pointerdown", (e) => {
-      if (this.#fingers.size === 0) this.dragged = false;
       if (e.button > 1 || this.#hooks.still() || !(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
-      if (e.pointerType === "mouse" && e.button === 0 && !this.#hooks.grips()) return;
+      if (e.button === 0 && !this.#hooks.grips() && (e.pointerType === "mouse" || this.#hooks.leaves?.(e.target))) return;
       // 画面の中の入力欄と、自分でドラッグを受ける要素は、画面に任せる
       if (e.defaultPrevented || e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || n.matches("input, textarea, select")))) return;
       this.stop();

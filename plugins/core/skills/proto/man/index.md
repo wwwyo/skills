@@ -31,7 +31,7 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 - Top right: the folder button opens the files above and their contents, where `tokens/` appears as previews. The button next to it sets the conditions for every screen. Several can be checked at once, and each screen is then stacked once per combination; while using a screen, one is picked. The count at the end opens the list of comments
 - Flow: the screens joined by lines, with requirements and rules next to the elements they are about. Choices are stacked on one shaded area; the A / B / C switch at its top picks which one continues to the right
 - On each screen: with Select, clicking a screen selects it and its row in the panel; clicking a text beside it selects only that text and the element it is about. The screen can be used in place and its text selected. The buttons on its top right corner, shown on hover, open it at full size and reset it to its `state`
-- Bottom center: Select (V), Hand (H, or hold Space; drag to move the diagram) and Comment (C). Scrolling moves the diagram with any of them
+- Bottom center: Select (V), Hand (H, or hold Space; drag to move the diagram) and Comment (C). Scrolling moves the diagram with any of them. A screen opened at full size moves and zooms the same way: it is never shrunk below a readable size, so in a small window part of it is reached by moving. On a phone, a phone-sized screen fills the display instead
 
 ## topics
 

@@ -32,9 +32,21 @@ const leave = async (node: Element | null) => {
   if (node && !matchMedia("(prefers-reduced-motion: reduce)").matches) await node.animate({ opacity: 0, transform: "translateY(6px)" }, { duration: 160, easing: "ease-in", fill: "forwards" }).finished;
 };
 /** 1行に入らず省いた名前だけ、指した時に全文を出す */
+let naming = 0;
 const whole = (e: Event) => {
   const name = e.target instanceof Element ? e.target.closest<HTMLElement>("h1 span, .list a, .list .go span:last-child") : null;
-  if (name) name.title = name.scrollWidth > name.clientWidth ? name.textContent.trim() : "";
+  const told = document.querySelector<HTMLElement>("#named");
+  if (!told) return;
+  clearTimeout(naming);
+  if (told.matches(":popover-open")) told.hidePopover();
+  if (!name || name.scrollWidth <= name.clientWidth) return;
+  naming = window.setTimeout(() => {
+    const box = name.getBoundingClientRect();
+    if (!box.width) return;
+    told.textContent = name.textContent.trim();
+    told.style.cssText = `left:${box.left - 9}px;top:${box.bottom + 6}px`;
+    told.showPopover();
+  }, 400);
 };
 /** 種類ごとのファイルのアイコン */
 const kindOf = (name: string): IconName => {
@@ -59,7 +71,7 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, chosen: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, chosen: { state: true }, view: { state: true }, tuning: { state: true }, full: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
   /** 一覧で flow を畳んだ機能 */
@@ -80,6 +92,8 @@ export class ProtoApp extends LitElement {
   /** つかんで図を動かす道具か。コメントの間も、ドラッグでは図が動く */
   declare gripping: boolean;
   declare commentable: boolean;
+  /** 再生画面を、実機のように全面に出しているか */
+  declare full: boolean;
   declare wrong: string[];
   board!: Board;
   #player!: Player;
@@ -98,7 +112,7 @@ export class ProtoApp extends LitElement {
     this.studio = studio;
     this.#face = faceOf(studio.APP.icon);
     const { pane, shut, view } = kept();
-    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], chosen: "", view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, commentable: false, wrong: [] });
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], chosen: "", view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, full: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -118,7 +132,7 @@ export class ProtoApp extends LitElement {
     let first = true;
     new ResizeObserver(() => { widen(); if (first) this.board.home(); first = false; }).observe(side);
     this.board = new Board(board, this.studio, () => {
-      this.zoom = Math.round(this.board?.camera.pose.z * this.board?.k * 100) || 0;
+      this.#posed();
       this.#comments?.pins();
     }, () => this.gripping || this.commenting, (key) => { this.chosen = key; });
     this.#player = new Player(player, this.studio, {
@@ -127,6 +141,8 @@ export class ProtoApp extends LitElement {
         const { live } = this.#player;
         if (live) this.board.choose(this.studio.keyOf(live.model, live.now));
       },
+      posed: () => this.#posed(),
+      grips: () => this.gripping || this.commenting,
       from: (place) => this.board.frames.find((f) => f.place === place)?.shot.getBoundingClientRect(),
       commentable: () => this.commentable,
       conditions: () => (narrow() ? this.#conditions() : nothing),
@@ -139,12 +155,12 @@ export class ProtoApp extends LitElement {
       },
       screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.shown),
       model: () => this.model,
-      dragged: () => !this.#player.live && this.board.camera.dragged,
+      dragged: () => (this.#player.live ? this.#player : this.board).camera.dragged,
       mode: (on) => { this.commenting = on; if (on) this.gripping = false; },
       ready: () => { this.commentable = true; this.updateComplete.then(() => this.#player.layout()); },
       open: (anchor) => this.#show(anchor),
       took: (target) => { if (!this.#player.live && target.closest("#board")) this.board.take(target); },
-      bring: (node) => { if (node.closest("#panel") || this.#player.live) node.scrollIntoView({ block: "center" }); else this.board.reveal(node, true); },
+      bring: (node) => { if (node.closest("#panel")) node.scrollIntoView({ block: "center" }); else (this.#player.live ? this.#player : this.board).reveal(node, true); },
     });
     window.addEventListener("hashchange", () => { this.route(); });
     window.addEventListener("resize", () => { this.requestUpdate(); this.#player.paint(); this.#player.layout(); this.board.redraw(); });
@@ -164,18 +180,28 @@ export class ProtoApp extends LitElement {
     if (changed.has("chosen") || changed.has("pane")) this.querySelector(".list .on")?.scrollIntoView({ block: "nearest" });
   }
 
+  /** いま見ている、動かせる物 */
+  get #seen() { return this.#player.live ? this.#player : this.board; }
   /** 下の道具を持ち替える */
   #hold(name: "select" | "hand" | "comment") {
     if (name === "comment") { if (this.commentable) this.#comments.turn(!this.commenting); return; }
     this.#comments.turn(false);
-    if (!this.playing) this.gripping = name === "hand";
+    // 狭い再生画面には Select が無いので、もう一度押すと戻る
+    this.gripping = name === "hand" && !this.full && !(this.gripping && this.playing && narrow());
+  }
+  /** 倍率は、いま見ている方の物。再生画面を全面に出している間は、つかめない */
+  #posed() {
+    const { live, full = false, camera } = this.#player ?? {};
+    this.full = Boolean(live) && full;
+    if (this.full) this.gripping = false;
+    this.zoom = Math.round((live && camera ? camera.pose.z : (this.board?.camera.pose.z ?? 0) * (this.board?.k ?? 0)) * 100);
   }
   #key(e: KeyboardEvent) {
     const typing = e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || /^(input|textarea|select)$/.test(n.localName)));
     if (e.defaultPrevented || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape") {
       if (this.commenting) this.#comments.turn(false);
-      else if (this.gripping && !this.playing) this.gripping = false;
+      else if (this.gripping) this.gripping = false;
       else if ((this.playing || this.file) && this.model) location.hash = homeOf(this.model);
       else this.board.choose("");
       return;
@@ -183,7 +209,9 @@ export class ProtoApp extends LitElement {
     const tools: Record<string, "select" | "hand" | "comment"> = { v: "select", h: "hand", c: "comment" };
     const held = tools[e.key.toLowerCase()];
     if (held && !this.file && !e.repeat) return this.#hold(held);
-    if (this.#player.live) return;
+    // 触っている画面の中のキーは、画面の物
+    const { live } = this.#player;
+    if (this.full || (live && e.composedPath().includes(live.screen))) return;
     // Space を押している間だけ、図をつかむ
     if (e.key === " " && !this.file && !(e.target instanceof Element && e.target.closest("a, button, summary, [tabindex]:not([tabindex='-1'])"))) {
       e.preventDefault();
@@ -194,7 +222,7 @@ export class ProtoApp extends LitElement {
       for (const type of ["keyup", "blur"]) window.addEventListener(type, drop, { signal: back.signal });
       return;
     }
-    const does: Record<string, () => void> = { "+": () => this.board.zoom(1.25), "=": () => this.board.zoom(1.25), "-": () => this.board.zoom(0.8), "0": () => this.board.whole() };
+    const does: Record<string, () => void> = { "+": () => this.#seen.zoom(1.25), "=": () => this.#seen.zoom(1.25), "-": () => this.#seen.zoom(0.8), "0": () => this.#seen.whole() };
     does[e.key]?.();
   }
 
@@ -240,6 +268,8 @@ export class ProtoApp extends LitElement {
     this.file = file;
     // その案に無い画面なら、手前の画面から始める
     const node = live?.at(rest.join("/"));
+    // 触るために開くので、つかむ道具は置く
+    if (node && !this.playing) this.gripping = false;
     this.playing = Boolean(node);
     await this.updateComplete;
     if (live && node) this.#player.play(live, node);
@@ -303,16 +333,17 @@ export class ProtoApp extends LitElement {
         ${file || (playing && narrow()) ? nothing : this.#conditions()}
         ${noted ? html`<button type="button" id="noted" aria-label="Comments (${left} open)" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
+      <div id="named" data-slot="tooltip-content" popover="manual" aria-hidden="true"></div>
       <aside id="files" class="float" aria-label="Files"><h2>Files</h2><div class="body">${this.#files()}</div></aside>
-      <div id="zoom" class="bar float" role="group" aria-label="Zoom" ?hidden=${playing || Boolean(file)}>
-        ${tool("less", "Zoom out", { go: () => this.board.zoom(0.8), side: "top", hint: "−" })}
+      <div id="zoom" class="bar float" role="group" aria-label="Zoom" ?hidden=${(playing && this.full) || Boolean(file)}>
+        ${tool("less", "Zoom out", { go: () => this.#seen.zoom(0.8), side: "top", hint: "−" })}
         <output aria-label="Zoom level">${this.zoom}%</output>
-        ${tool("more", "Zoom in", { go: () => this.board.zoom(1.25), side: "top", hint: "+" })}
-        ${tool("whole", "Fit to view", { go: () => this.board.whole(), side: "top", hint: "0" })}
+        ${tool("more", "Zoom in", { go: () => this.#seen.zoom(1.25), side: "top", hint: "+" })}
+        ${tool("whole", "Fit to view", { go: () => this.#seen.whole(), side: "top", hint: "0" })}
       </div>
-      <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${Boolean(file) || (playing && !this.commentable)}>
-        ${tool("cursor", "Select", { go: () => this.#hold("select"), side: "top", hint: "V", pressed: !commenting && (playing || !this.gripping) })}
-        ${playing ? nothing : tool("hand", "Hand", { go: () => this.#hold("hand"), side: "top", hint: "H", pressed: this.gripping })}
+      <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${Boolean(file) || (playing && this.full && !this.commentable)}>
+        ${tool("cursor", "Select", { go: () => this.#hold("select"), side: "top", hint: "V", pressed: !commenting && !this.gripping })}
+        ${playing && this.full ? nothing : tool("hand", "Hand", { go: () => this.#hold("hand"), side: "top", hint: "H", pressed: this.gripping })}
         ${this.commentable ? tool("comment", "Comment", { go: () => this.#hold("comment"), side: "top", hint: "C", pressed: commenting }) : nothing}
       </div>
       ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>${wrong.length} ${wrong.length === 1 ? "problem" : "problems"}</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
@@ -341,7 +372,7 @@ export class ProtoApp extends LitElement {
     const { model, pane } = this;
     const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1 class="app">${this.#face ? html`<img src=${this.#face} alt="">` : nothing}<span>${this.studio.APP.title}</span></h1>`;
-    return html`<aside id="panel" class="float" aria-label="Features and requirements" @pointerover=${whole}>
+    return html`<aside id="panel" class="float" aria-label="Features and requirements" @pointerover=${whole} @pointerleave=${whole} @focusin=${whole}>
       <header>${head}
         ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}
       </header>

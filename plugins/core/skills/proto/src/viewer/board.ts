@@ -180,10 +180,11 @@ export class Board {
     this.frames = [];
     this.shown = [];
     this.#noted = false;
-    const held = document.activeElement?.closest("ui-segmented-control")?.getAttribute("data-choice");
+    const held = document.activeElement?.closest("ui-segmented-control")?.getAttribute("data-choice") ?? "";
+    const now = model.condition.set[held.split("/").at(-1) ?? ""];
     this.#world.replaceChildren(...model.flows.map(({ title, first }) => this.#flow(model, first, title)));
     // 案を替えて描き直しても、押した切り替えにいたままにする
-    if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="segmented-control-item"][data-checked]`)?.focus({ preventScroll: true }));
+    if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="segmented-control-item"][value="${now}"]`)?.focus({ preventScroll: true }));
     const mine = this.frames;
     await Promise.all(this.shown.map(({ screen }) => settle(screen)));
     if (mine !== this.frames) return;
