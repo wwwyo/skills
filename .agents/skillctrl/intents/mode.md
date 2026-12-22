@@ -30,3 +30,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Eval の transcript は、実行中の harness がこの workspace のために残す場所から読む。原本の `agent-transcripts/` は Cursor の system prompt が渡す path で、Claude Code では渡されない
 - UI prototype で Artifact の tool が無い agent は、手元の HTML をブラウザで開いて撮る。どのブラウザを使うかは書かない（ブラウザの選択は環境側のブラウザ skill が自分の description で拾う）
 - UI は Elyx で考える。Elyx の使い方と project の構成は elyx skill と `elyx man` に任せ、mode には流れでの使いどころだけを書く。画面・component・token を repo の `design/` の Elyx project に持ち、合意した画面を実装とレビューの正本にする。見た目・layout・密度・流れの案は Elyx の canvas で比べ、案はその画面の `design/screens/*.elyx` に並べ、選ばれた案だけを残す。HTML の Artifact と script は、Elyx で試せない動き・触ったときの感じ・挙動の判断だけに使う。token の正本は `design/tokens/*.elyx`、方向と理由は `design/README.md` で、repo root の design.md は持たない。`elyx` CLI が無い環境（cloud を含む）でも HTML へ逃がさず、CLI を入れてから作業する。案を使い捨ての HTML にすると、合意した見た目が repo に残らず、実装・レビューが照らす正本が無くなるため
+- Feature の UI の設計から、project が `@ui-sdk/*` を使う時に ui-sdk へ辿る。ui-sdk は command only で、名前を書いても起動できないため
