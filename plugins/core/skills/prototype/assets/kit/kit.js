@@ -832,7 +832,7 @@
       const around = beside.reduce((sum, n) => sum + n.offsetWidth, 0);
       const above = beside.reduce((sum, n) => sum + n.offsetHeight, 0);
       const [w, h] = full ? [box.width, box.height - caption - above] : [W, H];
-      const scale = full ? 1 : Math.min(1, (box.width - 48 - (narrow ? 0 : around)) / W, (box.height - caption - 40 - (narrow ? above : $("modes").hidden ? 0 : 56)) / H);
+      const scale = full ? 1 : Math.min(1, (box.width - 48 - (narrow ? 0 : around)) / W, (box.height - caption - 40 - (narrow ? above : $("modes").hidden ? 0 : 84)) / H);
       screen.style.cssText = `width:${w}px;height:${h}px;transform:scale(${scale})`;
       fit.style.cssText = `width:${w * scale}px;height:${h * scale}px`;
       head.style.width = `${w * scale}px`;
