@@ -29,10 +29,13 @@ em { margin-left: 8px; color: var(--ink); font-size: 13px; font-style: normal; f
 /* 図は画面いっぱい。パネルと道具は、その上に浮く */
 #view { height: 100dvh; overflow: auto; }
 #side { position: fixed; z-index: 2; inset: var(--edge) auto var(--edge) var(--edge); display: flex; flex-direction: column; width: var(--side); overflow: hidden; border-radius: 16px; background: var(--panel); box-shadow: var(--float); }
-#side .top { display: flex; flex: none; align-items: center; min-height: 52px; padding: 8px 52px 0 16px; }
+#side .top { display: flex; flex: none; align-items: center; min-height: 52px; padding: 8px 88px 0 16px; }
 #side .rest { flex: 1; overscroll-behavior: contain; padding: 4px 16px 16px; overflow-y: auto; }
+#folder { position: fixed; z-index: 3; top: calc(var(--edge) + 8px); left: calc(var(--edge) + var(--side) - 84px); display: grid; place-items: center; width: 36px; height: 40px; border: 0; border-radius: 10px; background: none; }
+#folder svg { width: 20px; }
+.folded #folder { top: var(--edge); left: calc(var(--edge) * 2 + 48px); width: 48px; height: 48px; border-radius: 14px; background: var(--panel); box-shadow: var(--float); }
 #fold { position: fixed; z-index: 3; top: calc(var(--edge) + 8px); left: calc(var(--edge) + var(--side) - 48px); display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; }
-#fold:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+:is(#fold, #folder):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 #fold svg { width: 20px; }
 .folded #side { display: none; }
 .folded #fold { top: var(--edge); left: var(--edge); width: 48px; height: 48px; border-radius: 14px; background: var(--panel); box-shadow: var(--float); }
@@ -50,6 +53,26 @@ em { margin-left: 8px; color: var(--ink); font-size: 13px; font-style: normal; f
 #side pre { padding: 8px; overflow-x: auto; }
 #side table { width: calc(100% - 16px); border-collapse: collapse; font-size: 13px; }
 #side :is(th, td) { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; word-break: auto-phrase; }
+
+/* ファイルの並び */
+#files { position: fixed; inset: var(--edge) auto auto var(--left); width: 272px; max-height: calc(100dvh - 2 * var(--edge)); margin: 0; padding: 0 12px 12px; overflow-y: auto; border: 0; border-radius: 16px; background: var(--panel); color: inherit; box-shadow: var(--float); }
+.folded #files { inset: calc(var(--edge) * 2 + 48px) auto auto var(--edge); }
+#files .top { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; margin: 0 -12px; padding: 10px 12px 6px 20px; background: var(--panel); }
+#files h2, #file h2 { font-size: 14px; }
+#files .top button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 9px; background: none; }
+#files li > :is(a, span) { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: 8px; }
+#files ul ul { margin-left: 15px; padding-left: 6px; border-left: 1px solid var(--line); }
+#files :is(a, button):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#files a[aria-current] { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.reading #tools { display: none; }
+#file { --from: var(--left); display: grid; gap: 12px; justify-items: start; padding: var(--edge) var(--edge) var(--edge) var(--from); }
+.folded #file { --from: calc(var(--edge) * 3 + 96px); }
+body:has(#files:popover-open) #file { --from: calc(var(--left) + 272px + var(--edge)); }
+.folded:has(#files:popover-open) #file { --from: calc(272px + 2 * var(--edge)); }
+#file .bar { position: sticky; top: var(--edge); padding-right: 16px; }
+#file pre, #file img { max-width: 100%; margin: 0; border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+#file pre { justify-self: stretch; padding: 16px 20px; overflow-x: auto; font: 13px/1.7 ui-monospace, Menlo, monospace; tab-size: 2; }
+
 .tabs { display: flex; flex: none; gap: 2px; padding: 0 16px 6px; overflow-x: auto; scrollbar-width: none; }
 .tabs button { flex: none; min-height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; color: var(--quiet); font-size: 13px; white-space: nowrap; }
 .tabs button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -153,8 +176,12 @@ figcaption .turn svg { width: 16px; }
   #side { position: static; order: -1; width: auto; margin: 12px 12px 0; }
   #side .rest { overflow: visible; }
   #fold { position: absolute; top: 20px; right: 20px; left: auto; }
+  #folder { position: absolute; top: 20px; right: 60px; left: auto; }
   .folded #fold { position: static; order: -1; margin: 12px 12px 0; }
-  .playing #fold { display: none; }
+  .folded #folder { top: 12px; right: auto; left: 72px; }
+  .playing :is(#fold, #folder) { display: none; }
+  #files { inset: 12px 12px auto; width: auto; }
+  #file#file { --from: 12px; }
   #tools { inset: auto 12px 12px auto; }
   .playing #tools { inset: 4px 8px auto auto; z-index: 4; }
   #problems { padding: 12px; }
@@ -170,7 +197,7 @@ figcaption .turn svg { width: 16px; }
 }
 
 /* scripts/prototype.mjs が撮る姿 */
-.bare :is(#side, #fold, #tools, .turn, .tail) { display: none; }
+.bare :is(#side, #fold, #folder, #tools, .turn, .tail) { display: none; }
 .bare #view { height: auto; overflow: visible; }
 .bare #map { padding: 0; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }

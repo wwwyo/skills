@@ -348,6 +348,49 @@
       })));
     };
 
+    // ---- ファイルの並び。機能のフォルダは図、.md はパネルの文書、ほかは中身を開く
+    const FILES = window.prototypeFiles ?? {};
+    let doc = null;
+    const files = (open = "") => {
+      const row = (name, sign, path, go) => {
+        const node = go ? el("a", go, icon(sign), name) : el("span", {}, icon(sign), name);
+        if (path === open) node.setAttribute("aria-current", "page");
+        return node;
+      };
+      const fileRow = (path) => {
+        const name = path.split("/").at(-1);
+        const [, id] = path.match(/^screens\/([^/]+)\/.+\.md$/) ?? [];
+        if (!models.has(id)) return row(name, "page", path, { href: `#/${path}` });
+        return row(name, "page", path, { href: `#${id}`, onclick: (e) => {
+          e.preventDefault();
+          doc = { id, name };
+          fold(false);
+          const home = current.model.id === id ? homeOf(current.model) : `#${id}`;
+          if ($("file").hidden && current.model.id === id) route();
+          else location.hash = home;
+        } });
+      };
+      const branch = (inside, at) => {
+        const names = [...new Set(inside.map((path) => path.slice(at.length).split("/")[0]))];
+        const folders = names.filter((name) => inside.some((path) => path.startsWith(`${at}${name}/`)));
+        return el("ul", {}, ...folders.map((name) => {
+          const path = `${at}${name}/`;
+          const id = at === "screens/" && models.has(name) && name;
+          return el("li", {}, row(name, "folder", path, id && { href: `#${id}` }), branch(inside.filter((one) => one.startsWith(path)), path));
+        }), ...names.filter((name) => !folders.includes(name)).map((name) => el("li", {}, fileRow(at + name))));
+      };
+      $("files").replaceChildren(el("div", { className: "top" }, el("h2", { textContent: "ファイル" }), tool("close", "閉じる", () => $("files").hidePopover())), branch(Object.keys(FILES).sort(), ""));
+    };
+    // 狭い画面では、ファイルの並びが開いた先を隠すので閉じる
+    $("files").addEventListener("click", (e) => { if (e.target.closest("a") && innerWidth <= 760) $("files").hidePopover(); });
+    const homeOf = ({ id, condition: { chosen } }) => `#${id}${chosen && `?${chosen}`}`;
+    const showFile = (path) => {
+      const image = path.startsWith("images/") && window.prototypeImages?.[path.slice(7)];
+      $("file").replaceChildren(el("div", { className: "bar" }, tool("up", "流れに戻る", homeOf(current.model)), el("h2", { textContent: path })),
+        image ? el("img", { src: image, alt: path }) : el("pre", { textContent: FILES[path], tabIndex: 0 }));
+      $("view").scrollTo(0, 0);
+    };
+
     // ---- 画面ごとの条件。見出しの横のボタンで、その画面だけを切り替える
     const switcher = document.body.appendChild(el("div", { id: "switcher", popover: "auto" }));
     const switchOf = (frame) => {
@@ -386,6 +429,9 @@
       tune: "M2 5h6M12 5h2M2 11h2M8 11h6M10 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M6 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
       less: "M3 8h10",
       more: "M3 8h10M8 3v10",
+      folder: "M2 4.5v7.5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H8L6.5 3.5H3a1 1 0 0 0-1 1z",
+      page: "M3 4h10M3 8h10M3 12h6",
+      close: "M4 4l8 8M12 4l-8 8",
       comment: "M2.5 3h11v8h-6l-3 2.5V11h-2z",
       whole: "M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10",
       up: "M7 3.5L2.5 8L7 12.5M2.5 8h11",
@@ -669,7 +715,7 @@
         where.textContent = `${i + 1} / ${path.length}`;
         heading.textContent = n.as;
         bar.replaceChildren(
-          tool("up", "流れに戻る", `#${model.id}${condition.chosen && `?${condition.chosen}`}`),
+          tool("up", "流れに戻る", homeOf(model)),
           tool("back", back ? `前へ: ${back.as}` : "前の手順はない", back && to(back)), where,
           tool("next", next ? `次へ: ${next.as}` : "次の手順はない", next && to(next)),
           tool("again", "やり直す", () => play(model, node)));
@@ -752,7 +798,7 @@
     let comments = null;
     let threads = [];
     let composing = null;
-    const screens = () => ($("map").hidden ? [live] : nodes);
+    const screens = () => (live ? [live] : $("map").hidden ? [] : nodes);
     // 案の付いた宛先は、その案を選んでいる時だけ出す
     const standing = (path, query) => screens().find((s) => s.place === path && Object.entries(s.condition.set).every(([id, o]) => [null, o].includes(new URLSearchParams(query).get(id))));
     const find = (anchor) => {
@@ -886,10 +932,12 @@
     const route = async () => {
       const mine = (asked += 1);
       const [path, query = ""] = decodeURIComponent(location.hash.slice(1)).split("?");
-      const [asks, ...rest] = path.split("/");
       if (!models.size) return;
+      const [asks, ...rest] = path.split("/");
+      const file = path.startsWith("/") && Object.hasOwn(FILES, path.slice(1)) && path.slice(1);
       const id = models.has(asks) ? asks : [...models.keys()][0];
-      const model = await make(id, conditionOf(query, id));
+      // ファイルを開いている間も、後ろの図とパネルはそのままにする
+      const model = (file && current?.model) || await make(id, conditionOf(query, id));
       await splitsOf(model);
       banner();
       if (mine !== asked) return;
@@ -905,12 +953,18 @@
         drawMap(model);
         if (moved) $("view").scrollTo(0, 0);
       }
-      if (node) return play(model, node);
+      if (doc?.id === id) spec(model, Math.max(0, model.F.docs.findIndex((d) => d.name === doc.name)));
+      files(file || (doc ? `screens/${id}/${doc.name}` : `screens/${id}/`));
+      doc = null;
+      $("file").hidden = !file;
+      if (node) { document.body.classList.remove("reading"); return play(model, node); }
       live = null;
       document.body.classList.remove("playing");
+      document.body.classList.toggle("reading", Boolean(file));
       $("player").hidden = true;
-      $("map").hidden = false;
-      redraw();
+      $("map").hidden = Boolean(file);
+      if (file) showFile(file);
+      else redraw();
     };
     addEventListener("hashchange", route);
     addEventListener("resize", () => { fitAll(); redraw(); });

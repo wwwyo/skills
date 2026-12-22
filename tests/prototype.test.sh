@@ -51,6 +51,11 @@ try {
   assert.deepEqual(docs.docs.map((d) => d.name), ["notes.md", "requirements.md"]);
   assert.deepEqual(docs.items, { first: "押せる" });
 
+  // ファイルの並びに出すのは、読んだファイルだけ
+  writeFileSync(join(fresh, "memo.txt"), "見せない");
+  const files = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/window\.prototypeFiles = (\{.*\});/)[1]);
+  assert.deepEqual(Object.keys(files).sort(), ["prototype.js", "screens/first/flow.js", "screens/first/notes.md", "screens/first/requirements.md", "screens/first/screen.js", "tokens/colors.css"]);
+
   const probe = run(fresh, "tree");
   if (/Chrome か Chromium が見つかりません/.test(probe.out)) {
     console.log("Chrome が無いので、ブラウザを使う確認は飛ばします");

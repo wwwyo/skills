@@ -26,7 +26,7 @@ design/                        無ければ作る。呼び出した playbook が
     └── screen.js              画面。<screen-<id>> という Lit の要素を1つ定義する
 ```
 
-`tokens/`・`components/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
+`tokens/`・`components/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。オーナーは、パネルのフォルダのボタンからこの並びを開き、どのファイルの中身も見られる。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
 
 ### *.md
 

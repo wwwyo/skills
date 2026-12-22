@@ -172,10 +172,14 @@ const bundle = (dir) => {
       ...["flow.js", "screen.js"].map((file) => script(`{${read(join(dir, at(file)))}\n}`, at(file))),
     ];
   });
+  // ファイルの並びから中身を開けるように、読んだファイルだけを添える
+  const used = ["prototype.js", ...["tokens", "components"].flatMap((path) => files(path, ".css")), ...files("components", ".js"),
+    ...pages.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))];
+  const sources = { ...Object.fromEntries(used.map((file) => [file, read(join(dir, file))])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
   const kit = (file) => read(join(ASSETS, "kit", file));
   const css = (path) => files(path, ".css").map((file) => read(join(dir, file))).join("\n");
   return kit("index.html").replace("/* kit.css */", () => kit("kit.css")).replace("<!-- scripts -->", () => [
-    script(`window.prototypeProblems = ${json(problems)}; window.prototypeCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
+    script(`window.prototypeProblems = ${json(problems)}; window.prototypeCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.prototypeImages = ${json(images)}; window.prototypeFiles = ${json(sources)};`, "prototype.mjs"),
     script(kit("lit.js"), "lit.js"),
     script(kit("kit.js"), "kit.js"),
     ...["prototype.js", ...files("components", ".js")].map((file) => script(read(join(dir, file)), file)),
