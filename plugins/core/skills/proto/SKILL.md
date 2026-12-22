@@ -12,10 +12,10 @@ disable-model-invocation: true
 
 ## 規約
 
-フォルダ名は Elyx の project に揃える。
+置き場は repo の直下の `design/` 1 つで、home repo がある project では home repo に置く。複数のアプリがあってもアプリごとに分けず、`tokens/` と `components/` を全部のアプリで共有する。フォルダ名は Elyx の project に揃える。
 
 ```
-design/                        無ければ作る。呼び出した playbook が別の場所を決めたらそこ
+design/                        repo の直下に1つだけ
 ├── proto.js               アプリの名前・画面の大きさ・条件（window.APP）
 ├── tokens/                    色・文字・余白の値（*.css）
 ├── components/                部品（*.js）と、どの画面・部品にも入る CSS（*.css）
