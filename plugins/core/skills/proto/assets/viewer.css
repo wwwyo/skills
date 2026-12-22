@@ -86,19 +86,20 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list .tool { margin-right: 2px; color: var(--proto-quiet); }
 @media (hover: hover) { .list .row:hover { background: var(--proto-hover); } .list .tool:hover { color: var(--proto-ink); } }
 .mark { display: grid; flex: none; align-self: stretch; place-items: center; padding: 0 8px; border-radius: 9px; color: var(--proto-quiet); }
-.mark > .icon { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
-.mark > .icon + .icon { opacity: 0; }
-.mark[aria-expanded="true"] > .icon + .icon, .mark.end[aria-expanded="true"] > .icon { transform: rotate(90deg); }
-/* 指すと、畳むための矢印に替わる。指せない画面では、いつも矢印を出す */
-.mark:not(.end):focus-visible > .icon:first-child { opacity: 0; }
-.mark:focus-visible > .icon + .icon { opacity: 1; }
-@media (hover: hover) { .row:hover button.mark:not(.end) > .icon:first-child { opacity: 0; } .row:hover button.mark > .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
-/* 案の文字は、ここにしか出ないので残す */
-@media (hover: none) { button.mark:not(.end):not(:has(.letter)) > .icon:first-child { opacity: 0; } button.mark:not(:has(.letter)) > .icon + .icon { opacity: 1; } }
-/* 案の flow の目印。右下の印と重ならないように、文字を左上へ寄せる */
-.letter { position: relative; display: block; flex: none; width: 18px; height: 18px; line-height: 1; }
-.letter b { position: absolute; top: 0; left: 1px; font-size: 13px; font-weight: 600; line-height: 14px; }
-.letter .icon { position: absolute; right: -1px; bottom: 0; width: 10px; height: 10px; }
+.mark > * { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
+.mark > :last-child { opacity: 0; }
+.mark[aria-expanded="true"] > :last-child { transform: rotate(90deg); }
+/* 先頭が番号の行。畳めない行の番号と、左の端も名前の始まりもそろえる */
+.mark:has(.no) { justify-items: start; padding-right: 0; font-size: 13px; }
+/* 指すと、畳むための矢印に替わる。指せない画面では、いつも矢印を出す。案の文字と番号は、ここにしか出ないので残す */
+.mark:focus-visible > :first-child { opacity: 0; }
+.mark:focus-visible > :last-child { opacity: 1; }
+@media (hover: hover) { .row:hover button.mark > :first-child { opacity: 0; } .row:hover button.mark > :last-child { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
+@media (hover: none) { button.mark:not(:has(.letter, .no)) > :first-child { opacity: 0; } button.mark:not(:has(.letter, .no)) > :last-child { opacity: 1; } }
+/* 案の flow の目印。文字の右下に印を重ね、重なる所は文字の側を抜く。抜きすぎると B が P に見えるので、角だけにする。下の色が変わっても抜けて見えるように、mask で抜く */
+.letter { position: relative; display: block; flex: none; width: 18px; height: 18px; }
+.letter b { position: absolute; inset: 0; text-align: start; font-size: 16px; font-weight: 600; line-height: 16px; mask: radial-gradient(ellipse 6px 4.5px at 14px 14.5px, transparent 96%, #000); }
+.letter .icon { position: absolute; right: -1px; bottom: -2px; width: 11px; height: 11px; }
 .letter .icon svg { display: block; width: 100%; height: 100%; }
 .mark > .letter { margin-right: -2px; }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
@@ -107,7 +108,6 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
 .list .row > .go { gap: 0; }
 .list .row > :not(.go) + .go { padding-left: 0; }
-.mark.end { margin-right: 2px; }
 /* 案で分かれる画面の下。名前を長く出せるように、字下げを詰める */
 .list .deep { margin: 0; padding-left: 14px; }
 .list .deep::before { left: 11.5px; }
