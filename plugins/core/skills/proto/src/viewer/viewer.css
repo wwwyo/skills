@@ -19,6 +19,9 @@
   --proto-side: 304px;
   --proto-files: 272px;
   --proto-spring: cubic-bezier(.22, 1, .36, 1);
+  /* 出し入れする物は、どれも同じ速さで動かす */
+  --proto-slide: .4s var(--proto-spring);
+  interpolate-size: allow-keywords;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -60,6 +63,7 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 [data-slot="resizable-handle"][data-dragging]::after { opacity: .7; }
 [data-slot="resizable-handle"]:focus-visible::after { background: var(--proto-ring); opacity: 1; }
 .folded #side { visibility: hidden; }
+#side { transition: visibility var(--proto-slide); }
 
 /* ---- パネル。一覧・要件・ファイルが、同じ場所で入れ替わる */
 #panel { position: fixed; z-index: 3; inset: var(--proto-away) auto var(--proto-away) var(--proto-away); display: flex; flex-direction: column; width: var(--proto-side); overflow: hidden; }
@@ -92,7 +96,7 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
 .list ul ul { margin: 0 0 4px; }
 .list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
-.list .mark + .go { padding-left: 0; }
+.list .row > .go { padding-left: 0; }
 .list li > .go { gap: 0; }
 .list .no { flex: none; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
@@ -138,6 +142,25 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 [data-slot="tree-indicator"] { display: grid; flex: none; place-items: center; width: 14px; height: 28px; color: var(--proto-quiet); transition: rotate .24s var(--proto-spring); }
 [data-slot="tree-indicator"][data-expanded] { rotate: 90deg; }
 
+/* 開閉する物は、どれも高さを動かす */
+[data-slot="collapsible-panel"], [data-slot="tree-group"] { overflow: hidden; transition: height var(--proto-slide), opacity .2s; }
+[data-slot="collapsible-panel"] { height: var(--collapsible-panel-height); }
+[data-slot="tree-group"] { height: var(--tree-group-height); }
+:is([data-slot="collapsible-panel"], [data-slot="tree-group"]):is([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+
+/* 出し入れする物は、置いてある側の端へ滑る */
+#panel, #folded, #files { transition: translate var(--proto-slide), opacity .24s, visibility var(--proto-slide); }
+:is(.folded #panel, body:not(.folded) #folded, body:not(.filing) #files) { visibility: hidden; opacity: 0; }
+.folded #panel { translate: calc(-100% - 2 * var(--proto-away)); }
+body:not(.folded) #folded { translate: -16px; }
+body:not(.filing) #files { translate: calc(100% + 2 * var(--proto-away)); }
+#modes { transition: left var(--proto-slide); }
+#player, #file, #file h2 { transition: padding var(--proto-slide); }
+/* 一覧と要件は、進む時は右から、戻る時は左から入る */
+.turned #panel > :is(.body, ui-tabs) { --from: 24px; animation: turn var(--proto-slide); }
+.turned #panel > .body:has(.list) { --from: -24px; }
+@keyframes turn { from { opacity: 0; transform: translateX(var(--from)); } }
+
 /* 右上の道具と、そこから開くファイル。左のパネルとは別の物 */
 #tools { position: fixed; z-index: 4; top: var(--proto-away); right: var(--proto-away); }
 #tools .tool[aria-pressed="true"] { background: var(--proto-fill); color: inherit; }
@@ -149,10 +172,12 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 #zoom { position: fixed; z-index: 2; right: var(--proto-away); bottom: var(--proto-away); }
 #zoom output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 /* パネルに隠れない所の真ん中 */
-#modes { position: fixed; z-index: 4; bottom: 36px; left: calc(50% + (var(--proto-side) + var(--proto-away)) / 2); translate: -50%; }
+#modes { position: fixed; z-index: 4; bottom: var(--proto-away); left: calc(50% + (var(--proto-side) + var(--proto-away)) / 2); translate: -50%; }
 .folded #modes { left: 50%; }
 #problems { position: fixed; z-index: 5; top: 58px; right: var(--proto-away); max-width: min(460px, calc(100vw - 2 * var(--proto-away))); max-height: 60dvh; padding: 0 14px; overflow: auto; background: #b3261e; color: #fff; }
 #problems summary { padding: 9px 0; font-weight: 600; cursor: pointer; }
+#problems::details-content { block-size: 0; overflow: clip; transition: block-size var(--proto-slide), content-visibility var(--proto-slide) allow-discrete; }
+#problems[open]::details-content { block-size: auto; }
 #problems ul { padding: 0 0 12px 1.2em; line-height: 1.6; }
 #problems li + li { margin-top: 6px; }
 
@@ -167,10 +192,9 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .world { position: absolute; top: 0; left: 0; width: max-content; padding: 0 20px 20px; transform-origin: 0 0; }
 .flow { padding: 12px 0 44px; }
 /* 見出しは、図の倍率が変わっても読める大きさに保つ。場所は取り直さないので、並びも線も動かない。伸びた分は右と上の余白に出る */
-.flow > h2, .lead h3, .cause, .which { --most: 1.4; scale: min(1 / var(--z, 1), var(--most)); transform-origin: 0 100%; }
+.flow > h2, .lead h3, .segments, .cause, .which { --most: 1.4; scale: min(1 / var(--z, 1), var(--most)); transform-origin: 0 100%; }
 .flow > h2 { --most: 2.4; width: max-content; font-size: 14px; font-weight: 650; }
 .grid { position: relative; display: grid; grid-auto-columns: max-content; justify-content: start; justify-items: end; gap: 0 var(--gap); width: max-content; padding: 14px 0; }
-.row { display: contents; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .edge, .head { fill: none; stroke: var(--proto-faint); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 .reach { fill: none; stroke: transparent; stroke-width: calc(32px / var(--z, 1)); pointer-events: stroke; }
@@ -202,21 +226,26 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
 
-/* 案で違う画面を縦に積む枠。選んだ案の続きが、枠の右に出る */
-.group { position: absolute; border: 1px solid var(--proto-faint); border-radius: 24px; pointer-events: none; }
-.option { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; line-height: 20px; }
-[data-slot="radio"] { display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3px; border: 1px solid var(--proto-ink); border-radius: 50%; cursor: pointer; }
-[data-slot="radio-indicator"] { width: 6px; height: 6px; border-radius: 50%; background: var(--proto-paper); transition: scale .24s var(--proto-spring); }
-[data-slot="radio-indicator"]::before { content: none; }
-[data-slot="radio-indicator"]:is([data-starting-style], [data-ending-style]) { scale: 0; }
-[data-slot="radio"][data-checked] { background: var(--proto-ink); }
-.option b { font-weight: 650; }
+/* 案で違う画面をまとめる面。画面を囲む線と紛れないように、線は引かない。選んだ案の続きが、面の右に出る */
+.group { position: absolute; border-radius: 26px; background: var(--proto-hover); pointer-events: none; }
+.other .cause { color: var(--proto-quiet); }
+.segments { position: relative; display: flex; isolation: isolate; width: max-content; margin-bottom: 8px; padding: 2px; border-radius: 9px; background: var(--proto-fill); }
+[data-slot="segmented-control-item"] { display: grid; place-items: center; min-width: 32px; height: 22px; border-radius: 7px; color: var(--proto-quiet); font-size: 12px; font-weight: 600; cursor: pointer; }
+[data-slot="segmented-control-item"]:is(:hover, [data-checked]) { color: var(--proto-ink); }
+[data-slot="segmented-control-indicator"] { position: absolute; z-index: -1; top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); border-radius: 7px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left var(--proto-slide); }
+[data-slot="segmented-control-indicator"][data-activation-direction="none"] { transition: none; }
+.option { display: grid; grid-template-columns: 16px auto 1fr; gap: 0 6px; padding: 6px 10px 6px 7px; border-radius: 8px; line-height: 20px; cursor: pointer; }
+.option .icon { margin-top: 2px; }
+.option:not([data-checked]) .icon { visibility: hidden; }
+.option:not([data-checked]) { color: var(--proto-quiet); }
+.option b { font-weight: 600; }
 .option span { overflow-wrap: anywhere; }
+@media (hover: hover) { .option:hover { background: var(--proto-hover); color: var(--proto-ink); } }
 
 /* 要件と説明。要素と同じ高さから、画面へ短い線を伸ばす */
 .notes { position: relative; flex: none; width: 0; }
 .notes.some, .stage .notes { width: 208px; }
-.group ~ .row .notes.some { margin-right: var(--edge); }
+.inside .notes.some { margin-right: var(--edge); }
 .note { position: absolute; left: 0; right: 14px; padding-right: 10px; border-right: 1px solid var(--proto-faint); color: var(--proto-quiet); font-size: 12px; line-height: 1.55; text-align: end; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; }
 .note:hover { border-color: currentColor; color: var(--proto-ink); }
 
@@ -247,7 +276,7 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 .fit > .device { transform-origin: 0 0; }
 .stage .note { font-size: 13px; }
 .picks { display: grid; flex: none; gap: 20px; width: 208px; padding-left: 28px; }
-.picks ui-radio-group { display: grid; gap: 10px; }
+.picks ui-radio-group { display: grid; gap: 2px; }
 .leaving { background: none !important; pointer-events: none; }
 .leaving :is(.bar, figcaption, .notes, .picks) { visibility: hidden; }
 
@@ -342,7 +371,8 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
   .menu label { min-height: 40px; }
   #folded .now { min-height: 40px; }
   #zoom ui-tooltip:not(:last-child), #zoom output { display: none; }
-  #modes, .folded #modes { bottom: 28px; left: 50%; }
+  #modes, .folded #modes { left: 50%; }
+  .folded #panel, body:not(.filing) #files { translate: 0 -16px; }
   #player, .folded #player, .filing #player { z-index: 6; padding: 6px 0 0; }
   .stage { justify-content: center; padding-top: 6px; }
   .stage .notes { display: none; }
@@ -352,8 +382,6 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
   .full figcaption { width: 100%; padding: 0 14px 6px; }
   .full .fit { border-radius: 0; box-shadow: 0 -1px var(--proto-line); }
   .picks { order: -1; width: 100%; gap: 8px; padding: 0 14px 10px; }
-  .picks ui-radio-group { gap: 4px; }
-  .picks .option { padding-block: 5px; }
   body:has(#player:not([hidden])) #modes { z-index: 7; top: 6px; right: 6px; bottom: auto; left: auto; translate: none; }
   /* 手順の帯と並ぶ所では、押すたびに切り替わるコメントのボタンだけにする */
   body:has(#player:not([hidden])) #modes ui-tooltip:first-child { display: none; }

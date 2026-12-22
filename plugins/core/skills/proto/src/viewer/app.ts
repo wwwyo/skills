@@ -27,6 +27,10 @@ const branchOf = (paths: string[], at = ""): Branch[] => {
 };
 const tree = branchOf(Object.keys(FILES).sort());
 const folders = (branches: Branch[]): string[] => branches.flatMap(({ path, children }) => (children ? [path, ...folders(children)] : []));
+/** 出た時の動きを逆にたどって消える */
+const leave = async (node: Element | null) => {
+  if (node && !matchMedia("(prefers-reduced-motion: reduce)").matches) await node.animate({ opacity: 0, transform: "translateY(6px)" }, { duration: 160, easing: "ease-in", fill: "forwards" }).finished;
+};
 /** 1行に入らず省いた名前だけ、指した時に全文を出す */
 const whole = (e: Event) => {
   const name = e.target instanceof Element ? e.target.closest<HTMLElement>("h1 span, .list a, .list .go span:last-child") : null;
@@ -152,13 +156,19 @@ export class ProtoApp extends LitElement {
     document.body.classList.toggle("gripping", this.gripping);
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
     document.body.classList.toggle("filing", this.filing);
+    if (changed.get("pane")) document.body.classList.add("turned");
     if (this.playing && (changed.has("view") || changed.has("tuning"))) this.#player?.paint();
-    if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
     if (changed.has("pane") || changed.has("shut") || changed.has("view")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut, view: this.view })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
     if (changed.has("chosen") || changed.has("pane")) this.querySelector(".list .on")?.scrollIntoView({ block: "nearest" });
   }
 
+  /** 下の道具を持ち替える */
+  #hold(name: "select" | "hand" | "comment") {
+    if (name === "comment") { if (this.commentable) this.#comments.turn(!this.commenting); return; }
+    this.#comments.turn(false);
+    if (!this.playing) this.gripping = name === "hand";
+  }
   #key(e: KeyboardEvent) {
     const typing = e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || /^(input|textarea|select)$/.test(n.localName)));
     if (e.defaultPrevented || typing || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -169,7 +179,20 @@ export class ProtoApp extends LitElement {
       else this.board.choose("");
       return;
     }
+    const tools: Record<string, "select" | "hand" | "comment"> = { v: "select", h: "hand", c: "comment" };
+    const held = tools[e.key.toLowerCase()];
+    if (held && !this.file && !e.repeat) return this.#hold(held);
     if (this.#player.live) return;
+    // Space を押している間だけ、図をつかむ
+    if (e.key === " " && !this.file && !(e.target instanceof Element && e.target.closest("a, button, summary, [tabindex]:not([tabindex='-1'])"))) {
+      e.preventDefault();
+      if (e.repeat || this.gripping || this.commenting) return;
+      this.gripping = true;
+      const back = new AbortController();
+      const drop = (up: Event) => { if (up instanceof KeyboardEvent && up.key !== " ") return; back.abort(); this.gripping = false; };
+      for (const type of ["keyup", "blur"]) window.addEventListener(type, drop, { signal: back.signal });
+      return;
+    }
     const does: Record<string, () => void> = { "+": () => this.board.zoom(1.25), "=": () => this.board.zoom(1.25), "-": () => this.board.zoom(0.8), "0": () => this.board.whole() };
     does[e.key]?.();
   }
@@ -211,6 +234,8 @@ export class ProtoApp extends LitElement {
     }
     if (this.#wanted?.id === id) { this.pane = "spec"; this.tab = this.#wanted.name; }
     this.#wanted = undefined;
+    if (this.file && !file) await leave(this.querySelector("#file"));
+    if (mine !== this.#asked) return;
     this.file = file;
     // その案に無い画面なら、手前の画面から始める
     const node = live?.at(rest.join("/"));
@@ -254,7 +279,7 @@ export class ProtoApp extends LitElement {
 
   // ---- 見た目
   override render() {
-    const { commenting, folded, file, playing, wrong } = this;
+    const { commenting, file, playing, wrong } = this;
     const noted = this.#notebook?.notes.length ?? 0;
     const left = this.#notebook?.left.length ?? 0;
     return html`
@@ -268,7 +293,7 @@ export class ProtoApp extends LitElement {
         <ui-resizable-handle aria-label="Panel width"></ui-resizable-handle>
         <ui-resizable-panel id="side-rest"></ui-resizable-panel>
       </ui-resizable>
-      <div id="folded" class="bar float" ?hidden=${!folded}>
+      <div id="folded" class="bar float">
         ${tool("panel", "Show panel", { go: () => { this.folded = false; }, side: "right", expanded: false })}
         <button type="button" class="now" @click=${() => { this.folded = false; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
       </div>
@@ -277,7 +302,7 @@ export class ProtoApp extends LitElement {
         ${file || (playing && narrow()) ? nothing : this.#conditions()}
         ${noted ? html`<button type="button" id="noted" aria-label="Comments (${left} open)" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
-      ${this.filing ? html`<aside id="files" class="float" aria-label="Files"><h2>Files</h2><div class="body">${this.#files()}</div></aside>` : nothing}
+      <aside id="files" class="float" aria-label="Files"><h2>Files</h2><div class="body">${this.#files()}</div></aside>
       <div id="zoom" class="bar float" role="group" aria-label="Zoom" ?hidden=${playing || Boolean(file)}>
         ${tool("less", "Zoom out", { go: () => this.board.zoom(0.8), side: "top", hint: "−" })}
         <output aria-label="Zoom level">${this.zoom}%</output>
@@ -285,9 +310,9 @@ export class ProtoApp extends LitElement {
         ${tool("whole", "Fit to view", { go: () => this.board.whole(), side: "top", hint: "0" })}
       </div>
       <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${Boolean(file) || (playing && !this.commentable)}>
-        ${tool("cursor", "Select", { go: () => { this.gripping = false; this.#comments.turn(false); }, side: "top", pressed: !commenting && (playing || !this.gripping) })}
-        ${playing ? nothing : tool("hand", "Hand", { go: () => { this.#comments.turn(false); this.gripping = true; }, side: "top", pressed: this.gripping })}
-        ${this.commentable ? tool("comment", "Comment", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting }) : nothing}
+        ${tool("cursor", "Select", { go: () => this.#hold("select"), side: "top", hint: "V", pressed: !commenting && (playing || !this.gripping) })}
+        ${playing ? nothing : tool("hand", "Hand", { go: () => this.#hold("hand"), side: "top", hint: "H", pressed: this.gripping })}
+        ${this.commentable ? tool("comment", "Comment", { go: () => this.#hold("comment"), side: "top", hint: "C", pressed: commenting }) : nothing}
       </div>
       ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>${wrong.length} ${wrong.length === 1 ? "problem" : "problems"}</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
   }
@@ -312,10 +337,10 @@ export class ProtoApp extends LitElement {
   }
 
   #panel() {
-    const { model, pane, folded } = this;
+    const { model, pane } = this;
     const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1 class="app">${this.#face ? html`<img src=${this.#face} alt="">` : nothing}<span>${this.studio.APP.title}</span></h1>`;
-    return html`<aside id="panel" class="float" aria-label="Features and requirements" ?hidden=${folded} @pointerover=${whole}>
+    return html`<aside id="panel" class="float" aria-label="Features and requirements" @pointerover=${whole}>
       <header>${head}
         ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}
       </header>
@@ -330,7 +355,11 @@ export class ProtoApp extends LitElement {
       // 図に出ている機能では、選んでいる案の画面を並べる
       const model = here && this.model ? this.model : usual;
       const { flows } = model;
-      return html`<div class="row ${here ? "here" : ""}">${this.#fold(id, `${flows.some((f) => f.title) ? "Flows" : "Screens"}: ${F.title}`, "feature")}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
+      const rowsIn = flows.map(({ first }) => [...this.studio.rowsOf(model, first)]);
+      const shut = this.shut.includes(id);
+      // 畳んでいる間は、中の画面を選んでいることを、畳んだ行で示す
+      const holds = shut && rowsIn.flat().some(({ key }) => key === this.chosen);
+      return this.#folds(id, html`<div class="row ${here ? "here" : ""} ${holds ? "on" : ""}">${this.#fold(`${flows.some((f) => f.title) ? "Flows" : "Screens"}: ${F.title}`, "feature")}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         // いま図に出ている機能なら、図はそのままにする
         if (here && !this.file && !this.playing) e.preventDefault();
@@ -338,22 +367,27 @@ export class ProtoApp extends LitElement {
       }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
         this.pane = "spec";
         if (!here) location.hash = id;
-      }, side: "right" }) : nothing}</div>${this.shut.includes(id) ? nothing : html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
-        const rows = [...this.studio.rowsOf(model, first)];
+      }, side: "right" }) : nothing}</div>`, html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
+        const rows = rowsIn[nth] ?? [];
         const screens = rows.map(({ key, no, as }) => html`<li><button type="button" class="go ${key === this.chosen ? "on" : ""}" aria-current=${key === this.chosen ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button></li>`);
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;
-        // 畳んでいる間は、中の画面を選んでいることを flow の行で示す
         const on = this.shut.includes(key) && rows.some((one) => one.key === this.chosen);
-        return html`<li><div class="row ${on ? "on" : ""}">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
-      })}</ul>`}`;
+        return html`<li>${this.#folds(key, html`<div class="row ${on ? "on" : ""}">${this.#fold(`Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>`, html`<ul aria-label=${title}>${screens}</ul>`)}</li>`;
+      })}</ul>`);
     })}</nav>`;
   }
+  /** 行と、その下に畳める物 */
+  #folds(key: string, row: unknown, inside: unknown) {
+    return html`<ui-collapsible .open=${!this.shut.includes(key)} @openchange=${(e: CustomEvent<{ value: boolean }>) => {
+      e.stopPropagation();
+      this.shut = e.detail.value ? this.shut.filter((one) => one !== key) : [...this.shut, key];
+    }}>${row}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
+  }
   /** 行の先頭のアイコン。押すと、その下を畳む */
-  #fold(key: string, label: string, name: IconName) {
-    const shut = this.shut.includes(key);
-    return html`<button type="button" class="mark" aria-label=${label} aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== key) : [...this.shut, key]; }}>${icon(name)}${icon("next")}</button>`;
+  #fold(label: string, name: IconName) {
+    return html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${label}>${icon(name)}${icon("next")}</button></ui-collapsible-trigger>`;
   }
   /** その機能の図を出してから、見せたい所へ動かす */
   async #visit({ id, condition }: Model, to: () => void) {

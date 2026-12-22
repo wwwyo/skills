@@ -6,8 +6,7 @@ interface Limits { min: number; max: number }
 interface Hooks { moved: () => void; still: () => boolean; /** マウスのドラッグで図を動かすか。動かさない時も、指と中ボタンでは動かせる */ grips: () => boolean }
 
 const SLOP = 4;
-// 案の枠は全体が ui-radio-group なので、data-slot の有無では見分けない
-const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content]";
+const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content], [data-slot=segmented-control]";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** 触っている画面の中に、その向きへまだ送れる所があるか */

@@ -146,6 +146,20 @@ export class Notebook extends LitElement implements CommentsShell {
   }
 
   // ---- 見た目
+  protected override willUpdate() {
+    // 閉じた物は写しを残して、出た時の動きを逆にたどって消す
+    for (const [name, on] of [[".card", this.open], ["#notebook", this.listed && this.notes.length]] as const) {
+      const node = on ? null : this.querySelector<HTMLElement>(name);
+      if (!node || matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
+      const ghost = node.cloneNode(true) as HTMLElement;
+      const [from, to] = [node, ghost].map((n) => n.querySelector("textarea"));
+      if (from && to) to.value = from.value;
+      ghost.inert = true;
+      ghost.style.animation = "none";
+      document.body.append(ghost);
+      void ghost.animate({ opacity: 0, transform: "scale(.92)" }, { duration: 160, easing: "ease-in" }).finished.then(() => ghost.remove());
+    }
+  }
   override render() {
     const { notes, open, listed } = this;
     const stacked = new Map<string, number>();

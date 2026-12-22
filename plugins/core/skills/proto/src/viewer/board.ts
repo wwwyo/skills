@@ -6,7 +6,7 @@ import { elementOf, nameOf, notesOn, type Note } from "./look.ts";
 import { device, give, nextOf, stackOf, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
 import { icon } from "./icons.ts";
-import { option, picked } from "./ui.ts";
+import { picked } from "./ui.ts";
 
 const GAP = 80;
 /** 同じ画面から上下へ分かれる線どうしの間 */
@@ -48,7 +48,7 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 /** コメントを付けられる、いま見えている画面 */
 export interface Shown { screen: Screen; place: string; condition: Condition; query(): string }
 interface Group { box: HTMLElement; frames: Frame[] }
-export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
+export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; /** 案の切り替え */ bar?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
 /** out は、同じ所から分かれる線の全部 */
 interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; /** 触る前の画面で測った、線の高さ */ leaves?: number; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
 interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[] }
@@ -70,6 +70,8 @@ export class Board {
   #flows: Flow[] = [];
   #noted = false;
   #waiting = 0;
+  /** 前に描いた時に選んでいた案。描き直しても、印が前の所から滑る */
+  readonly #was = new Map<string, string>();
   #view: View = {};
 
   constructor(host: HTMLElement, studio: Studio, moved: () => void, grips: () => boolean, chose: (key: string) => void) {
@@ -95,6 +97,7 @@ export class Board {
     host.addEventListener("click", (e) => {
       if (this.camera.dragged || grips() || !(e.target instanceof Element)) return;
       const { target } = e;
+      if (target.closest("ui-segmented-control")) return;
       const frame = target.closest(".face, .cause, .lead h3, .note") && this.frames.find(({ root }) => root.contains(target));
       this.choose(frame ? frame.key : "");
     }, true);
@@ -102,9 +105,10 @@ export class Board {
 
   /** パネルに隠れない所 */
   room() {
-    const panel = document.querySelector<HTMLElement>("#panel:not([hidden])");
-    const left = panel && innerWidth > 760 ? panel.getBoundingClientRect().right : 0;
-    const files = document.querySelector<HTMLElement>("#files:not([hidden])");
+    // 出し入れの途中でも、動き終わった時の幅で測る
+    const panel = document.querySelector<HTMLElement>("body:not(.folded) #panel");
+    const left = panel && innerWidth > 760 ? panel.offsetLeft + panel.offsetWidth : 0;
+    const files = document.querySelector<HTMLElement>(".filing #files");
     const right = files && innerWidth > 760 ? files.offsetWidth + 10 : 0;
     return { left, width: this.host.clientWidth - left - right, height: this.host.clientHeight };
   }
@@ -152,10 +156,10 @@ export class Board {
     this.frames = [];
     this.shown = [];
     this.#noted = false;
-    const held = document.activeElement?.closest("ui-radio-group")?.getAttribute("data-choice");
+    const held = document.activeElement?.closest("ui-segmented-control")?.getAttribute("data-choice");
     this.#world.replaceChildren(...model.flows.map(({ title, first }) => this.#flow(model, first, title)));
-    // 案を替えて描き直しても、押したラジオにいたままにする
-    if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="radio"][data-checked]`)?.focus({ preventScroll: true }));
+    // 案を替えて描き直しても、押した切り替えにいたままにする
+    if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="segmented-control-item"][data-checked]`)?.focus({ preventScroll: true }));
     const mine = this.frames;
     await Promise.all(this.shown.map(({ screen }) => settle(screen)));
     if (mine !== this.frames) return;
@@ -210,11 +214,9 @@ export class Board {
       for (let i = at; i < at + wide; i += 1) deepest[i] = Math.max(deepest[i] ?? 0, row + (rows?.length ?? 1) - 1);
       if (rows) {
         const group: Group = { box: grid.appendChild(el("div", { className: "group" })), frames: [] };
-        let holder: HTMLElement | undefined;
         for (const [down, { c, o, own, frames }] of rows.entries()) {
-          if (holder?.dataset.choice !== `${name}/${c.id}`) holder = this.#radios(grid, model, c, name, n.as);
           for (const [i, x] of frames.entries()) {
-            const frame = this.#frame(flow, holder, model, x, row + down, at + i, { c, o, own, group, first: i === 0, top: down === 0 && i === 0 });
+            const frame = this.#frame(flow, model, x, row + down, at + i, { c, o, own, group, first: i === 0, leads: i === 0 && rows[down - 1]?.c !== c, top: down === 0 && i === 0 });
             const before = group.frames.at(-1);
             group.frames.push(frame);
             // 続きの流れは、選んでいる案の画面から出る
@@ -225,7 +227,7 @@ export class Board {
         }
         const [top] = group.frames;
         if (top) placed.set(name, top);
-      } else placed.set(n, this.#frame(flow, grid, model, n, row, at));
+      } else placed.set(n, this.#frame(flow, model, n, row, at));
 
       const out: Edge[] = [];
       for (const [i, s] of next.entries()) {
@@ -260,19 +262,22 @@ export class Board {
     return el("section", { className: "flow" }, ...(heading ? [el("h2", {}, heading)] : []), grid);
   }
 
-  /** 案ごとの画面を入れる ui-radio-group。どこで選んでも、続きの流れがその案になる */
-  #radios(grid: HTMLElement, model: Model, c: Choice, name: string, label: string) {
-    const group = document.createElement("ui-radio-group");
-    group.className = "row";
-    group.dataset.choice = `${name}/${c.id}`;
-    group.setAttribute("aria-label", label);
-    group.setAttribute("default-value", model.condition.set[c.id] ?? "");
-    group.addEventListener("valuechange", (e) => { const { chosen } = model.condition.next(c.id, picked(e)); location.hash = `#${model.id}${chosen && `?${chosen}`}`; });
-    grid.append(group);
-    return group;
+  /** 案の切り替え。どこで選んでも、続きの流れがその案になる */
+  #segments(model: Model, c: Choice, n: Node) {
+    const [key, now] = [`${model.id}/${n.name}/${c.id}`, model.condition.set[c.id] ?? ""];
+    const bar = document.createElement("ui-segmented-control");
+    bar.className = "segments";
+    bar.dataset.choice = `${n.name}/${c.id}`;
+    bar.setAttribute("aria-label", n.as);
+    bar.setAttribute("default-value", this.#was.get(key) ?? now);
+    render(html`<ui-segmented-control-indicator></ui-segmented-control-indicator>${Object.entries(c.options).map(([o, title]) => html`<ui-segmented-control-item value=${o} aria-label="${o}: ${title}" title=${title}>${o}</ui-segmented-control-item>`)}`, bar);
+    bar.addEventListener("valuechange", (e) => { const { chosen } = model.condition.next(c.id, picked(e)); location.hash = `#${model.id}${chosen && `?${chosen}`}`; });
+    if ((this.#was.get(key) ?? now) !== now) requestAnimationFrame(() => requestAnimationFrame(() => { bar.value = now; }));
+    this.#was.set(key, now);
+    return bar;
   }
 
-  #frame(flow: Flow, holder: HTMLElement, model: Model, n: Node, row: number, column: number, inside?: { c: Choice; o: string; own: Model; group: Group; first: boolean; top: boolean }): Frame {
+  #frame(flow: Flow, model: Model, n: Node, row: number, column: number, inside?: { c: Choice; o: string; own: Model; group: Group; first: boolean; leads: boolean; top: boolean }): Frame {
     const studio = this.#studio;
     const own = inside?.own ?? model;
     const place = studio.placeOf(model, n);
@@ -293,7 +298,9 @@ export class Board {
       shot.style.cssText = `--w:${condition.W}px;--h:${condition.H}px`;
       const shown: Shown = { screen, place, condition, query: () => studio.queryOf(model, n, condition) };
       // 押すか書くかした画面だけ、止めておいた時間と動きを始める
-      const touch = () => {
+      const touch = (e: Event) => {
+        // 手の道具では、画面の中まで届かない
+        if (e.target === shot) return;
         if (shot.hasAttribute("data-touched")) return;
         shot.setAttribute("data-touched", "");
         wake(shown.screen);
@@ -301,8 +308,8 @@ export class Board {
       };
       shot.addEventListener("click", touch, true);
       shot.addEventListener("input", touch, true);
-      // 画面の中のキー操作を、図や案のラジオに渡さない
-      shot.addEventListener("keydown", (e) => e.stopPropagation());
+      // 画面の中のキー操作は、道具の持ち替えのほかは、図に渡さない
+      shot.addEventListener("keydown", (e) => { if (!/^[vhc]$/i.test(e.key)) e.stopPropagation(); });
       const reset = async () => {
         const next = fresh();
         shown.screen.replaceWith(next);
@@ -329,18 +336,19 @@ export class Board {
     const cause = el("div", { className: "cause" });
     const no = inside ? `${inside.o}.${n.no}` : studio.noOf(model, n);
     const title = inside?.top ? el("h3", {}, n.as) : undefined;
-    const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
+    const bar = inside?.leads ? this.#segments(model, inside.c, n) : undefined;
+    const root = el("div", { className: inside && inside.own.condition.set[inside.c.id] !== model.condition.set[inside.c.id] ? "node inside other" : inside ? "node inside" : "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), ...(bar ? [bar] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
-    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o, no) : html`<span class="no">${no} </span>${n.as}`}</div>`, cause);
+    render(html`<div class="name"><span class="no">${no} </span>${inside?.first ? inside.c.options[inside.o] : n.as}</div>`, cause);
     const key = studio.keyOf(model, n, own.condition);
     root.toggleAttribute("data-chosen", key === this.#chosen);
-    const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group, notes: [] };
+    const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, bar, column, group: inside?.group, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
     root.style.gridRow = `${row * 2 - 1} / span 2`;
     flow.frames.push(frame);
     this.frames.push(frame);
-    holder.append(root);
+    flow.grid.append(root);
     return frame;
   }
 
@@ -392,8 +400,9 @@ export class Board {
     for (const { box, frames: inside } of new Set(frames.flatMap((f) => f.group ?? []))) {
       const [first] = inside;
       if (!first) continue;
-      // 見出しは倍率で伸び縮みするので、動かない下の端から測る
-      const [top, from] = [first.cause.getBoundingClientRect().bottom - first.cause.offsetHeight * z, first.shot.getBoundingClientRect().left];
+      // 切り替えは倍率で伸び縮みするので、動かない下の端から測る
+      const head = first.bar ?? first.cause;
+      const [top, from] = [head.getBoundingClientRect().bottom - head.offsetHeight * z, first.shot.getBoundingClientRect().left];
       const boxes = inside.map((f) => f.stack.getBoundingClientRect());
       const [right, bottom] = [Math.max(...boxes.map((r) => r.right)), Math.max(...boxes.map((r) => r.bottom))];
       box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;

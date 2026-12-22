@@ -19,8 +19,8 @@ export const tool = (name: IconName, label: string, { go, side = "bottom", press
   </ui-tooltip>`;
 };
 
-/** 案の1つ。ui-radio-group の中に置く */
-export const option = (c: Choice, o: string, no = o) => html`<label class="option"><ui-radio value=${o}><ui-radio-indicator></ui-radio-indicator></ui-radio><b>${no}</b><span>${c.options[o]}</span></label>`;
+/** 案の1つ。ui-radio-group の中に置く。条件のメニューと同じく、選んだ物に印を付ける */
+export const option = (c: Choice, o: string) => html`<ui-radio class="option" value=${o}>${icon("check")}<b>${o}</b><span>${c.options[o]}</span></ui-radio>`;
 export const picked = (e: Event) => String((e as CustomEvent<{ value: unknown }>).detail.value);
 
 export interface Looking { view: View; /** 同じ軸から2つ以上選べるか。触っている間は、画面が1つなので1つだけ */ many: boolean; open: boolean; pick(id: string, key: string): void; reopen(open: boolean): void }

@@ -24,6 +24,8 @@ export class Player {
     this.host = host;
     this.#studio = studio;
     this.#hooks = hooks;
+    // パネルを出し入れする間も、空いた幅に合わせ続ける
+    new ResizeObserver(() => this.layout()).observe(host);
   }
 
   play(model: Model, node: Node) {
@@ -149,7 +151,7 @@ export class Player {
     const above = beside.reduce((sum, n) => sum + n.offsetHeight, 0);
     const caption = head.offsetHeight;
     const [w, h] = full ? [clientWidth, clientHeight - caption - above] : [W, H];
-    const below = this.#hooks.commentable() && !narrow ? 104 : 24;
+    const below = this.#hooks.commentable() && !narrow ? 88 : 24;
     const scale = full ? 1 : Math.min(1, (clientWidth - (narrow ? 24 : 48 + around)) / W, (clientHeight - caption - below - (narrow ? above : 0)) / H);
     screen.style.cssText = `width:${w}px;height:${h}px;transform:scale(${scale})`;
     fit.style.cssText = `width:${w * scale}px;height:${h * scale}px`;

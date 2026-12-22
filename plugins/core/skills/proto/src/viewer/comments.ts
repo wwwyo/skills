@@ -146,7 +146,7 @@ export class Comments {
 const pointOf = (node: Element | null): Point | null => {
   if (!node) return null;
   const at = node.getBoundingClientRect();
-  const panel = document.querySelector("#panel:not([hidden])");
+  const panel = document.querySelector("body:not(.folded) #panel");
   const inPanel = panel?.contains(node);
   const box = inPanel ? panel?.querySelector(".body")?.getBoundingClientRect() : new DOMRect(0, 0, innerWidth, innerHeight);
   if (!box) return null;
