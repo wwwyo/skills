@@ -20,13 +20,13 @@ Do not guess syntax you do not know. Look it up with `man` before using it.
 
 ## 1. Look around
 
-- If there is a prototype (a folder with `proto.js`, `design/` by default), run `tree` to see its features, requirements and screen refs, and `diagnostics` to learn which problems it already has. If not, create one with `init --title <app name>`, adding `--icon <image file or emoji>` with the app's own favicon if it has one, and `--breakpoints` if its sizes are not sp, tablet and pc
+- If there is a prototype (a folder with `proto.js`, `design/` by default), run `tree` to see its features, requirements and screen refs, and `diagnostics` to learn which problems it already has. If not, create one with `create app --title <app name>`, adding `--icon <image file or emoji>` with the app's own favicon if it has one, and `--breakpoints` if its sizes are not sp, tablet and pc
 - If the prototype is for an existing app, copy its colors, type and spacing into `tokens/` and its common parts into `components/`, so it looks like the app does today. Reuse what is already in the prototype instead of rebuilding it
 - For an example, see [assets/sample/](assets/sample/). `strike` is a feature with A, B and C choices; `offline` has none
 
 ## 2. Write
 
-Add a feature with `add <id> --title <feature name>`, then write in this order.
+Add a feature with `create feature <id> --title <feature name>`, then write in this order.
 
 1. **`*.md`**: who has trouble and when, then the requirements, one sentence each, that can be answered yes or no (`man docs`)
 2. **`flow.js`**: which screens there are, and what leads from one to the next (`man flow`)
@@ -59,11 +59,12 @@ People comment by picking an element with the button at the bottom center. How t
 
 ```bash
 proto serve             # prints a URL and runs until stopped
-proto comments          # open comments (id, anchor, text)
+proto comments          # open comments (id, anchor, text, replies)
+proto comments reply <id> "<text>"
 proto comments done <id>
 ```
 
-When asked to look at the comments, read them with `comments`, pass each anchor to `render` as it is to see what it points at, then fix it and mark it `done`. Open pages follow file changes. If a comment needs an answer, or you decide not to act on it, do not mark it `done`; explain why and let them decide.
+When asked to look at the comments, read them with `comments`, pass each anchor to `render` as it is to see what it points at, then fix it and mark it `done`. Open pages follow file changes. If a comment needs an answer, or you decide not to act on it, do not mark it `done`; `reply` with the question or the reason and let them decide. The reply appears under the comment on the open page, and their answer comes back in `comments`. A reply of theirs reopens a resolved comment.
 
 **As an HTML file**: the built `index.html` loads nothing from outside, so it opens as it is. Comments stay in the viewer's browser. "Copy all" in the comment list at the top right turns them into text with anchors; ask them to paste it to you.
 

@@ -49,12 +49,12 @@ try {
   for (const topic of topics) assert.match(await ok(work, "man", topic), new RegExp(`^# ${topic}`));
   assert.equal((await run(work, "man", "none")).status, 1);
 
-  // init と add だけで、登録なしに1機能が出る
+  // create app と create feature だけで、登録なしに1機能が出る
   const fresh = join(work, "fresh");
-  await ok(work, "init", fresh, "--title", "試し");
-  assert.notEqual((await run(work, "init", fresh)).status, 0, "もうある置き場を上書きしない");
-  await ok(fresh, "add", "first", "--title", "最初の機能");
-  for (const id of ["first", "Bad Id"]) assert.notEqual((await run(fresh, "add", id)).status, 0, `add ${id} は断る`);
+  await ok(work, "create", "app", fresh, "--title", "試し");
+  assert.notEqual((await run(work, "create", "app", fresh)).status, 0, "もうある置き場を上書きしない");
+  await ok(fresh, "create", "feature", "first", "--title", "最初の機能");
+  for (const id of ["first", "Bad Id"]) assert.notEqual((await run(fresh, "create", "feature", id)).status, 0, `create feature ${id} は断る`);
   const html = await built(fresh);
   assert.match(html, /title: "最初の機能"/);
   assert.match(html, /define\("screen-first"/);
@@ -65,17 +65,17 @@ try {
   // タブの絵は、画像なら images/ に写し、絵文字ならそのまま書く。読めない物は、何も作らずに断る
   writeFileSync(join(work, "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   for (const [dir, icon, expected] of [["pictured", "logo.svg", "icon.svg"], ["emoji", "🛒", "🛒"]]) {
-    await ok(work, "init", dir, "--icon", icon);
+    await ok(work, "create", "app", dir, "--icon", icon);
     assert.ok(text(join(work, dir, "proto.js")).includes(`icon: "${expected}"`));
   }
   assert.ok((await built(join(work, "pictured"))).includes('"icon.svg":"data:image/svg+xml;base64,'));
-  for (const icon of ["none.png", "proto.test"]) { assert.equal((await run(work, "init", "refused", "--icon", icon)).status, 1); assert.ok(!readdirSync(work).includes("refused")); }
+  for (const icon of ["none.png", "proto.test"]) { assert.equal((await run(work, "create", "app", "refused", "--icon", icon)).status, 1); assert.ok(!readdirSync(work).includes("refused")); }
 
   // breakpoint は、名前だけでも大きさ付きでも書け、書いた順に並ぶ
   assert.ok(text(join(fresh, "proto.js")).includes("breakpoints: { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] }"));
-  await ok(work, "init", "desktop", "--breakpoints", "pc,narrow=320x568");
+  await ok(work, "create", "app", "desktop", "--breakpoints", "pc,narrow=320x568");
   assert.ok(text(join(work, "desktop/proto.js")).includes("breakpoints: { pc: [1280, 800], narrow: [320, 568] }"));
-  for (const wrong of ["watch", "sp=390", "sp,sp"]) assert.equal((await run(work, "init", "refused", "--breakpoints", wrong)).status, 1);
+  for (const wrong of ["watch", "sp=390", "sp,sp"]) assert.equal((await run(work, "create", "app", "refused", "--breakpoints", wrong)).status, 1);
 
   // serve で書いたコメントを comments で読み、対応済みにできる。ほかのサイトからは書けない
   const server = spawn(process.execPath, [join(SKILL, "scripts/proto.mjs"), "serve", "--port", "0"], { cwd: fresh });
@@ -93,10 +93,23 @@ try {
     const status = await new Promise((done) => request(`${url}comments`, { headers: { host: "evil.example" } }, (res) => { res.resume(); done(res.statusCode); }).end());
     assert.equal(status, 403);
     assert.equal(await ok(fresh, "comments"), "a1  first/start #go\n  a1 が小さい\n\nb2  first/start #go\n  b2 が小さい\n");
+    // agent と人が、同じコメントに返信し合える
+    await ok(fresh, "comments", "reply", "b2", "どれくらいにしますか？");
+    const back = { id: "b2", anchor: "first/start #go", text: "b2 が小さい", reply: { id: "r1", by: "person", text: "44px" } };
+    for (const one of [back, back]) await send(one);
+    assert.equal((await send({ ...back, reply: { id: "r2", by: "someone", text: "x" } })).status, 400);
+    assert.match(await ok(fresh, "comments"), /b2  first\/start #go\n  b2 が小さい\n  agent: どれくらいにしますか？\n  person: 44px\n$/);
+    for (const wrong of [["zz", "x"], ["b2"]]) assert.equal((await run(fresh, "comments", "reply", ...wrong)).status, 1);
     await ok(fresh, "comments", "done", "a1");
+    await ok(fresh, "comments", "reply", "a1", "直しました");
+    assert.equal((await state()).notes[0].done, true, "agent の返信では戻さない");
     assert.notEqual((await run(fresh, "comments", "done", "zz")).status, 0);
     assert.deepEqual(JSON.parse(await ok(fresh, "comments", "--json")).map((n) => n.id), ["b2"]);
     assert.equal((await state()).notes[0].done, true);
+    await send({ id: "a1", anchor: "", text: "a1 が小さい", reply: { id: "r3", by: "person", text: "まだ小さい" } });
+    assert.equal((await state()).notes[0].done, undefined, "人が返信したら、対応済みから戻す");
+    await send({ id: "a1", anchor: "first/start #go", text: "a1 が大きい" });
+    assert.equal((await state()).notes[0].replies.length, 2, "文を直しても、返信は残る");
     assert.equal((await state()).version, version, "コメントだけでは開き直さない");
     writeFileSync(join(fresh, "tokens/more.css"), "");
     assert.notEqual((await state()).version, version);

@@ -1,6 +1,6 @@
 # proto
 
-A folder with `proto.js` is one prototype. Any name works (`init` uses `design`).
+A folder with `proto.js` is one prototype. Any name works (`create app` uses `design`).
 
 ```
 design/

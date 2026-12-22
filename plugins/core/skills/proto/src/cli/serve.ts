@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { bundle } from "./bundle.ts";
 import { fail } from "./fail.ts";
-import { drop, ignore, isNote, notesOf, put } from "./notes.ts";
+import { answer, drop, ignore, isNote, isReply, notesOf, put } from "./notes.ts";
 
 const PORT = 4680;
 const LIMIT = 100_000;
@@ -39,8 +39,9 @@ export const serve = async (dir: string, asked?: string) => {
         if (req.headers["content-type"] !== "application/json") return send(415, "text/plain", "Send JSON");
         const note = await bodyOf(req).catch(() => undefined);
         if (!isNote(note)) return send(400, "text/plain", "id, anchor and text are required");
-        // 文が空なら消す
-        if (note.text) put(dir, note); else drop(dir, note.id);
+        // 返信が付いていれば足すだけ。文が空なら消す
+        const told: unknown = Reflect.get(note, "reply");
+        if (told !== undefined) { if (!isReply(told)) return send(400, "text/plain", "reply needs id, by and text"); answer(dir, note.id, told); } else if (note.text) put(dir, note); else drop(dir, note.id);
         return state();
       }
       return send(404, "text/plain", "Not found");

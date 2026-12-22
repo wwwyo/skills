@@ -1,4 +1,4 @@
-// init と add が書くファイル
+// create が書くファイル
 export const PROJECT_JS = (title: string, breakpoints: (readonly [name: string, width: number, height: number])[], icon?: string) => `// App name, breakpoints and conditions
 window.APP = {
   title: ${JSON.stringify(title)},${icon ? `

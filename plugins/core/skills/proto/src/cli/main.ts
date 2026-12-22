@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { SKILL, TYPES, bundle, read } from "./bundle.ts";
 import { browse } from "./chrome.ts";
 import { Refusal, fail } from "./fail.ts";
-import { finish, ignore, notesOf } from "./notes.ts";
+import { finish, ignore, notesOf, reply } from "./notes.ts";
 import { serve } from "./serve.ts";
 import { FLOW_JS, PROJECT_JS, REQUIREMENTS_MD, SCREEN_JS, TOKENS_CSS } from "./templates.ts";
 
@@ -15,12 +15,12 @@ const HELP = `Usage: proto.mjs <command> [options]
 
   man [topic]         Read how to write things. Without a topic: the overview and the topics
 
-  init [dir]          Create a prototype (default: design)
+  create app [dir]    Create a prototype (default: design)
                         --title <app name>
                         --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
                           the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
                         --icon <image file or emoji> (the app icon, shown in the browser tab too)
-  add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
+  create feature <id> Create a feature in screens/<id>/ of the prototype (1 folder = 1 feature)
                         --title <feature name>
 
   tree [id]           List the items in the documents and the ref of each screen
@@ -32,15 +32,17 @@ const HELP = `Usage: proto.mjs <command> [options]
                         -o, --output <file> (default: .build/index.html)
   serve               Print a local URL and run until stopped. Open pages follow file changes, and comments are saved in the project
                         --port <number> (default: 4680, or a free port if it is taken)
-  comments            List open comments: id, anchor and text
+  comments            List open comments: id, anchor, text and replies
                         --json
+  comments reply <id> "<text>"
+                      Reply to a comment. It stays open
   comments done <id>  Resolve comments (one or more ids)
   brief <id>          Print what is needed to build and check a feature, with the agreed choices only
 
   A ref is strike for the flow, strike/struck for a screen, strike/struck?undo=B for a screen of another choice.
   Add a selector for one element: 'strike/struck #restore' (the same form as a comment anchor)
 
-  Every command but init uses the current directory, or design under it. Use --dir <dir> for another one.
+  Every command but create app uses the current directory, or design under it. Use --dir <dir> for another one.
   If Chrome is not found, set CHROME_PATH to the executable.`;
 
 const { values: opt, positionals: [command, target, ...rest] } = (() => {
@@ -54,7 +56,7 @@ const { values: opt, positionals: [command, target, ...rest] } = (() => {
 })();
 
 const place = () => [opt.dir ?? ".", ...(opt.dir ? [] : ["design"])].map((d) => resolve(d)).find((d) => existsSync(join(d, "proto.js")))
-  ?? fail(`${resolve(opt.dir ?? ".")} has no prototype (proto.js). Run init first`);
+  ?? fail(`${resolve(opt.dir ?? ".")} has no prototype (proto.js). Run create app first`);
 const save = (file: string, body: string | Uint8Array) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
@@ -82,8 +84,8 @@ const iconFor = (dir: string, icon: string) => {
   return name;
 };
 const SIZES: Record<string, [number, number]> = { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] };
-const init = () => {
-  const dir = resolve(target ?? opt.dir ?? "design");
+const createApp = () => {
+  const dir = resolve(rest[0] ?? opt.dir ?? "design");
   const sizes = opt.breakpoints.split(",").map((one) => {
     const [, name = "", w, h] = one.trim().match(/^([a-z][a-z0-9]*)(?:=(\d+)x(\d+))?$/) ?? [];
     const [width, height] = w && h ? [Number(w), Number(h)] : SIZES[name] ?? fail(`--breakpoints: cannot read "${one}". Write it like sp=390x780,pc=1280x800`);
@@ -96,10 +98,10 @@ const init = () => {
   writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", sizes, icon));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);
-  console.log(`Created ${dir}\nNext: add <id> --title "<feature name>"`);
+  console.log(`Created ${dir}\nNext: create feature <id> --title "<feature name>"`);
 };
-const add = () => {
-  const id = target ?? "";
+const createFeature = () => {
+  const id = rest[0] ?? "";
   if (!/^[a-z][a-z0-9-]*$/.test(id)) fail("Use lowercase letters, digits and hyphens for the id");
   const dir = join(place(), "screens", id);
   if (existsSync(dir)) fail(`${dir} already exists`);
@@ -107,15 +109,17 @@ const add = () => {
   writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD);
   writeFileSync(join(dir, "flow.js"), FLOW_JS(opt.title ?? id));
   writeFileSync(join(dir, "screen.js"), SCREEN_JS(id));
-  console.log(`Added ${dir}`);
+  console.log(`Created ${dir}`);
 };
+const create = () => (target === "app" ? createApp() : target === "feature" ? createFeature() : fail("Say what to create: create app [dir] or create feature <id>"));
 const build = () => save(resolve(opt.output ?? join(place(), ".build/index.html")), bundle(place()));
 const comments = () => {
   if (target === "done") return finish(place(), rest);
-  if (target) fail(`Unknown: comments ${target}. Use comments or comments done <id>`);
+  if (target === "reply") return reply(place(), rest[0], rest.slice(1).join(" "));
+  if (target) fail(`Unknown: comments ${target}. Use comments, comments reply <id> "<text>" or comments done <id>`);
   const left = notesOf(place()).filter((n) => !n.done);
   if (opt.json) return console.log(JSON.stringify(left, null, 2));
-  console.log(left.map((n) => `${n.id}  ${n.anchor}\n${n.text.replace(/^/gm, "  ")}`).join("\n\n") || "No open comments");
+  console.log(left.map((n) => `${n.id}  ${n.anchor}\n${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].map((text) => text.replace(/^/gm, "  ")).join("\n")}`).join("\n\n") || "No open comments");
 };
 
 const tree = () => browse(bundle(place()), async ({ kit }) => {
@@ -171,7 +175,7 @@ const render = () => browse(bundle(place()), async ({ kit, send }) => {
   save(resolve(opt.output ?? join(tmpdir(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
 
-const commands: Record<string, () => void | Promise<void>> = { man, init, add, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
+const commands: Record<string, () => void | Promise<void>> = { man, create, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 const run = command === undefined ? undefined : commands[command];
 if (opt.help || !command) console.log(HELP);
 else if (!run) { console.error(`Unknown command: ${command}\n\n${HELP}`); process.exitCode = 2; }

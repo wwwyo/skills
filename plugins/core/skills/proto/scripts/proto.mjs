@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0ccb35b4cf9bc29f2d9138bedc4a380ce9400b0527a23cfb6a10306a6a2726cf
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0c0e20efdb4b3c85b825d8a3b43185239fc74c11bd6ef4eb90829d0caa0b7e8b
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -290,6 +290,7 @@ var notesOf = (dir) => {
   } catch {}
   return fail(`${join4(dir, FILE)} is unreadable. Fix or delete it`);
 };
+var isReply = (r) => typeof r === "object" && r !== null && ["id", "text"].every((key) => typeof Reflect.get(r, key) === "string" && Reflect.get(r, key)) && ["agent", "person"].includes(Reflect.get(r, "by"));
 var change = (dir, by) => {
   const file = join4(dir, FILE);
   writeFileSync2(`${file}.tmp`, `${JSON.stringify(by(notesOf(dir)), null, 2)}
@@ -297,9 +298,23 @@ var change = (dir, by) => {
   renameSync(`${file}.tmp`, file);
 };
 var put = (dir, { id, anchor, text }) => change(dir, (notes) => {
-  const note = { id, anchor, text };
-  return notes.some((n) => n.id === id) ? notes.map((n) => n.id === id ? note : n) : [...notes, note];
+  const old = notes.find((n) => n.id === id);
+  const note = { id, anchor, text, ...old?.replies && { replies: old.replies } };
+  return old ? notes.map((n) => n === old ? note : n) : [...notes, note];
 });
+var answer = (dir, id, { id: own, by, text }) => change(dir, (notes) => notes.map((n) => {
+  if (n.id !== id || n.replies?.some((r) => r.id === own))
+    return n;
+  const { done, ...open } = n;
+  return { ...open, ...done && by === "agent" && { done }, replies: [...n.replies ?? [], { id: own, by, text }] };
+}));
+var reply = (dir, id, text) => {
+  if (!id || !text.trim())
+    return fail('Missing id or text: comments reply <id> "<text>"');
+  if (!notesOf(dir).some((n) => n.id === id))
+    fail(`No comment ${id}`);
+  answer(dir, id, { id: Date.now().toString(36), by: "agent", text: text.trim() });
+};
 var drop = (dir, id) => change(dir, (notes) => notes.filter((n) => n.id !== id));
 var finish = (dir, ids) => {
   if (!ids.length)
@@ -364,7 +379,12 @@ var serve = async (dir, asked) => {
         });
         if (!isNote(note))
           return send(400, "text/plain", "id, anchor and text are required");
-        if (note.text)
+        const told = Reflect.get(note, "reply");
+        if (told !== undefined) {
+          if (!isReply(told))
+            return send(400, "text/plain", "reply needs id, by and text");
+          answer(dir, note.id, told);
+        } else if (note.text)
           put(dir, note);
         else
           drop(dir, note.id);
@@ -444,12 +464,12 @@ var HELP = `Usage: proto.mjs <command> [options]
 
   man [topic]         Read how to write things. Without a topic: the overview and the topics
 
-  init [dir]          Create a prototype (default: design)
+  create app [dir]    Create a prototype (default: design)
                         --title <app name>
                         --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
                           the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
                         --icon <image file or emoji> (the app icon, shown in the browser tab too)
-  add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
+  create feature <id> Create a feature in screens/<id>/ of the prototype (1 folder = 1 feature)
                         --title <feature name>
 
   tree [id]           List the items in the documents and the ref of each screen
@@ -461,15 +481,17 @@ var HELP = `Usage: proto.mjs <command> [options]
                         -o, --output <file> (default: .build/index.html)
   serve               Print a local URL and run until stopped. Open pages follow file changes, and comments are saved in the project
                         --port <number> (default: 4680, or a free port if it is taken)
-  comments            List open comments: id, anchor and text
+  comments            List open comments: id, anchor, text and replies
                         --json
+  comments reply <id> "<text>"
+                      Reply to a comment. It stays open
   comments done <id>  Resolve comments (one or more ids)
   brief <id>          Print what is needed to build and check a feature, with the agreed choices only
 
   A ref is strike for the flow, strike/struck for a screen, strike/struck?undo=B for a screen of another choice.
   Add a selector for one element: 'strike/struck #restore' (the same form as a comment anchor)
 
-  Every command but init uses the current directory, or design under it. Use --dir <dir> for another one.
+  Every command but create app uses the current directory, or design under it. Use --dir <dir> for another one.
   If Chrome is not found, set CHROME_PATH to the executable.`;
 var { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
@@ -490,7 +512,7 @@ var { values: opt, positionals: [command, target, ...rest] } = (() => {
     process.exit(2);
   }
 })();
-var place = () => [opt.dir ?? ".", ...opt.dir ? [] : ["design"]].map((d) => resolve(d)).find((d) => existsSync3(join6(d, "proto.js"))) ?? fail(`${resolve(opt.dir ?? ".")} has no prototype (proto.js). Run init first`);
+var place = () => [opt.dir ?? ".", ...opt.dir ? [] : ["design"]].map((d) => resolve(d)).find((d) => existsSync3(join6(d, "proto.js"))) ?? fail(`${resolve(opt.dir ?? ".")} has no prototype (proto.js). Run create app first`);
 var save = (file, body) => {
   mkdirSync(dirname2(file), { recursive: true });
   writeFileSync3(file, body);
@@ -521,8 +543,8 @@ var iconFor = (dir, icon) => {
   return name;
 };
 var SIZES = { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] };
-var init = () => {
-  const dir = resolve(target ?? opt.dir ?? "design");
+var createApp = () => {
+  const dir = resolve(rest[0] ?? opt.dir ?? "design");
   const sizes = opt.breakpoints.split(",").map((one) => {
     const [, name = "", w, h] = one.trim().match(/^([a-z][a-z0-9]*)(?:=(\d+)x(\d+))?$/) ?? [];
     const [width, height] = w && h ? [Number(w), Number(h)] : SIZES[name] ?? fail(`--breakpoints: cannot read "${one}". Write it like sp=390x780,pc=1280x800`);
@@ -539,10 +561,10 @@ var init = () => {
     writeFileSync3(join6(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);
   console.log(`Created ${dir}
-Next: add <id> --title "<feature name>"`);
+Next: create feature <id> --title "<feature name>"`);
 };
-var add = () => {
-  const id = target ?? "";
+var createFeature = () => {
+  const id = rest[0] ?? "";
   if (!/^[a-z][a-z0-9-]*$/.test(id))
     fail("Use lowercase letters, digits and hyphens for the id");
   const dir = join6(place(), "screens", id);
@@ -552,19 +574,23 @@ var add = () => {
   writeFileSync3(join6(dir, "requirements.md"), REQUIREMENTS_MD);
   writeFileSync3(join6(dir, "flow.js"), FLOW_JS(opt.title ?? id));
   writeFileSync3(join6(dir, "screen.js"), SCREEN_JS(id));
-  console.log(`Added ${dir}`);
+  console.log(`Created ${dir}`);
 };
+var create = () => target === "app" ? createApp() : target === "feature" ? createFeature() : fail("Say what to create: create app [dir] or create feature <id>");
 var build = () => save(resolve(opt.output ?? join6(place(), ".build/index.html")), bundle(place()));
 var comments = () => {
   if (target === "done")
     return finish(place(), rest);
+  if (target === "reply")
+    return reply(place(), rest[0], rest.slice(1).join(" "));
   if (target)
-    fail(`Unknown: comments ${target}. Use comments or comments done <id>`);
+    fail(`Unknown: comments ${target}. Use comments, comments reply <id> "<text>" or comments done <id>`);
   const left = notesOf(place()).filter((n) => !n.done);
   if (opt.json)
     return console.log(JSON.stringify(left, null, 2));
   console.log(left.map((n) => `${n.id}  ${n.anchor}
-${n.text.replace(/^/gm, "  ")}`).join(`
+${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].map((text) => text.replace(/^/gm, "  ")).join(`
+`)}`).join(`
 
 `) || "No open comments");
 };
@@ -655,7 +681,7 @@ var render = () => browse(bundle(place()), async ({ kit, send }) => {
   const { data } = await send("Page.captureScreenshot", { clip: { ...box, scale }, captureBeyondViewport: true });
   save(resolve(opt.output ?? join6(tmpdir2(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
-var commands = { man, init, add, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
+var commands = { man, create, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 var run = command === undefined ? undefined : commands[command];
 if (opt.help || !command)
   console.log(HELP);

@@ -6,21 +6,26 @@ import { repeat } from "lit/directives/repeat.js";
 import { icon } from "./icons.ts";
 import type { Comments, CommentsShell, Point, Thread } from "./types.ts";
 
-interface Note extends Thread { text: string; done?: boolean }
+interface Reply { id: string; by: "agent" | "person"; text: string }
+interface Note extends Thread { text: string; done?: boolean; replies?: Reply[] }
+/** 置き場に送る変更。reply があれば、その返信を足すだけ */
+type Change = Note & { reply?: Reply };
 type Handlers = Parameters<CommentsShell["customAnchors"]>[0];
 const COMPOSER = "composer";
 const CARD = { width: 288, height: 168 };
 
 export class Notebook extends LitElement implements CommentsShell {
-  static override properties = { notes: { state: true }, points: { state: true }, open: { state: true }, listed: { state: true }, copied: { state: true }, waiting: { state: true } };
+  static override properties = { notes: { state: true }, points: { state: true }, open: { state: true }, listed: { state: true }, copied: { state: true }, editing: { state: true }, waiting: { state: true } };
   declare notes: Note[];
   declare points: Record<string, Point | null>;
   /** 開いているカード。書きかけなら id は composer */
   declare open?: { id: string; anchor: string; at: Point };
   declare listed: boolean;
   declare copied: boolean;
+  /** 書いた文を直しているか。違えば、返信を書く欄を出す */
+  declare editing: boolean;
   /** まだ置き場に届いていない変更。文が空なら消す */
-  declare waiting: Note[];
+  declare waiting: Change[];
   #on?: Handlers;
   #draft = "";
   readonly #title: string;
@@ -29,7 +34,7 @@ export class Notebook extends LitElement implements CommentsShell {
   constructor(title: string) {
     super();
     this.#title = title;
-    Object.assign(this, { notes: this.#load(), points: {}, listed: false, copied: false, waiting: [] });
+    Object.assign(this, { notes: this.#load(), points: {}, listed: false, copied: false, editing: false, waiting: [] });
     if (window.protoServed !== undefined) void this.#follow(window.protoServed);
   }
   protected override createRenderRoot() { return this; }
@@ -65,10 +70,10 @@ export class Notebook extends LitElement implements CommentsShell {
       return Array.isArray(saved) ? saved.filter((n): n is Note => [n?.id, n?.anchor, n?.text].every((v) => typeof v === "string")) : [];
     } catch { return []; }
   }
-  #keep(notes: Note[], changed: Note) {
+  #keep(notes: Note[], changed: Change) {
     this.notes = notes;
     if (window.protoServed !== undefined) {
-      this.waiting = [...this.waiting.filter((n) => n.id !== changed.id), changed];
+      this.waiting = [...this.waiting.filter((n) => changed.reply || n.reply || n.id !== changed.id), changed];
       void this.#send();
     } else try { localStorage.setItem(this.#key, JSON.stringify(notes)); } catch { /* 残せないブラウザでも、開いている間は使える */ }
     this.#on?.threads(notes);
@@ -77,7 +82,7 @@ export class Notebook extends LitElement implements CommentsShell {
   async #send(): Promise<string | undefined> {
     try {
       let answer: { version: string; notes: Note[] } | undefined;
-      const ask = async (body?: Note) => {
+      const ask = async (body?: Change) => {
         const res = await fetch("/comments", body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
         if (!res.ok) throw new Error(await res.text());
         answer = await res.json();
@@ -109,10 +114,19 @@ export class Notebook extends LitElement implements CommentsShell {
     const { open } = this;
     const text = this.#draft.trim();
     if (!open || !text) return;
-    const fresh = open.id === COMPOSER;
-    const note = { id: fresh ? Date.now().toString(36) : open.id, anchor: open.anchor, text };
-    this.#keep(fresh ? [...this.notes, note] : this.notes.map((n) => (n.id === note.id ? note : n)), note);
-    this.#close();
+    const own = Date.now().toString(36);
+    const old = this.notes.find((n) => n.id === open.id);
+    if (old && !this.editing) {
+      const reply: Reply = { id: own, by: "person", text };
+      const { done: _, ...note } = old;
+      this.#keep(this.notes.map((n) => (n === old ? { ...note, replies: [...old.replies ?? [], reply] } : n)), { ...note, reply });
+      this.#draft = "";
+      return;
+    }
+    const note: Note = { id: old?.id ?? own, anchor: open.anchor, text, ...(old?.replies && { replies: old.replies }) };
+    this.#keep(old ? this.notes.map((n) => (n === old ? note : n)) : [...this.notes, note], note);
+    if (old) this.#show(note);
+    else this.#close();
   }
   #drop(id: string) {
     this.#keep(this.notes.filter((n) => n.id !== id), { id, anchor: "", text: "" });
@@ -123,16 +137,18 @@ export class Notebook extends LitElement implements CommentsShell {
   #close() {
     const composing = this.open?.id === COMPOSER;
     this.open = undefined;
+    this.editing = false;
     this.#draft = "";
     if (composing) this.#on?.composing(false);
   }
   #show(note: Note) {
-    this.#draft = note.text;
+    this.#draft = "";
+    this.editing = false;
     this.listed = false;
     this.open = { id: note.id, anchor: note.anchor, at: this.points[note.id] ?? { x: innerWidth / 2, y: innerHeight / 3 } };
   }
   /** 渡す形。宛先は、そのまま render の ref になる */
-  get #letter() { return [`# Comments: ${this.#title}`, "", ...this.left.map((n) => `- \`${n.anchor}\`: ${n.text.replace(/\s*\n\s*/g, "\n  ")}`), ""].join("\n"); }
+  get #letter() { return [`# Comments: ${this.#title}`, "", ...this.left.map((n) => `- \`${n.anchor}\`: ${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].join("\n").replace(/\s*\n\s*/g, "\n  ")}`), ""].join("\n"); }
   async #copy() {
     const text = this.#letter;
     try { await navigator.clipboard.writeText(text); } catch {
@@ -173,25 +189,29 @@ export class Notebook extends LitElement implements CommentsShell {
       })}
       ${open ? this.#card(open) : nothing}
       ${listed && notes.length ? html`<section id="notebook" class="float" aria-label="Comments" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.listed = false; } }}>
-        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); }}><span>${n.text}</span><small>${n.done ? "Resolved · " : ""}${n.anchor}</small></button></li>`)}</ol>
+        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); }}><span>${n.text}</span><small>${[n.done && "Resolved", n.replies?.length && `${n.replies.length} ${n.replies.length === 1 ? "reply" : "replies"}`, n.anchor].filter(Boolean).join(" · ")}</small></button></li>`)}</ol>
         <footer><small role="status">${this.waiting.length ? "serve is not running. Saves when it is back" : window.protoServed === undefined ? "Saved in this browser only" : "Saved to the project"}</small><button type="button" class="solid" ?disabled=${!this.left.length} @click=${this.#copy}>${this.copied ? "Copied" : "Copy all"}</button></footer>
       </section>` : nothing}`;
   }
   #card({ id, anchor, at }: { id: string; anchor: string; at: Point }) {
     const now = this.points[id] ?? at;
     const left = Math.max(10, Math.min(now.x + 14, innerWidth - CARD.width - 10));
-    const top = Math.max(10, Math.min(now.y, innerHeight - CARD.height - 10));
-    const written = id !== COMPOSER;
-    return html`<form class="card float" style="left:${left}px;top:${top}px" aria-label="Comment"
+    const note = this.notes.find((n) => n.id === id);
+    const talk = note && !this.editing ? note : undefined;
+    const edit = () => { this.#draft = note?.text ?? ""; this.editing = true; void this.updateComplete.then(() => this.querySelector("textarea")?.focus()); };
+    // 返信が並ぶ分だけ高くなるので、下に入りきらない時は下の端にそろえる
+    const low = now.y > innerHeight - CARD.height - 10 || (note !== undefined && now.y > innerHeight / 2);
+    return html`<form class="card float" style="left:${left}px;${low ? `bottom:${Math.max(10, innerHeight - now.y - 11)}px` : `top:${Math.max(10, now.y)}px`}" aria-label="Comment"
       @submit=${(e: Event) => { e.preventDefault(); this.#save(); }}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === "Escape") { e.stopPropagation(); this.#close(); }
         // 日本語の変換を確定する Enter では送らない
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); this.#save(); }
       }}>
-      <textarea aria-label="Comment text" placeholder="Add a comment" .value=${this.#draft} @input=${(e: Event) => { this.#draft = (e.target as HTMLTextAreaElement).value; this.requestUpdate(); }}></textarea>
+      ${talk ? html`<div class="talk"><p>${talk.text}</p>${talk.replies?.map((r) => html`<p><b>${r.by === "agent" ? "Agent" : "You"}</b>${r.text}</p>`)}</div>` : nothing}
+      <textarea aria-label=${talk ? "Reply" : "Comment text"} placeholder=${talk ? "Reply" : "Add a comment"} .value=${this.#draft} @input=${(e: Event) => { this.#draft = (e.target as HTMLTextAreaElement).value; this.requestUpdate(); }}></textarea>
       <small>${anchor}</small>
-      <footer>${written ? html`<button type="button" @click=${() => this.#drop(id)}>Delete</button>` : nothing}<i></i><button type="button" @click=${this.#close}>Cancel</button><button class="solid" ?disabled=${!this.#draft.trim()}>Save</button></footer>
+      <footer>${talk ? html`<button type="button" @click=${edit}>Edit</button>` : note ? html`<button type="button" @click=${() => this.#drop(id)}>Delete</button>` : nothing}<i></i><button type="button" @click=${() => (note && !talk ? this.#show(note) : this.#close())}>${talk ? "Close" : "Cancel"}</button><button class="solid" ?disabled=${!this.#draft.trim()}>${talk ? "Reply" : "Save"}</button></footer>
     </form>`;
   }
 }

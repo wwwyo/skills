@@ -331,6 +331,10 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 .card, #notebook { --proto-glass: light-dark(rgb(255 255 255 / .96), rgb(46 46 46 / .96)); position: fixed; z-index: 8; animation: pop .24s var(--proto-spring); }
 .card { display: grid; gap: 6px; width: 288px; padding: 10px; transform-origin: 0 0; }
 .card textarea { width: 100%; height: 76px; padding: 2px 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.55; resize: none; outline: none; }
+.talk { display: grid; align-content: start; gap: 10px; max-height: min(260px, 36dvh); padding: 2px 4px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.talk p { overflow-wrap: anywhere; white-space: pre-line; font-size: 14px; line-height: 1.55; }
+.talk b { display: block; color: var(--proto-quiet); font-size: 11px; font-weight: 600; }
+.talk + textarea { height: 48px; border-top: 1px solid var(--proto-line); border-radius: 0; padding-top: 8px; }
 .card textarea::placeholder { color: var(--proto-quiet); }
 :is(.card, #notebook) small { overflow: hidden; color: var(--proto-quiet); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .card > small { padding: 0 4px; }
