@@ -11,7 +11,6 @@
   --side: 312px;
   --left: calc(var(--side) + 2 * var(--edge));
 }
-.folded { --left: 12px; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
@@ -30,27 +29,24 @@ em { margin-left: 8px; color: var(--mark); font-size: 13px; font-style: normal; 
 #view { height: 100dvh; overflow: auto; }
 #side { position: fixed; z-index: 2; inset: var(--edge) auto var(--edge) var(--edge); display: flex; flex-direction: column; width: var(--side); overflow: hidden; border-radius: 16px; background: var(--panel); box-shadow: var(--float); }
 #side .top { display: flex; flex: none; align-items: center; min-height: 52px; padding: 8px 52px 0 16px; }
-#side .rest { flex: 1; padding: 4px 16px 16px; overflow-y: auto; }
+#side .rest { flex: 1; overscroll-behavior: contain; padding: 4px 16px 16px; overflow-y: auto; }
 #fold { position: fixed; z-index: 3; top: calc(var(--edge) + 8px); left: calc(var(--edge) + var(--side) - 48px); display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; }
 #fold:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 #fold svg { width: 20px; }
 .folded #side { display: none; }
 .folded #fold { top: var(--edge); left: var(--edge); width: 48px; height: 48px; border-radius: 14px; background: var(--panel); box-shadow: var(--float); }
 #side h1 { padding: 0 8px; font-size: 14px; }
-#side h2 { padding: 0 8px; font-size: 16px; line-height: 1.4; }
 #side h3 { padding: 20px 8px 4px; font-size: 13px; }
-#side h2 + p { padding: 6px 8px 0; }
-#side .up { display: inline-flex; border: 0; background: none; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 8px; color: var(--quiet); font-size: 13px; }
-.list a, .requirements button { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; line-height: 1.5; text-align: start; }
+#side .rest > p { padding: 6px 8px 0; }
+#side .up { display: flex; align-items: center; gap: 4px; min-height: 36px; margin-left: -4px; padding: 4px 8px 4px 4px; border: 0; border-radius: 8px; background: none; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: start; }
+.list a, .requirements li { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; line-height: 1.5; text-align: start; }
 .list a { font-weight: 600; }
-#side .up:hover, .list a:hover, .requirements button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+#side .up:hover, .list a:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .list a[aria-current] { background: color-mix(in srgb, var(--mark) 12%, transparent); }
-.requirements button[aria-pressed="true"] { background: var(--mark); color: var(--panel); }
 .choice { margin-top: 16px; border-top: 1px solid var(--line); }
 .choice li { display: flex; gap: 10px; margin-top: 12px; padding: 0 8px; }
 .choice li p { color: var(--quiet); font-size: 13px; line-height: 1.5; }
-.compare { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-top: 10px; padding: 0 10px; border-radius: 9px; color: var(--mark); font-weight: 600; }
-.compare:hover { background: color-mix(in srgb, var(--mark) 12%, transparent); }
+
 
 svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #tools, .bar { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--panel); box-shadow: var(--float); }
@@ -66,7 +62,11 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .turn { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 20px; margin: -1px 0 0 auto; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--mark); font-size: 12px; font-weight: 400; }
 .turn.changed { text-align: start; }
 .cause .turn.changed { flex: 1 0 100%; margin-left: -4px; }
-.turn:hover { background: color-mix(in srgb, var(--mark) 14%, transparent); }
+.tail { display: inline-flex; margin: -1px -2px 0 auto; }
+.tail a { padding: 0 3px; border-radius: 6px; }
+.tail svg { display: block; width: 14px; height: 20px; }
+.tail + .turn { margin-left: 0; }
+.turn:hover, .tail a:hover { background: color-mix(in srgb, var(--mark) 14%, transparent); }
 .turn svg { width: 14px; }
 #switcher { position: fixed; inset: auto; margin: 0; padding: 6px; border: 0; border-radius: 14px; background: var(--panel); color: inherit; box-shadow: var(--float); font-size: 13px; }
 
@@ -80,8 +80,7 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .edge { fill: none; stroke: var(--mark); stroke-width: 1.5; }
 .edge.other { stroke-dasharray: 5 5; }
 .head { fill: var(--mark); stroke: none; }
-.node { display: grid; grid-template-rows: subgrid; justify-items: end; transition: opacity .15s; }
-.node.dim { opacity: .2; }
+.node { display: grid; grid-template-rows: subgrid; justify-items: end; }
 .cause { display: flex; align-self: end; gap: 0 5px; min-height: 24px; width: calc(var(--w) * var(--k)); padding-bottom: 6px; color: var(--mark); font-size: 12px; line-height: 1.5; }
 .cause:has(.changed) { flex-wrap: wrap; }
 .cause .tag { width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; background: var(--mark); font-size: 11px; }

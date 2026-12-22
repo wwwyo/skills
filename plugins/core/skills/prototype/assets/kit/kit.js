@@ -277,59 +277,45 @@
       side.style.minHeight = `${floor}px`;
     };
 
-    // ---- 浮いたパネル。一覧から選ぶと、同じ場所が要件に切り替わる。畳むと図が広がる
+    // ---- 浮いたパネル。図とは独立に動き、図に効くのはページを選ぶことだけ
     const fill = (top, ...rest) => $("side").replaceChildren(el("div", { className: "top" }, top), el("div", { className: "rest" }, ...rest));
     const fold = (folded) => {
       document.body.classList.toggle("folded", folded);
       $("fold").setAttribute("aria-expanded", String(!folded));
       $("fold").setAttribute("aria-label", folded ? "パネルを開く" : "パネルを畳む");
-      fitAll();
-      redraw();
     };
     $("fold").onclick = () => fold(!document.body.classList.contains("folded"));
-    let focus = null;
+    let listing = false;
     const spot = (name, node) => { node.dataset.spot = name; return node; };
-    const list = (shown) => fill(el("h1", { textContent: APP.title }), el("ul", { className: "list" }, ...[...models.values()].map((m) => {
+    const list = (shown) => { listing = true; fill(el("h1", { textContent: APP.title }), el("ul", { className: "list" }, ...[...models.values()].map((m) => {
       const a = el("a", { href: `#${m.id}` }, m.F.title);
-      // いま図に出ているページを選んだ時は、移らずに中身だけを切り替える
-      if (m.id === shown.id) a.setAttribute("aria-current", "page"), a.onclick = (e) => { e.preventDefault(); spec(shown); spotlight(); };
-      return el("li", {}, a);
-    })));
-    const spec = (model) => {
-      const { F, choices, flows, variants, condition } = model;
-      const item = (r) => {
-        const button = spot(`要件/${r}`, el("button", { type: "button", textContent: F.requirements[r] }));
-        button.dataset.requirement = r;
-        button.onclick = () => {
-          focus = focus === r ? null : r;
-          if (!$("player").hidden) location.hash = model.id + condition.query;
-          spotlight(true);
-        };
-        return el("li", {}, button);
+      if (m.id === shown.id) a.setAttribute("aria-current", "page");
+      a.onclick = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        // いま図に出ているページなら、図はそのままにする
+        if (m.id === shown.id) e.preventDefault();
+        spec(m);
       };
+      return el("li", {}, a);
+    }))); };
+    const spec = (model) => {
+      listing = false;
+      const { F, choices } = model;
+      const item = (r) => spot(`要件/${r}`, el("li", { textContent: F.requirements[r] }));
       const decide = (c) => {
-        const flow = flows.find((f) => f.runs.some((run, v) => variants[v].choice === c && run.some((x, n) => x?.look !== f.runs[0][n]?.look))) ?? flows[0];
-        const n = Math.max(0, flow.runs[0].findIndex((x, i) => flow.runs.some((run, v) => variants[v].choice === c && run[i]?.look !== x?.look)));
         return el("section", { className: "choice" },
           el("h3", { textContent: c.title }),
           el("ul", {}, ...Object.entries(c.options).map(([o, option]) => spot(`決める所/${c.id}/${o}`, el("li", {},
             el("b", { className: "tag", textContent: o }),
-            el("div", {}, el("strong", { textContent: option.title }), o === c.pick && el("em", { textContent: "推し" }), el("p", { textContent: option.note })))))),
-          el("a", { className: "compare", href: `#${model.id}/${flow.id}/${n + 1}/${c.id}${condition.query}` }, icon("beside"), "並べて触る"));
+            el("div", {}, el("strong", { textContent: option.title }), o === c.pick && el("em", { textContent: "推し" }), el("p", { textContent: option.note })))))));
       };
+      const back = el("button", { type: "button", className: "up", title: "一覧に戻る", onclick: () => list(model) }, icon("back"), F.title);
       fill(
-        el("button", { type: "button", className: "up", onclick: () => list(model) }, icon("up"), "一覧"),
-        el("h2", { textContent: F.title }),
+        el("h2", {}, back),
         spot("なぜ", el("p", { textContent: F.why })),
         el("h3", { textContent: "要件" }),
         el("ul", { className: "requirements" }, ...model.requirements.map(item)),
         ...choices.map(decide));
-    };
-    const spotlight = (scroll) => {
-      for (const b of $("side").querySelectorAll("button[data-requirement]")) b.setAttribute("aria-pressed", String(b.dataset.requirement === focus));
-      const has = (n) => n.querySelector(`.note[data-requirement="${focus}"]`);
-      for (const n of nodes) n.classList.toggle("dim", Boolean(focus) && !has(n));
-      if (scroll && focus) nodes.find(has)?.scrollIntoView({ block: "center", inline: "center" });
     };
 
     // ---- 画面ごとの条件。見出しの横のボタンで、その画面だけを切り替える
@@ -425,6 +411,7 @@
     addEventListener("wheel", (e) => {
       if (!(e.ctrlKey || e.metaKey) || $("map").hidden) return;
       e.preventDefault();
+      if (e.target.closest?.("#side")) return;
       const turn = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       zoom(z * Math.exp(-Math.max(-30, Math.min(30, turn)) / 100), { x: e.clientX, y: e.clientY });
     }, { passive: false });
@@ -432,6 +419,7 @@
     for (const kind of ["gesturestart", "gesturechange"]) addEventListener(kind, (e) => {
       if ($("map").hidden || innerWidth <= 760) return;
       e.preventDefault();
+      if (e.target.closest?.("#side")) return;
       if (kind === "gesturestart") pinched = z;
       zoom(pinched * e.scale, { x: e.clientX, y: e.clientY });
     }, { passive: false });
@@ -473,7 +461,8 @@
             const letter = variant.option ?? splits?.pick;
             const side = el("div", { className: "notes" });
             const node = el("div", { className: `node${x.broken ? " broken" : ""}` },
-              el("div", { className: "cause" }, letter && el("b", { className: "tag", textContent: letter }), x.as),
+              el("div", { className: "cause" }, letter && el("b", { className: "tag", textContent: letter }), x.as,
+                splits && el("span", { className: "tail" }, tool("beside", `${Object.keys(splits.options).join("・")} を並べて触る`, `#${model.id}/${flow.id}/${n + 1}/${splits.id}`))),
               el("div", { className: "hold" }, side, shot));
             const size = () => {
               const { W, H, query } = node.condition;
@@ -532,6 +521,8 @@
       styled = 0;
       noted = false;
       $("map").replaceChildren(el("div", {}, el("div", { className: "canvas" }, ...model.flows.filter((f) => !f.parent).map((root) => board(model, root)))));
+      // 線は今の大きさで測るので、測る前に新しい図へ同じ大きさを付ける
+      zoom(z);
       redraw();
     };
     // 線の高さ。画面の上の端から測る。同じ段の画面へはまっすぐ、上下の段へは縦の真ん中へ入る
@@ -569,7 +560,6 @@
         if (!noted && styled === nodes.length) {
           noted = true;
           explainMap();
-          spotlight();
         }
         for (const { grid, svg, edges } of boards) {
           const base = grid.getBoundingClientRect();
@@ -860,9 +850,9 @@
         const moved = current?.model.id !== model.id;
         current = { model };
         document.title = `${model.F.title} | ${APP.title}`;
-        if (moved) focus = null;
-        if (models.has(id)) spec(model);
-        else list(model);
+        // 一覧を開いている間は一覧のまま。要件を開いている間は、図のページの要件にする
+        if (listing || !models.has(id)) list(model);
+        else spec(model);
         stop();
         $("map").hidden = false;
         $("player").hidden = true;
@@ -875,7 +865,6 @@
       document.body.classList.remove("playing");
       $("player").hidden = true;
       $("map").hidden = false;
-      spotlight();
       redraw();
     };
     addEventListener("hashchange", route);
