@@ -23,7 +23,7 @@
     "learn": "22227c7db06f8ec9becd525ae6009a32da97fa61",
     "maintain-verification-skill": "98314b90313c13daab2b0ef090145ab94d176e04",
     "mobile-native": "fe72f6127c9cd406a8371d22fc067a79c61992af",
-    "mode": "5b66b7f93be2a1ab92f5bf61cf4b35363fea18f1",
+    "mode": "2282782fdca26191ead98bfd961cf56762efc521",
     "no-comments": "c60d05861c42f8321c3bc5e3d4865ad62f270e7e",
     "principle-build-the-lever": "a6cd8e457dc42717f300a6115aa8d8100ec3c803",
     "remove-animations": "fc9c16755d54cb28dfef212bc662df38040ce566",
@@ -44,7 +44,7 @@
     "threejs-textures": "246dbcabdb2bf962c4587a99b5fe28a0ccd13b91",
     "typescript-best-practices": "62e1195c2c83d0cd950207529e9c1b95a01bdcd2",
     "ui-sdk": "4d2dbdf1a05fa7d761e085ab00b40ca76bae28f0",
-    "unslop": "d073c2d1023f5fec739e36c37be8b8829c1e795e",
+    "unslop": "e6ff1ff3dc94418c9411585269e570f485ae9159",
     "unslop-writing": "9469127ea2ad0507233d81636b3aa85a938ce57c"
   },
   "upstreams": {

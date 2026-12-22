@@ -1,4 +1,5 @@
 // 見る人のコメント。serve が書き、comments が読む。置き場の .comments.json にだけ残す
+import { randomUUID } from "node:crypto";
 import { appendFileSync, closeSync, openSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { read } from "./bundle.ts";
@@ -55,7 +56,7 @@ const known = (notes: Note[], ids: string[]) => { for (const id of ids) if (!not
 /** agent が手元から返信する */
 export const reply = (dir: string, id: string | undefined, text: string) => {
   if (!id || !text.trim()) return fail('Missing id or text: comments reply <id> "<text>"');
-  change(dir, (notes) => { known(notes, [id]); return notes.map((n) => (n.id === id ? added(n, { id: Date.now().toString(36), by: "agent", text: text.trim() }) : n)); });
+  change(dir, (notes) => { known(notes, [id]); return notes.map((n) => (n.id === id ? added(n, { id: randomUUID(), by: "agent", text: text.trim() }) : n)); });
 };
 export const drop = (dir: string, id: string) => change(dir, (notes) => notes.filter((n) => n.id !== id));
 export const finish = (dir: string, ids: string[]) => {

@@ -1,4 +1,4 @@
-:host {
+:root, :host {
   --side: 24px;
   --round-small: 8px; --round: 14px; --round-sheet: 24px;
 }

@@ -1,8 +1,0 @@
-import "design/tokens/colors.dark.elyx" as dark
-
-@variants(dark.darkColor)
-export color = tokens {
-  primary: .white,
-  primaryForeground: rgb(6.67%, 6.67%, 6.67%),
-  overlay: rgb(0%, 0%, 0%, 50%)
-}

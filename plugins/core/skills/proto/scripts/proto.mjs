@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 6d0ff6a0df0846444f6a571797ee0f94c8216b949b61a3f045cd910ec39201f1
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 7a52440261466312ca526110f7bf3ac671000b7ab08a20f4fe588b3f376007a4
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -323,6 +323,7 @@ var browse = async (source, work) => {
 };
 
 // cli/notes.ts
+import { randomUUID } from "node:crypto";
 import { appendFileSync, closeSync, openSync, renameSync, unlinkSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join4 } from "node:path";
 var FILE = ".comments.json";
@@ -385,7 +386,7 @@ var reply = (dir, id, text) => {
     return fail('Missing id or text: comments reply <id> "<text>"');
   change(dir, (notes) => {
     known(notes, [id]);
-    return notes.map((n) => n.id === id ? added(n, { id: Date.now().toString(36), by: "agent", text: text.trim() }) : n);
+    return notes.map((n) => n.id === id ? added(n, { id: randomUUID(), by: "agent", text: text.trim() }) : n);
   });
 };
 var drop = (dir, id) => change(dir, (notes) => notes.filter((n) => n.id !== id));
@@ -501,9 +502,9 @@ window.APP = {
   },
 };
 `;
-var TOKENS_CSS = `/* Copy the app's token CSS here (change :root to :host) */
-:host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
-:host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
+var TOKENS_CSS = `/* The app can import this file as it is: :root is for the app, :host for the screens here */
+:root, :host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+:root[data-theme="dark"], :host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
 `;
 var REQUIREMENTS_MD = `# Requirements
 

@@ -13,7 +13,7 @@ const read = (n: globalThis.Node): string => {
   if (!isElement(n) || !seen(n)) return "";
   const told = [...n.attributes].filter(({ name }) => !["data-meets", "data-doc"].includes(name)).map(({ name, value }) => ` ${name}="${value}"`);
   // 欄に入っている値は、属性にも中身にも出ない
-  if (n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement) told.push(` value=${JSON.stringify(n.value)}${n instanceof HTMLInputElement && n.checked ? " checked" : ""}`);
+  if (n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement) told.push(` value=${JSON.stringify(n instanceof HTMLSelectElement ? [...n.selectedOptions].map((o) => o.value) : n.value)}${n instanceof HTMLInputElement && n.checked ? " checked" : ""}`);
   return `<${n.localName}${told.join("")}>${[...(n.shadowRoot?.childNodes ?? []), ...n.childNodes].map(read).join("")}</>`;
 };
 export const lookOf = (screen: Screen) => [...screen.shadowRoot.childNodes].map(read).join("");

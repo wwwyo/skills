@@ -138,7 +138,7 @@ export class Player {
     const [back, next] = [path[i - 1], path[i + 1]];
     const to = (n: Node, { query }: Condition = model.condition) => `#${studio.placeOf(model, n)}${query}`;
     render(html`
-      <nav class="bar float" aria-label="Steps">
+      <nav class="bar float" lang="en" aria-label="Steps">
         ${tool("flow", "Back to flow", { go: homeOf(model), hint: "Esc" })}
         <i></i>
         ${tool("back", back ? `Previous: ${back.as}` : "No previous step", { go: back && to(back) })}

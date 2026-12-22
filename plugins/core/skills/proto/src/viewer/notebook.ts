@@ -132,7 +132,7 @@ export class Notebook extends LitElement implements CommentsShell {
     const { open } = this;
     const text = this.#draft.trim();
     if (!open || !text) return;
-    const own = Date.now().toString(36);
+    const own = [...crypto.getRandomValues(new Uint32Array(3))].map((n) => n.toString(36)).join("");
     const old = this.notes.find((n) => n.id === open.id);
     if (old && !this.editing) {
       const reply: Reply = { id: own, by: "person", text };

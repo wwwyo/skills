@@ -4,7 +4,7 @@ Paths in commands are relative to the skill root (the directory containing `SKIL
 
 欧米サービス中心のチェックリストだけでは日本語UIの仕様が欠落する。日本語UIには根本的に異なるタイポグラフィ仕様が要る — これを外すとエージェントは間違ったフォント・詰まった行間・壊れた禁則処理の画面を生成してしまう。
 
-対象が日本語UIなら、設計・抽出どちらの経路でも以下を必ず確認し、token（`design/tokens/*.elyx`）と `design/README.md` に反映する:
+対象が日本語UIなら、設計・抽出どちらの経路でも以下を必ず確認し、token（`design/tokens/*.css`）と `design/README.md` に反映する:
 
 - 和文フォントのフォールバックチェーン: `font-family` は和文 → 欧文 → generic の順（例: `"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Helvetica Neue", sans-serif`）。和文フォント単体指定は環境依存になるため不可
 - 行間 (line-height): 日本語本文は 1.5〜2.0 が標準。欧文の1.4〜1.5とは異なるので、既存サイトの実測値をそのまま欧文の感覚で「狭い」と誤判定しない

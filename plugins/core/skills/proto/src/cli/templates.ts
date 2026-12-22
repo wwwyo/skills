@@ -13,9 +13,9 @@ window.APP = {
   },
 };
 `;
-export const TOKENS_CSS = `/* Copy the app's token CSS here (change :root to :host) */
-:host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
-:host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
+export const TOKENS_CSS = `/* The app can import this file as it is: :root is for the app, :host for the screens here */
+:root, :host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+:root[data-theme="dark"], :host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
 `;
 export const REQUIREMENTS_MD = `# Requirements
 
