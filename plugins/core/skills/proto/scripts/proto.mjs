@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0e190f4c3433db1868420ac0fc72215bbda96c951a77a57e0f6e143cb49db395
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 107b64daa34c240cb3cbcb95e3c894bfcb5a6c597ebfd07f416ec146e2e5d914
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -391,11 +391,13 @@ var serve = async (dir, asked) => {
 };
 
 // cli/templates.ts
-var PROJECT_JS = (title, [w, h], icon) => `// App name, screen size and conditions
+var PROJECT_JS = (title, breakpoints, icon) => `// App name, breakpoints and conditions
 window.APP = {
   title: ${JSON.stringify(title)},${icon ? `
   icon: ${JSON.stringify(icon)},` : ""}
-  size: [${w}, ${h}],
+
+  // Screen sizes to view each screen at. The first is the usual one
+  breakpoints: { ${breakpoints.map(([name, w, h]) => `${name}: [${w}, ${h}]`).join(", ")} },
 
   // Conditions each screen can be viewed under. The first is the usual one. CSS can match the picked name: :host([data-theme="dark"])
   conditions: {
@@ -443,7 +445,9 @@ var HELP = `Usage: proto.mjs <command> [options]
   man [topic]         Read how to write things. Without a topic: the overview and the topics
 
   init [dir]          Create a prototype (default: design)
-                        --title <app name>  --size <width x height> (default: 390x780)
+                        --title <app name>
+                        --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
+                          the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
                         --icon <image file or emoji> (the icon of the browser tab)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
@@ -473,7 +477,7 @@ var { values: opt, positionals: [command, target, ...rest] } = (() => {
       dir: { type: "string" },
       title: { type: "string" },
       icon: { type: "string" },
-      size: { type: "string", default: "390x780" },
+      breakpoints: { type: "string", default: "sp,tablet,pc" },
       output: { type: "string", short: "o" },
       context: { type: "string", multiple: true, default: [] },
       scale: { type: "string", default: "1" },
@@ -516,14 +520,21 @@ var iconFor = (dir, icon) => {
     copyFileSync(from, to);
   return name;
 };
+var SIZES = { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] };
 var init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
-  const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("Write --size like 390x780");
+  const sizes = opt.breakpoints.split(",").map((one) => {
+    const [, name = "", w, h] = one.trim().match(/^([a-z][a-z0-9]*)(?:=(\d+)x(\d+))?$/) ?? [];
+    const [width, height] = w && h ? [Number(w), Number(h)] : SIZES[name] ?? fail(`--breakpoints: cannot read "${one}". Write it like sp=390x780,pc=1280x800`);
+    return [name, width, height];
+  });
+  if (new Set(sizes.map(([name]) => name)).size < sizes.length)
+    fail("--breakpoints: a name appears twice");
   if (existsSync3(join6(dir, "proto.js")))
     fail(`${dir} is already a prototype`);
   const icon = opt.icon ? iconFor(dir, opt.icon) : undefined;
   mkdirSync(join6(dir, "tokens"), { recursive: true });
-  writeFileSync3(join6(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)], icon));
+  writeFileSync3(join6(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", sizes, icon));
   if (!existsSync3(join6(dir, "tokens/colors.css")))
     writeFileSync3(join6(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);

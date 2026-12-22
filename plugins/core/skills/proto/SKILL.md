@@ -20,7 +20,7 @@ Do not guess syntax you do not know. Look it up with `man` before using it.
 
 ## 1. Look around
 
-- If there is a prototype (a folder with `proto.js`, `design/` by default), run `tree` to see its features, requirements and screen refs, and `diagnostics` to learn which problems it already has. If not, create one with `init --title <app name>`, adding `--icon <image file or emoji>` with the app's own favicon if it has one
+- If there is a prototype (a folder with `proto.js`, `design/` by default), run `tree` to see its features, requirements and screen refs, and `diagnostics` to learn which problems it already has. If not, create one with `init --title <app name>`, adding `--icon <image file or emoji>` with the app's own favicon if it has one, and `--breakpoints` if its sizes are not sp, tablet and pc
 - If the prototype is for an existing app, copy its colors, type and spacing into `tokens/` and its common parts into `components/`, so it looks like the app does today. Reuse what is already in the prototype instead of rebuilding it
 - For an example, see [assets/sample/](assets/sample/). `strike` is a feature with A, B and C choices; `offline` has none
 
@@ -44,7 +44,7 @@ proto render strike -o <temp dir>/flow.png                                # the 
 proto render strike/struck --context undo=B --context theme=dark -o …     # one screen, with another choice and condition
 ```
 
-Do not imagine the result from the source. Open the PNG and fix overlaps, overflow, cut-off text and the order in which things draw the eye. Look at every choice, and at the dark, narrow and long-content screens. Keep the images out of the prototype folder.
+Do not imagine the result from the source. Open the PNG and fix overlaps, overflow, cut-off text and the order in which things draw the eye. Look at every choice, every breakpoint, and the dark and long-content screens. Keep the images out of the prototype folder.
 
 ## 4. Check
 

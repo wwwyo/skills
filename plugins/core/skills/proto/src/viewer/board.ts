@@ -73,7 +73,8 @@ export class Board {
     this.#studio = studio;
     this.#moved = moved;
     this.#world = host.appendChild(el("div", { className: "world" }));
-    this.k = Math.min(320, studio.APP.size[0] * 0.4513) / studio.APP.size[0];
+    const { W } = studio.conditionOf();
+    this.k = Math.min(320, W * 0.4513) / W;
     host.style.setProperty("--k", String(this.k));
     host.style.setProperty("--gap", `${GAP}px`);
     host.style.setProperty("--edge", `${EDGE}px`);

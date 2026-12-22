@@ -71,6 +71,12 @@ try {
   assert.ok((await built(join(work, "pictured"))).includes('"icon.svg":"data:image/svg+xml;base64,'));
   for (const icon of ["none.png", "proto.test"]) { assert.equal((await run(work, "init", "refused", "--icon", icon)).status, 1); assert.ok(!readdirSync(work).includes("refused")); }
 
+  // breakpoint は、名前だけでも大きさ付きでも書け、書いた順に並ぶ
+  assert.ok(text(join(fresh, "proto.js")).includes("breakpoints: { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] }"));
+  await ok(work, "init", "desktop", "--breakpoints", "pc,narrow=320x568");
+  assert.ok(text(join(work, "desktop/proto.js")).includes("breakpoints: { pc: [1280, 800], narrow: [320, 568] }"));
+  for (const wrong of ["watch", "sp=390", "sp,sp"]) assert.equal((await run(work, "init", "refused", "--breakpoints", wrong)).status, 1);
+
   // serve で書いたコメントを comments で読み、対応済みにできる。ほかのサイトからは書けない
   const server = spawn(process.execPath, [join(SKILL, "scripts/proto.mjs"), "serve", "--port", "0"], { cwd: fresh });
   try {
@@ -153,7 +159,7 @@ try {
         assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
       },
       async () => assert.deepEqual(await shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]),
-      async () => assert.deepEqual(await shot("strike/struck", "--context", "width=small"), [320, 568]),
+      async () => assert.deepEqual(await shot("strike/struck", "--context", "breakpoint=tablet"), [768, 1024]),
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),

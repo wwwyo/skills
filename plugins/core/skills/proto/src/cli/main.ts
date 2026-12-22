@@ -16,7 +16,9 @@ const HELP = `Usage: proto.mjs <command> [options]
   man [topic]         Read how to write things. Without a topic: the overview and the topics
 
   init [dir]          Create a prototype (default: design)
-                        --title <app name>  --size <width x height> (default: 390x780)
+                        --title <app name>
+                        --breakpoints <name=width x height,...> (default: sp=390x780,tablet=768x1024,pc=1280x800)
+                          the first is the usual one; sp, tablet and pc can be given by name alone, like pc,sp
                         --icon <image file or emoji> (the icon of the browser tab)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
@@ -44,7 +46,7 @@ const HELP = `Usage: proto.mjs <command> [options]
 const { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
     return parseArgs({ allowPositionals: true, options: {
-      dir: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, size: { type: "string", default: "390x780" },
+      dir: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, breakpoints: { type: "string", default: "sp,tablet,pc" },
       output: { type: "string", short: "o" }, context: { type: "string", multiple: true, default: [] }, scale: { type: "string", default: "1" }, port: { type: "string" },
       json: { type: "boolean" }, help: { type: "boolean", short: "h" },
     } });
@@ -79,13 +81,19 @@ const iconFor = (dir: string, icon: string) => {
   if (to !== from) copyFileSync(from, to);
   return name;
 };
+const SIZES: Record<string, [number, number]> = { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] };
 const init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
-  const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("Write --size like 390x780");
+  const sizes = opt.breakpoints.split(",").map((one) => {
+    const [, name = "", w, h] = one.trim().match(/^([a-z][a-z0-9]*)(?:=(\d+)x(\d+))?$/) ?? [];
+    const [width, height] = w && h ? [Number(w), Number(h)] : SIZES[name] ?? fail(`--breakpoints: cannot read "${one}". Write it like sp=390x780,pc=1280x800`);
+    return [name, width, height] as const;
+  });
+  if (new Set(sizes.map(([name]) => name)).size < sizes.length) fail("--breakpoints: a name appears twice");
   if (existsSync(join(dir, "proto.js"))) fail(`${dir} is already a prototype`);
   const icon = opt.icon ? iconFor(dir, opt.icon) : undefined;
   mkdirSync(join(dir, "tokens"), { recursive: true });
-  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)], icon));
+  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", sizes, icon));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);
   console.log(`Created ${dir}\nNext: add <id> --title "<feature name>"`);

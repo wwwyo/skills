@@ -4,7 +4,7 @@ A folder with `proto.js` is one prototype. Any name works (`init` uses `design`)
 
 ```
 design/
-├── proto.js            app name, screen size, conditions               → man project
+├── proto.js            app name, icon, breakpoints, conditions         → man project
 ├── tokens/*.css        colors, type, spacing                           → man project
 ├── components/         parts (*.js) and CSS added to every screen (*.css)
 ├── images/             images, used in a screen as image("milk.jpg")

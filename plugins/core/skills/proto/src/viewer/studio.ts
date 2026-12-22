@@ -2,7 +2,7 @@
 import { LitElement } from "lit";
 import { features, problems, settle, still } from "./author.ts";
 import { PRESSABLE, itemsOf, linesOf, lookOf, seen } from "./look.ts";
-import type { AppConfig, Choice, Condition, Feature, Look, Model, Node, Screen, State, Step, Told } from "./types.ts";
+import type { AppConfig, Choice, Condition, ConditionOption, Feature, Look, Model, Node, Screen, State, Step, Told } from "./types.ts";
 
 export const ACTIONS = ["click", "type", "wait"] as const;
 export const acts = (step: Step) => ACTIONS.some((name) => name in step);
@@ -99,7 +99,11 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
 export type Studio = ReturnType<typeof createStudio>;
 export const createStudio = (APP: AppConfig) => {
   // query で、条件と、機能ごとの案を選ぶ。先頭の選択肢がふだんの姿
-  const axes = Object.entries(APP.conditions ?? {}).map(([id, options]) => ({ id, options }));
+  const sizes = Object.entries(APP.breakpoints ?? {});
+  if (!sizes.length) { problems.push("proto.js: breakpoints is missing, like breakpoints: { sp: [390, 780] }"); sizes.push(["sp", [390, 780]]); }
+  const breakpoint: Record<string, ConditionOption> = Object.fromEntries(sizes.map(([name, size]) => [name, { title: `${name} ${size[0]}`, size }]));
+  // 大きさが1つだけなら、選ぶ物が無いので並べない
+  const axes = Object.entries<Record<string, ConditionOption>>({ ...APP.conditions, ...(sizes.length > 1 && { breakpoint }) }).map(([id, options]) => ({ id, options }));
   const conditionOf = (query = "", feature = ""): Condition => {
     const asked = new URLSearchParams(query);
     const picked = axes.map(({ id, options }) => {
@@ -109,7 +113,7 @@ export const createStudio = (APP: AppConfig) => {
       return { title: key, ...options[key], id, key, usual: key === usual };
     });
     const choices = choicesOf(features.get(feature));
-    const [W, H] = picked.findLast((p) => p.size)?.size ?? APP.size;
+    const [W, H] = picked.findLast((p) => p.size)?.size ?? sizes[0]?.[1] ?? [390, 780];
     const set = Object.fromEntries(choices.map(({ id, options, pick }) => { const o = asked.get(id) ?? ""; return [id, Object.hasOwn(options, o) ? o : pick]; }));
     const text = (pairs: string[][]) => pairs.map((pair) => pair.join("=")).join("&");
     const looks = picked.filter((p) => !p.usual).map((p) => [p.id, p.key]);

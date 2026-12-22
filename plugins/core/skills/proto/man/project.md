@@ -4,22 +4,21 @@
 window.APP = {
   title: "Shopping list",
   icon: "🛒",
-  size: [390, 780],
+  breakpoints: { sp: [390, 780], tablet: [768, 1024], pc: [1280, 800] },
   conditions: {
     theme: { light: { title: "Light" }, dark: { title: "Dark" } },
-    width: { phone: { title: "Phone" }, small: { title: "Small phone", size: [320, 568] } },
   },
 };
 ```
 
 - `icon`: the icon of the browser tab: an emoji, or the name of an image in `images/`. Optional. `init --icon` sets it, copying an image file into `images/`
-- `size`: the screen size. `[390, 780]` for a phone, `[1280, 800]` for a desktop
-- `conditions`: ways to view each screen. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, width, language. For different content, such as long names or zero items, add a screen to `flow.js`
+- `breakpoints`: the screen sizes, as `[width, height]`. The names are yours; the first is the usual one, so put `pc` first for a desktop app. Match the app's own breakpoints if it has them. `init --breakpoints` sets them
+- `conditions`: ways to view each screen. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, language. For different content, such as long names or zero items, add a screen to `flow.js`
 
 There are two ways to respond to a condition.
 
 - Colors and the like: the picked name is set on the screen as `data-*`. Match it in CSS with `:host([data-theme="dark"])`
-- Width: give it a `size`. Write layout that depends on width with `@container`, not `@media`
+- Breakpoints: write layout that depends on width with `@container`, not `@media`. Refs take them as `?breakpoint=pc`
 
 ## tokens/*.css
 

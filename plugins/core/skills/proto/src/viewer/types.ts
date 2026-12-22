@@ -22,7 +22,7 @@ export interface Feature {
 export interface Choice { id: string; options: Record<string, string>; pick: string }
 
 export interface ConditionOption { title: string; size?: [number, number] }
-export interface AppConfig { title: string; icon?: string; size: [number, number]; conditions?: Record<string, Record<string, ConditionOption>> }
+export interface AppConfig { title: string; icon?: string; /** 画面の大きさ。先頭がふだん */ breakpoints?: Record<string, [width: number, height: number]>; conditions?: Record<string, Record<string, Pick<ConditionOption, "title">>> }
 
 /** 画面1枚をどの姿で見るか。条件（明るさ・幅など）と、選んでいる案 */
 export interface Condition {

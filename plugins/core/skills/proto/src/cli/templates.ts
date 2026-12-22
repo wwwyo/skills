@@ -1,9 +1,11 @@
 // init と add が書くファイル
-export const PROJECT_JS = (title: string, [w, h]: readonly [number, number], icon?: string) => `// App name, screen size and conditions
+export const PROJECT_JS = (title: string, breakpoints: (readonly [name: string, width: number, height: number])[], icon?: string) => `// App name, breakpoints and conditions
 window.APP = {
   title: ${JSON.stringify(title)},${icon ? `
   icon: ${JSON.stringify(icon)},` : ""}
-  size: [${w}, ${h}],
+
+  // Screen sizes to view each screen at. The first is the usual one
+  breakpoints: { ${breakpoints.map(([name, w, h]) => `${name}: [${w}, ${h}]`).join(", ")} },
 
   // Conditions each screen can be viewed under. The first is the usual one. CSS can match the picked name: :host([data-theme="dark"])
   conditions: {
