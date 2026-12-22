@@ -1,4 +1,4 @@
-/*! src/ から作った物。直す時は src/ を直して bun run build。src sha256: 7a52440261466312ca526110f7bf3ac671000b7ab08a20f4fe588b3f376007a4
+/*! src/ から作った物。直す時は src/ を直して bun run build。src sha256: f766f56e1138398ffd399e0fe5fb66d6768f033338c966efac383585d8da2ee6
 
 lit 3.3.3 (https://lit.dev)
 BSD 3-Clause License

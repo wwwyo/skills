@@ -22,7 +22,7 @@ const version = (name: string): string => JSON.parse(readFileSync(join(root, "no
 const license = (name: string) => readFileSync(join(root, "node_modules", name, "LICENSE"), "utf8").trim();
 
 const cli = await bundle("cli/main.ts", { target: "node", format: "esm" });
-writeFileSync(join(out, "scripts/proto.mjs"), `#!/usr/bin/env node\n// src/ から作った物。直す時は src/ を直して bun run build。${stamp}\n${cli.replace(/^#!.*\n/, "").replace(/^\/\/ @bun\n/, "")}`);
+writeFileSync(join(out, "scripts/proto.mjs"), `#!/usr/bin/env node\n// src/ から作った物。直す時は src/ を直して bun run build。${stamp}\n/*! js-tokens ${version("js-tokens")} (https://github.com/lydell/js-tokens)\n${license("js-tokens")}\n*/\n${cli.replace(/^#!.*\n/, "").replace(/^\/\/ @bun\n/, "")}`);
 
 const viewer = await bundle("viewer/main.ts", { target: "browser", format: "iife", minify: true });
 const notice = `/*! src/ から作った物。直す時は src/ を直して bun run build。${stamp}

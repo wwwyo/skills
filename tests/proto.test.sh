@@ -276,6 +276,33 @@ try {
         writeFileSync(join(dir, "screens/f/flow.js"), nodes(', next: { from: "open", as: "次", "v=A": null }'));
         assert.match((await run(dir, "diagnostics")).out, /choice "v" only adds or removes screens/);
       },
+      // どこにも無い変数の名前を、行と近い名前を添えて知らせる
+      caught("components/item-row.js", "var(--quiet)", "var(--quiett)", /components\/item-row\.js: line \d+: --quiett is not defined\. Did you mean --quiet\?/),
+      // 無くてよいと書いた物・コードで決める物・コメントは知らせない。ほかの機能だけで決めた名前は、無い物として知らせる
+      async () => {
+        const dir = sample();
+        writeFileSync(join(dir, "components/extra.css"), "/* var(--gone) */\n.x { color: var(--maybe, red); --tone: var(--by-code); top: var(--step-2); left: var(--tone); right: var(--held); bottom: var(--inline); }\n");
+        writeFileSync(join(dir, "components/extra.js"), 'const paint = (n) => { n.style.setProperty("--by-code", "red"); n.style.cssText = `--step-${1 + 1}: 2px`; const held = "--held"; n.style.setProperty(held, "1px"); return html`<p style="--inline: 1px"></p>`; };');
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
+        writeFileSync(join(dir, "components/extra.css"), "\n.x { color: var(--only-strike); }\n");
+        edit(dir, screen, "static styles = css`", "static styles = css`:host { --only-strike: red; }");
+        assert.match((await run(dir, "diagnostics")).out, /components\/extra\.css: line 2: --only-strike is not defined$/m);
+      },
+      // コメントの中と class の名前は、決めている所にも使っている所にも数えない。文字の中の /* や // は、コメントではない
+      async () => {
+        const dir = sample();
+        writeFileSync(join(dir, "components/extra.css"), '/* --ghost: red; */\n.a { color: var(--ghost); content: "/*"; top: var(--late); }\n/* var(--no) */\n.b--wide:hover { color: var(--wide); }\n.c[data-kind="--kind: x"] { color: var(--kind); }\n.d[data-kind="x; --semi: x"] { color: var(--semi); }\n');
+        writeFileSync(join(dir, "components/extra.js"), [
+          "// var(--no) --late: 1px",
+          "/* var(--no) --late: 1px */",
+          'const kinds = "image/*", from = "https://example.com"; const real = css`:host { top: var(--real); }`;',
+          "const inner = css`/* var(--no) --late: 1px */ p { left: var(--inner); }`; const page = html`<!-- var(--no) --><p class=b--${1}>don't</p>`;",
+          "const picky = css`.e[data-kind=\"--first: x\"] { top: var(--first); } .f[data-kind='x; --second: x'] { top: var(--second); }`;",
+        ].join("\n"));
+        const { out } = await run(dir, "diagnostics");
+        const found = [...out.matchAll(/^components\/(extra\.\w+): line (\d+): (--[\w-]+) is not defined/gm)].map((m) => m.slice(1).join(" "));
+        assert.deepEqual(found, ["extra.css 2 --ghost", "extra.css 2 --late", "extra.css 4 --wide", "extra.css 5 --kind", "extra.css 6 --semi", "extra.js 3 --real", "extra.js 4 --inner", "extra.js 5 --first", "extra.js 5 --second"]);
+      },
       // 外と通信しようとしたら知らせる
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 
