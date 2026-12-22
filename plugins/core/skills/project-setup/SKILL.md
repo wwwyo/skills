@@ -99,18 +99,13 @@ format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定
 
 ### 7. AGENTS.md 生成
 
-プロジェクトの概要と構造を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックをツリーに反映する。
+プロジェクトの概要と規約を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックを技術スタックの節に反映する。
 
 コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。重要な要件だけ `document` skill で PRD を Artifact に書く。
 
 #### playground の場合
 
-Story 節は省き、冒頭に「何を試す場所か」と「何が分かれば採否を決められるか」を 1〜2 文で書く。ディレクトリ構造には、PoC ごとに dir を切る規約を書く。PoC で何を確かめ、どう判断したかは PR 本文と home の wiki に残す。
-
-```
-<repo>/
-└── <poc>/           PoC ごとのコード
-```
+Story 節は省き、冒頭に「何を試す場所か」と「何が分かれば採否を決められるか」を 1〜2 文で書く。PoC ごとに root 直下へ `<poc>/` を切る規約も書く。PoC で何を確かめ、どう判断したかは PR 本文と home の wiki に残す。
 
 repo を public にするなら、手元のデータ（他 repo の中身・個人データ）は tracked なファイルに入れず、実行時に path を env で受けて読む。そのデータを含む生成物は gitignore する。
 

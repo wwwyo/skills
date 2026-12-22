@@ -2,29 +2,11 @@
 
 wwwyo の共有 agent skill の正本。Claude Code・Codex・pi へは plugin / package として配り、claude.ai（cloud）には core plugin だけを届ける。開発環境の設定（各 tool への登録・hooks・chezmoi）と、その知見を持つ dev-env・langfuse skill は [wwwyo/dotfiles](https://github.com/wwwyo/dotfiles) が持つ。
 
-## ディレクトリ構造
-
-```
-skills/
-├── plugins/<plugin>/           plugin root（core・local・team）。Claude・Codex はこの dir だけを cache へコピーする
-│   ├── skills/<name>/          skill 本体。置いた plugin がそのまま配布先になる
-│   └── .codex-plugin/          Codex の plugin 定義。生成物
-├── .claude-plugin/marketplace.json  Claude の marketplace。plugin の説明・MCP は手で書き、source・skills は生成
-├── .agents/
-│   ├── skillctrl/              upstream provenance・受理 hash・intent・評価。config.json（skill root の一覧）は生成物
-│   └── plugins/marketplace.json  Codex の marketplace。生成物
-├── package.json                pi package（pi.skills は各 plugin の skills。生成）
-├── skills-lock.json            upstream 登録（npx skills 互換の native lock）
-├── scripts/sync-plugin-manifests.py  plugins/ の dir から各 tool の定義を生成・検査
-├── tests/                      repo の構造の検査と、skill が持つ tools の回帰テスト（*.test.sh）。skill の手順そのもののテストは置かない
-└── .github/workflows/          test・skillctrl の gh-aw workflow
-```
-
 ## plugin の配布
 
 plugin は `core`（cloud と local の両方。環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D、画像・音声・動画の生成を扱う skill。入口は mode。unslop・design-system・emilkowalski/skills・CloudAI-X/threejs-skills 由来の skill を含む）、`local`（Orca・dotfiles・mise・ローカル CLI を前提にする skill）、`team`（Slack で人や agent とやり取りする手順。Orca の bot の home と手元の Claude Code の全体設定で `team@wwwyo` を有効にする）の 3 つ。marketplace 名は Claude・Codex とも `wwwyo`。Claude の marketplace には、別 repo の plugin として `marketing`（[wwwyo/marketingskills](https://github.com/wwwyo/marketingskills) の fork。入口は marketing-mode）も載せる。skill と tool は fork に置き、この repo にコピーしない（40 skill が fork root の `tools/` を参照するため）。
 
-- skill の所属は置き場所で決まる。足す・plugin を移すときは `plugins/<plugin>/skills/<name>/` に置く・`git mv` し、`scripts/sync-plugin-manifests.py` で Claude・Codex・pi・skillctrl の定義を再生成する。`tests/plugin-manifests.test.sh` が生成物の一致と、skill 名が plugin をまたいで重複しないことを検査する。skillctrl で新しい skill を入れるときは `--root <plugin>` で置き場所を選ぶ
+- skill の所属は置き場所で決まる。足す・plugin を移すときは `plugins/<plugin>/skills/<name>/` に置く・`git mv` し、`scripts/sync-plugin-manifests.py` で Claude・Codex・pi・skillctrl の定義を再生成する。生成されるのは `plugins/<plugin>/.codex-plugin/`、`.agents/plugins/marketplace.json`、`.agents/skillctrl/config.json`、`package.json` の `pi.skills`、`.claude-plugin/marketplace.json` の `source`・`skills` で、手で書くのは `.claude-plugin/marketplace.json` の plugin の説明と MCP だけ。`tests/plugin-manifests.test.sh` が生成物の一致と、skill 名が plugin をまたいで重複しないことを検査する。skillctrl で新しい skill を入れるときは `--root <plugin>` で置き場所を選ぶ
 - cloud に載せてよいかで core / local を決める。コードと UI（デザイン・動き・3D）の汎用 skill は core に置く。手元の path・CLI・secret を前提にする skill は local。チームとのやり取りの手順は team
 - **plugin の横断参照は禁止**。plugin は自分の dir だけがコピーされ、cloud には local が届かないので、別 plugin の skill に頼ると届かない環境で手順が切れる。相対 path・canonical path だけでなく、名前での言及（「core plugin の mode skill」「`unslop` で監査」）も依存として扱う。別 plugin の skill の手順が要るなら自分の skill に書くか、その skill を同じ plugin に移す。`tests/plugin-boundaries.test.sh` が、plugin の外へ出る相対 path、別 plugin・旧 layout（`.agents/skills/<name>`）の path、別 plugin の skill 名（`` `name` ``・`**name**`・`name skill`・`/name`・`$name`）と「<plugin> plugin」の言及を検出する
 - Codex は local plugin を cache へコピーし、symlink を落とす。plugin root に skill を symlink で集めず、root からの相対 path で列挙する
