@@ -2,10 +2,10 @@
 
 何を作るかを決め、オーナーと合意する。決める範囲は、作る理由・要件・画面と流れ・手触り・言葉の意味である。
 
-1. **今の状態を調べる。** 依頼、home repo の Issue、AGENTS.md の Story、feature map（アプリの repo にある、今の要件と動かし方の文書）、動いているアプリを見る。home repo が無ければ、対象の repo を home repo として扱う。
-2. **Issue を用意する。** 1 つの機能につき 1 件を home repo に置く。
-   - 同じ機能の Issue があれば、それを使う。合意した要件を変える時は、ラベルを `draft` に戻す
-   - 無ければ、作る理由と作業中の branch を本文に書いて作る
+1. **今の状態を調べる。** 依頼、home repo の GitHub Issue、AGENTS.md の Story、feature map（アプリの repo にある、今の要件と動かし方の文書）、動いているアプリを見る。home repo が無ければ、対象の repo を home repo として扱う。
+2. **home repo に GitHub Issue を作成する。** 1 つの機能につき 1 件にする。
+   - 本文に、作る理由と作業中の branch を書く。ラベル `draft` を付ける
+   - 同じ機能の Issue が既にあれば、それを使う。合意した要件を変える時は、ラベルを `draft` に戻す
    - 別々にリリースしても役に立つものは、別の Issue に分ける
    - ラベルは agent が付け替える。オーナーとの会話は、依頼を受けた場所で続ける
 
