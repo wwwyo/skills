@@ -1,3 +1,4 @@
 :host {
   font: 17px/1.5 "Hiragino Maru Gothic ProN", "Zen Maru Gothic", system-ui, sans-serif;
+  --text-title: 30px; --text-head: 20px; --text-note: 15px;
 }

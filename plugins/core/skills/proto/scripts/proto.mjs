@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: b9bc34439afb7d20e2b1e760f1911a0c124dbf0b55a6a83d4585afed31ed8474
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 2281bfc20efca517da60de89658016a29d17ddd8828933d58fac70c4048a54fd
 // cli/main.ts
-import { appendFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
-import { dirname as dirname2, join as join4, resolve } from "node:path";
+import { dirname as dirname2, join as join6, resolve } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -85,7 +85,7 @@ var TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "im
 var json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 var script = (code, name) => `<script>${code.replace(/<\/script/gi, "<\\/script")}
 //# sourceURL=${name}</script>`;
-var bundle = (dir) => {
+var bundle = (dir, served) => {
   const problems = [];
   const at = (file) => read(join2(dir, file));
   const list = (path) => existsSync(join2(dir, path)) ? readdirSync(join2(dir, path), { withFileTypes: true }).filter((d) => !/^[._]/.test(d.name)).sort((a, b) => a.name < b.name ? -1 : 1) : [];
@@ -134,7 +134,7 @@ var bundle = (dir) => {
 `);
   const viewer = (file) => read(join2(SKILL, "assets", file));
   return viewer("index.html").replace("/* viewer.css */", () => viewer("viewer.css")).replace("<!-- scripts -->", () => [
-    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};`, "proto.mjs"),
+    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};${served === undefined ? "" : ` window.protoServed = ${json(served)};`}`, "proto.mjs"),
     script(viewer("viewer.js"), "viewer.js"),
     ...["proto.js", ...files("components", ".js")].map((file) => script(at(file), file)),
     ...scripts
@@ -277,6 +277,119 @@ var browse = async (source, work) => {
   }
 };
 
+// cli/notes.ts
+import { appendFileSync, renameSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { join as join4 } from "node:path";
+var FILE = ".comments.json";
+var isNote = (n) => typeof n === "object" && n !== null && ["id", "anchor", "text"].every((key) => typeof Reflect.get(n, key) === "string");
+var notesOf = (dir) => {
+  try {
+    const saved = JSON.parse(read(join4(dir, FILE)) || "[]");
+    if (Array.isArray(saved))
+      return saved.filter(isNote);
+  } catch {}
+  return fail(`${join4(dir, FILE)} を読めません。直すか、消してください`);
+};
+var change = (dir, by) => {
+  const file = join4(dir, FILE);
+  writeFileSync2(`${file}.tmp`, `${JSON.stringify(by(notesOf(dir)), null, 2)}
+`);
+  renameSync(`${file}.tmp`, file);
+};
+var put = (dir, { id, anchor, text }) => change(dir, (notes) => {
+  const note = { id, anchor, text };
+  return notes.some((n) => n.id === id) ? notes.map((n) => n.id === id ? note : n) : [...notes, note];
+});
+var drop = (dir, id) => change(dir, (notes) => notes.filter((n) => n.id !== id));
+var finish = (dir, ids) => {
+  if (!ids.length)
+    fail("comments done <id> のように、id を書いてください");
+  const known = notesOf(dir).map((n) => n.id);
+  for (const id of ids)
+    if (!known.includes(id))
+      fail(`コメント ${id} はありません`);
+  change(dir, (notes) => notes.map((n) => ids.includes(n.id) ? { ...n, done: true } : n));
+};
+var ignore = (dir, names) => {
+  const file = join4(dir, ".gitignore");
+  const now = read(file);
+  const more = names.filter((name) => !now.split(/\r?\n/).includes(name));
+  if (more.length)
+    appendFileSync(file, `${now && !now.endsWith(`
+`) ? `
+` : ""}${more.join(`
+`)}
+`);
+};
+
+// cli/serve.ts
+import { readdirSync as readdirSync3, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { join as join5 } from "node:path";
+var PORT = 4680;
+var LIMIT = 1e5;
+var versionOf = (dir) => readdirSync3(dir, { withFileTypes: true }).filter((d) => !d.name.startsWith(".")).map((d) => {
+  const path = join5(dir, d.name);
+  return d.isDirectory() ? versionOf(path) : `${d.name}${statSync(path).mtimeMs}`;
+}).join("|");
+var bodyOf = async (req) => {
+  let text = "";
+  req.setEncoding("utf8");
+  for await (const part of req)
+    if ((text += part).length > LIMIT)
+      throw new Error("長すぎます");
+  return JSON.parse(text);
+};
+var serve = async (dir, asked) => {
+  const port = asked === undefined ? PORT : Number(asked);
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    fail("--port は 65535 までの数で書いてください");
+  const server = createServer(async (req, res) => {
+    const send = (status, type, body) => res.writeHead(status, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" }).end(body);
+    const state = () => send(200, "application/json", JSON.stringify({ version: versionOf(dir), notes: notesOf(dir) }));
+    try {
+      const { port: own } = server.address();
+      if (![`localhost:${own}`, `127.0.0.1:${own}`].includes(req.headers.host ?? ""))
+        return send(403, "text/plain", "この端末からだけ開けます");
+      const path = (req.url ?? "/").split("?")[0];
+      if (req.method === "GET" && path === "/")
+        return send(200, "text/html", bundle(dir, versionOf(dir)));
+      if (req.method === "GET" && path === "/comments")
+        return state();
+      if (req.method === "POST" && path === "/comments") {
+        if (req.headers["content-type"] !== "application/json")
+          return send(415, "text/plain", "JSON で送ってください");
+        const note = await bodyOf(req).catch(() => {
+          return;
+        });
+        if (!isNote(note))
+          return send(400, "text/plain", "id・anchor・text が要ります");
+        if (note.text)
+          put(dir, note);
+        else
+          drop(dir, note.id);
+        return state();
+      }
+      return send(404, "text/plain", "ありません");
+    } catch (error) {
+      return send(500, "text/plain", error instanceof Error ? error.message : String(error));
+    }
+  });
+  const listen = (at) => new Promise((done, failed) => {
+    server.once("error", failed).listen(at, "127.0.0.1", () => {
+      server.off("error", failed);
+      done();
+    });
+  });
+  await listen(port).catch((error) => {
+    if (error.code !== "EADDRINUSE")
+      throw error;
+    return asked === undefined ? listen(0) : fail(`port ${port} は使われています`);
+  });
+  ignore(dir, [".comments.json"]);
+  console.log(`http://localhost:${server.address().port}/`);
+};
+
 // cli/templates.ts
 var PROJECT_JS = (title, [w, h]) => `// アプリの名前・画面の大きさ・条件
 window.APP = {
@@ -340,6 +453,11 @@ var HELP = `使い方: proto.mjs <command> [options]
                         -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
   build               1つの HTML にする
                         -o, --output <file>（既定 .build/index.html）
+  serve               手元で開く URL を出し、止めるまで動く。ファイルを直すと開いた画面も変わり、コメントは置き場に残る
+                        --port <番号>（既定 4680。使われていれば空いている所）
+  comments            まだ対応していないコメントを、id と宛先と文で出す
+                        --json
+  comments done <id>  対応済みにする（何個でも）
   brief <id>          決まった案だけの、作るのと確かめるのに要ることを1つの文にする
 
   ref は、流れの図なら strike、画面なら strike/struck、別の案の画面なら strike/struck?undo=B。
@@ -347,7 +465,7 @@ var HELP = `使い方: proto.mjs <command> [options]
 
   init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
   Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
-var { values: opt, positionals: [command, target] } = (() => {
+var { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
     return parseArgs({ allowPositionals: true, options: {
       dir: { type: "string" },
@@ -356,6 +474,7 @@ var { values: opt, positionals: [command, target] } = (() => {
       output: { type: "string", short: "o" },
       context: { type: "string", multiple: true, default: [] },
       scale: { type: "string", default: "1" },
+      port: { type: "string" },
       json: { type: "boolean" },
       help: { type: "boolean", short: "h" }
     } });
@@ -364,33 +483,30 @@ var { values: opt, positionals: [command, target] } = (() => {
     process.exit(2);
   }
 })();
-var place = () => [opt.dir ?? ".", ...opt.dir ? [] : ["design"]].map((d) => resolve(d)).find((d) => existsSync3(join4(d, "proto.js"))) ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（proto.js）がありません。先に init を実行してください`);
+var place = () => [opt.dir ?? ".", ...opt.dir ? [] : ["design"]].map((d) => resolve(d)).find((d) => existsSync3(join6(d, "proto.js"))) ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（proto.js）がありません。先に init を実行してください`);
 var save = (file, body) => {
   mkdirSync(dirname2(file), { recursive: true });
-  writeFileSync2(file, body);
+  writeFileSync3(file, body);
   console.log(file);
 };
 var man = () => {
-  const pages = join4(SKILL, "man");
-  const topics = readdirSync3(pages).map((file) => file.replace(/\.md$/, "")).sort();
+  const pages = join6(SKILL, "man");
+  const topics = readdirSync4(pages).map((file) => file.replace(/\.md$/, "")).sort();
   const topic = target ?? "index";
   if (!topics.includes(topic))
     fail(`man ${topic} はありません。あるのは ${topics.filter((t) => t !== "index").join("・")}`);
-  console.log(readFileSync2(join4(pages, `${topic}.md`), "utf8").trim());
+  console.log(readFileSync2(join6(pages, `${topic}.md`), "utf8").trim());
 };
 var init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
   const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("--size は 390x780 のように書いてください");
-  if (existsSync3(join4(dir, "proto.js")))
+  if (existsSync3(join6(dir, "proto.js")))
     fail(`${dir} はもうプロトタイプの置き場です`);
-  mkdirSync(join4(dir, "tokens"), { recursive: true });
-  writeFileSync2(join4(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", [Number(w), Number(h)]));
-  if (!existsSync3(join4(dir, "tokens/colors.css")))
-    writeFileSync2(join4(dir, "tokens/colors.css"), TOKENS_CSS);
-  if (!read(join4(dir, ".gitignore")).split(`
-`).includes(".build/"))
-    appendFileSync(join4(dir, ".gitignore"), `.build/
-`);
+  mkdirSync(join6(dir, "tokens"), { recursive: true });
+  writeFileSync3(join6(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", [Number(w), Number(h)]));
+  if (!existsSync3(join6(dir, "tokens/colors.css")))
+    writeFileSync3(join6(dir, "tokens/colors.css"), TOKENS_CSS);
+  ignore(dir, [".build/", ".comments.json"]);
   console.log(`作りました: ${dir}
 次は: add <id> --title "<機能の名前>"`);
 };
@@ -398,16 +514,29 @@ var add = () => {
   const id = target ?? "";
   if (!/^[a-z][a-z0-9-]*$/.test(id))
     fail("id は小文字の英数字とハイフンで書いてください");
-  const dir = join4(place(), "screens", id);
+  const dir = join6(place(), "screens", id);
   if (existsSync3(dir))
     fail(`${dir} はもうあります`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync2(join4(dir, "requirements.md"), REQUIREMENTS_MD);
-  writeFileSync2(join4(dir, "flow.js"), FLOW_JS(opt.title ?? id));
-  writeFileSync2(join4(dir, "screen.js"), SCREEN_JS(id));
+  writeFileSync3(join6(dir, "requirements.md"), REQUIREMENTS_MD);
+  writeFileSync3(join6(dir, "flow.js"), FLOW_JS(opt.title ?? id));
+  writeFileSync3(join6(dir, "screen.js"), SCREEN_JS(id));
   console.log(`足しました: ${dir}`);
 };
-var build = () => save(resolve(opt.output ?? join4(place(), ".build/index.html")), bundle(place()));
+var build = () => save(resolve(opt.output ?? join6(place(), ".build/index.html")), bundle(place()));
+var comments = () => {
+  if (target === "done")
+    return finish(place(), rest);
+  if (target)
+    fail(`comments ${target} はありません。使えるのは comments と comments done <id>`);
+  const left = notesOf(place()).filter((n) => !n.done);
+  if (opt.json)
+    return console.log(JSON.stringify(left, null, 2));
+  console.log(left.map((n) => `${n.id}  ${n.anchor}
+${n.text.replace(/^/gm, "  ")}`).join(`
+
+`) || "残っているコメントはありません");
+};
 var tree = () => browse(bundle(place()), async ({ kit }) => {
   const { features, ...app } = await kit("tree");
   const shown = target ? features.filter((p) => p.id === target) : features;
@@ -432,8 +561,8 @@ var brief = () => browse(bundle(place()), async ({ kit }) => {
   if (!target)
     return fail("id がありません。tree で一覧を見てください");
   const { title, choices, items, rules, flow } = await kit("brief", target);
-  const at = join4(place(), "screens", target);
-  const docs = readdirSync3(at).filter((file) => file.endsWith(".md")).sort().map((file) => read(join4(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join(`
+  const at = join6(place(), "screens", target);
+  const docs = readdirSync4(at).filter((file) => file.endsWith(".md")).sort().map((file) => read(join6(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join(`
 `).replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, `
 
 `).trim());
@@ -488,9 +617,9 @@ var render = () => browse(bundle(place()), async ({ kit, send }) => {
   await send("Emulation.setDeviceMetricsOverride", { width: Math.ceil(box.x + box.width), height: Math.ceil(box.y + box.height), deviceScaleFactor: 1, mobile: false });
   await kit("settled");
   const { data } = await send("Page.captureScreenshot", { clip: { ...box, scale }, captureBeyondViewport: true });
-  save(resolve(opt.output ?? join4(tmpdir2(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
+  save(resolve(opt.output ?? join6(tmpdir2(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
-var commands = { man, init, add, tree, brief, diagnostics, render, build };
+var commands = { man, init, add, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 var run = command === undefined ? undefined : commands[command];
 if (opt.help || !command)
   console.log(HELP);

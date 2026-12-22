@@ -11,7 +11,8 @@ const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpe
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 const script = (code: string, name: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}\n//# sourceURL=${name}</script>`;
 
-export const bundle = (dir: string) => {
+/** served は、serve で開いた時の版の印 */
+export const bundle = (dir: string, served?: string) => {
   const problems: string[] = [];
   const at = (file: string) => read(join(dir, file));
   const list = (path: string) => (existsSync(join(dir, path)) ? readdirSync(join(dir, path), { withFileTypes: true }).filter((d) => !/^[._]/.test(d.name)).sort((a, b) => (a.name < b.name ? -1 : 1)) : []);
@@ -52,7 +53,7 @@ export const bundle = (dir: string) => {
   const css = (path: string) => files(path, ".css").map(at).join("\n");
   const viewer = (file: string) => read(join(SKILL, "assets", file));
   return viewer("index.html").replace("/* viewer.css */", () => viewer("viewer.css")).replace("<!-- scripts -->", () => [
-    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};`, "proto.mjs"),
+    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};${served === undefined ? "" : ` window.protoServed = ${json(served)};`}`, "proto.mjs"),
     script(viewer("viewer.js"), "viewer.js"),
     ...["proto.js", ...files("components", ".js")].map((file) => script(at(file), file)),
     ...scripts,

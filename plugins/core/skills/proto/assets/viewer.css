@@ -217,6 +217,32 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 #file header { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 4px 0 12px; }
 #file h2 { overflow: hidden; font: 12px/1.5 ui-monospace, Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
 #file pre { padding: 4px 12px 40px; overflow: auto; font: 12.5px/1.75 ui-monospace, Menlo, monospace; tab-size: 2; scrollbar-width: none; }
+#file ui-tabs-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+#file ui-tabs-panel[hidden] { display: none; }
+
+/* ---- token の見本 */
+.samples { display: grid; align-content: start; gap: 32px; height: 100%; padding: 12px 12px 72px; overflow: auto; scrollbar-width: none; }
+.samples h3 { margin-bottom: 12px; font-size: 13px; font-weight: 650; }
+.samples ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px 16px; list-style: none; }
+.samples li { display: grid; align-content: start; gap: 1px; }
+.samples b { overflow-wrap: anywhere; font-weight: 600; }
+.samples small { display: flex; gap: 6px; color: var(--proto-quiet); font-size: 11px; }
+.samples small span { flex: none; }
+.samples code { overflow-wrap: anywhere; font: 11px/1.55 ui-monospace, Menlo, monospace; }
+.shown { display: flex; margin-bottom: 7px; }
+.shown i { display: block; }
+.color .shown { height: 72px; overflow: hidden; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--proto-line); }
+.color .shown i { position: relative; z-index: -1; flex: 1; }
+.color ul { isolation: isolate; }
+.round .shown i { width: 72px; height: 72px; border: solid var(--proto-ink); border-width: 1.5px 0 0 1.5px; background: linear-gradient(135deg, var(--proto-fill), transparent 70%); }
+.size .shown { align-items: end; gap: 6px; height: 24px; }
+.size .shown i { max-width: 100%; height: 12px; border-radius: 2px; background: var(--proto-ink); }
+.shadow .shown { gap: 20px; padding: 16px; }
+.shadow .shown i { width: 72px; height: 56px; border-radius: 12px; background: var(--proto-paper); }
+.samples :is(.text, .font) ul { grid-template-columns: minmax(0, 1fr); }
+:is(.text, .font) .shown { margin: 0; }
+:is(.text, .font) .shown span { overflow: hidden; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.face p { font-size: 34px; line-height: 1.4; overflow-wrap: anywhere; }
 #file img { max-width: 100%; max-height: 100%; place-self: center; border-radius: 12px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 
@@ -229,6 +255,9 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 .pin { position: fixed; z-index: 4; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--proto-ink); color: var(--proto-paper); font-size: 11px; font-weight: 650; box-shadow: 0 0 0 2px var(--proto-paper), 0 2px 6px rgb(0 0 0 / .2); animation: pop .3s var(--proto-spring); }
 .pin::before { content: ""; position: absolute; inset: -9px; }
 .pin[aria-expanded="true"] { outline: 2px solid var(--proto-ink); outline-offset: 4px; }
+.pin.done { background: var(--proto-faint); }
+#notebook li.done { color: var(--proto-quiet); }
+#notebook footer small { white-space: normal; }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 .card, #notebook { --proto-glass: light-dark(rgb(255 255 255 / .96), rgb(46 46 46 / .96)); position: fixed; z-index: 8; animation: pop .24s var(--proto-spring); }
 .card { display: grid; gap: 6px; width: 288px; padding: 10px; transform-origin: 0 0; }
@@ -238,7 +267,7 @@ figcaption .turn .icon { width: 16px; height: 16px; }
 .card > small { padding: 0 4px; }
 :is(.card, #notebook) footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .card footer i { flex: 1; }
-:is(.card, #notebook) footer button { min-height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 600; }
+:is(.card, #notebook) footer button { flex: none; min-height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 600; }
 :is(.card, #notebook) .solid { background: var(--proto-ink); color: var(--proto-paper); }
 .solid:disabled { opacity: .3; }
 #noted { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px 0 9px; border-radius: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }

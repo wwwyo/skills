@@ -99,6 +99,8 @@ declare global {
   interface Window {
     APP?: AppConfig;
     protoProblems?: string[];
+    /** proto serve で開いた時の、置き場の版の印 */
+    protoServed?: string;
     protoCss?: { tokens: string; shared: string };
     protoImages?: Record<string, string>;
     protoFiles?: Record<string, string | null>;

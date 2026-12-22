@@ -53,10 +53,10 @@ customElements.define("screen-strike", class extends LitElement {
   }
 
   static styles = css`
-    #empty { padding: 120px 24px; text-align: center; font-size: 20px; }
+    #empty { padding: 120px var(--side); text-align: center; font-size: var(--text-head); }
     #clear { display: block; min-height: 48px; margin: 8px 24px; padding: 0; color: var(--leaf); font-weight: 700; }
-    .back { display: block; padding: 6px 12px; border-radius: 10px; background: var(--mint); color: var(--leaf); font-size: 15px; font-weight: 700; }
-    #toast { position: absolute; inset: auto 24px 108px; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 18px; border-radius: 14px; background: var(--bar); color: #fff; opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .2s, transform .2s, visibility .2s; }
+    .back { display: block; padding: 6px 12px; border-radius: 10px; background: var(--mint); color: var(--leaf); font-size: var(--text-note); font-weight: 700; }
+    #toast { position: absolute; inset: auto 24px 108px; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 18px; border-radius: var(--round); background: var(--bar); color: #fff; opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .2s, transform .2s, visibility .2s; }
     #toast.open { opacity: 1; visibility: visible; transform: none; }
     #toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #toast button { flex: none; min-height: 44px; padding: 0 12px; color: #ffc9a8; font-weight: 700; }

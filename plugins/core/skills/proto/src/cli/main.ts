@@ -1,5 +1,5 @@
 // プロトタイプの置き場を作り、流れを確かめ、画面を撮る。Node 22 以上か Bun と、手元の Chrome か Chromium で動く
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 import { SKILL, bundle, read } from "./bundle.ts";
 import { browse } from "./chrome.ts";
 import { Refusal, fail } from "./fail.ts";
+import { finish, ignore, notesOf } from "./notes.ts";
+import { serve } from "./serve.ts";
 import { FLOW_JS, PROJECT_JS, REQUIREMENTS_MD, SCREEN_JS, TOKENS_CSS } from "./templates.ts";
 
 const HELP = `使い方: proto.mjs <command> [options]
@@ -25,6 +27,11 @@ const HELP = `使い方: proto.mjs <command> [options]
                         -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
   build               1つの HTML にする
                         -o, --output <file>（既定 .build/index.html）
+  serve               手元で開く URL を出し、止めるまで動く。ファイルを直すと開いた画面も変わり、コメントは置き場に残る
+                        --port <番号>（既定 4680。使われていれば空いている所）
+  comments            まだ対応していないコメントを、id と宛先と文で出す
+                        --json
+  comments done <id>  対応済みにする（何個でも）
   brief <id>          決まった案だけの、作るのと確かめるのに要ることを1つの文にする
 
   ref は、流れの図なら strike、画面なら strike/struck、別の案の画面なら strike/struck?undo=B。
@@ -33,11 +40,11 @@ const HELP = `使い方: proto.mjs <command> [options]
   init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
   Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
 
-const { values: opt, positionals: [command, target] } = (() => {
+const { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
     return parseArgs({ allowPositionals: true, options: {
       dir: { type: "string" }, title: { type: "string" }, size: { type: "string", default: "390x780" },
-      output: { type: "string", short: "o" }, context: { type: "string", multiple: true, default: [] }, scale: { type: "string", default: "1" },
+      output: { type: "string", short: "o" }, context: { type: "string", multiple: true, default: [] }, scale: { type: "string", default: "1" }, port: { type: "string" },
       json: { type: "boolean" }, help: { type: "boolean", short: "h" },
     } });
   } catch (error) { console.error(error instanceof Error ? error.message : error); process.exit(2); }
@@ -65,7 +72,7 @@ const init = () => {
   mkdirSync(join(dir, "tokens"), { recursive: true });
   writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", [Number(w), Number(h)]));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
-  if (!read(join(dir, ".gitignore")).split("\n").includes(".build/")) appendFileSync(join(dir, ".gitignore"), ".build/\n");
+  ignore(dir, [".build/", ".comments.json"]);
   console.log(`作りました: ${dir}\n次は: add <id> --title "<機能の名前>"`);
 };
 const add = () => {
@@ -80,6 +87,13 @@ const add = () => {
   console.log(`足しました: ${dir}`);
 };
 const build = () => save(resolve(opt.output ?? join(place(), ".build/index.html")), bundle(place()));
+const comments = () => {
+  if (target === "done") return finish(place(), rest);
+  if (target) fail(`comments ${target} はありません。使えるのは comments と comments done <id>`);
+  const left = notesOf(place()).filter((n) => !n.done);
+  if (opt.json) return console.log(JSON.stringify(left, null, 2));
+  console.log(left.map((n) => `${n.id}  ${n.anchor}\n${n.text.replace(/^/gm, "  ")}`).join("\n\n") || "残っているコメントはありません");
+};
 
 const tree = () => browse(bundle(place()), async ({ kit }) => {
   const { features, ...app } = await kit("tree");
@@ -131,7 +145,7 @@ const render = () => browse(bundle(place()), async ({ kit, send }) => {
   save(resolve(opt.output ?? join(tmpdir(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
 
-const commands: Record<string, () => void | Promise<void>> = { man, init, add, tree, brief, diagnostics, render, build };
+const commands: Record<string, () => void | Promise<void>> = { man, init, add, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 const run = command === undefined ? undefined : commands[command];
 if (opt.help || !command) console.log(HELP);
 else if (!run) { console.error(`「${command}」という command はありません\n\n${HELP}`); process.exitCode = 2; }

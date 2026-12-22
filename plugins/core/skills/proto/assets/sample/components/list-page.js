@@ -14,8 +14,8 @@ customElements.define("list-page", class extends LitElement {
 
   static styles = css`
     :host { position: relative; height: 100%; overflow: hidden; background: var(--paper); }
-    header { padding: 44px 24px 16px; }
-    h1 { font-size: 30px; line-height: 1.2; }
+    header { padding: 44px var(--side) 16px; }
+    h1 { font-size: var(--text-title); line-height: 1.2; }
     p { margin-top: 4px; color: var(--quiet); }
   `;
 });

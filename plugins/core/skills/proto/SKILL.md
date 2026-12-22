@@ -53,9 +53,21 @@ proto render strike/struck --context undo=B --context theme=dark -o …     # 1�
 
 ## 見せる
 
-`build` した `index.html` は外から何も読まないので、そのまま開ける。見る人は下の真ん中のボタンから要素を選んでコメントを書ける。書いた物は見た人のブラウザに残り、右上の一覧の「全部コピー」で宛先付きの文になるので、それを貼ってもらう。
+見る人は、下の真ん中のボタンから要素を選んでコメントを書ける。渡し方は、どこで見るかで選ぶ。
 
-Artifact を作れるなら publish してリンクを渡し、直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡すと、コメントは claude.ai のコメントになり、コピーしなくても届く。コメントの宛先（`strike/struck?undo=A&theme=dark #restore`）は、そのまま `render` に渡せる。Artifact を作れなければ、HTML の path とスクリーンショットを渡す。
+**同じ端末で見る**: `serve` を裏で動かしたままにし、出た URL を渡す。
+
+```bash
+proto serve             # URL を出し、止めるまで動く
+proto comments          # まだ対応していないコメント（id・宛先・文）
+proto comments done <id>
+```
+
+コメントを見てと言われたら `comments` で読み、宛先をそのまま `render` に渡して指された所を見てから直す。直した物から `done` にする。ファイルを直すと、開いている画面も新しくなる。答えが要るコメントや、直さないと決めた物は `done` にせず、理由を伝えて決めてもらう。
+
+**HTML を渡す**: `build` した `index.html` は外から何も読まないので、そのまま開ける。コメントは見た人のブラウザに残り、右上の一覧の「全部コピー」で宛先付きの文になるので、それを貼ってもらう。
+
+**Artifact で見せる**: Artifact を作れるなら publish してリンクを渡し、直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡すと、コメントは claude.ai のコメントになり、コピーしなくても届く。コメントの宛先（`strike/struck?undo=A&theme=dark #restore`）は、そのまま `render` に渡せる。どれも使えなければ、スクリーンショットを渡す。
 
 伝えるのは、触ってほしい流れと、決めてほしい所だけにする。
 

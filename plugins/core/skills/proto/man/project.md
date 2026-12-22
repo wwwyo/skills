@@ -28,4 +28,6 @@ window.APP = {
 :host([data-theme="dark"]) { --ground: #161616; --ink: #f2f2f2; }
 ```
 
+色・長さ・角丸・影・文字の大きさは custom property に名前を付けて書く。見る人は、ファイルの並びの `tokens/` から見本で見られ、条件で変わる値は並べて出る。文字の大きさは `--text-*`、角丸は `--round-*` か `--radius-*`、書体は `--font-*` にすると、その形の見本になる。
+
 外の font は読めない。OS にある font を書く。

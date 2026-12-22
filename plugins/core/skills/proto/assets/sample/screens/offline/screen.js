@@ -45,15 +45,15 @@ customElements.define("screen-offline", class extends LitElement {
   }
 
   static styles = css`
-    #notice { display: flex; align-items: center; gap: 12px; margin: 0 24px 12px; padding: 12px 14px; border-radius: 12px; background: var(--butter); font-size: 15px; }
+    #notice { display: flex; align-items: center; gap: 12px; margin: 0 24px 12px; padding: 12px 14px; border-radius: 12px; background: var(--butter); font-size: var(--text-note); }
     #notice button { flex: none; min-height: 44px; padding: 0 12px; font-weight: 700; color: var(--tomato); }
     .state { color: var(--quiet); }
-    #empty { padding: 120px 24px; text-align: center; color: var(--quiet); }
-    #empty b { color: var(--ink); font-size: 20px; }
+    #empty { padding: 120px var(--side); text-align: center; color: var(--quiet); }
+    #empty b { color: var(--ink); font-size: var(--text-head); }
     #add { position: absolute; right: 24px; bottom: 32px; min-width: 96px; height: 60px; border-radius: 30px; background: var(--tomato); color: #fff; font-weight: 700; font-size: 19px; transition: transform .12s; }
     #add:active { transform: scale(.94); }
     form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
     label { grid-column: 1 / -1; font-weight: 700; }
-    input { min-width: 0; height: 54px; padding: 0 16px; border-radius: 14px; background: var(--field); }
+    input { min-width: 0; height: 54px; padding: 0 16px; border-radius: var(--round); background: var(--field); }
   `;
 });

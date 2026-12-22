@@ -6,6 +6,7 @@ import { Comments } from "./comments.ts";
 import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
+import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model } from "./types.ts";
 import { icon, tool } from "./ui.ts";
 
@@ -140,7 +141,7 @@ export class ProtoApp extends LitElement {
     const { studio } = this;
     const [path = "", query = ""] = decodeURIComponent(location.hash.slice(1)).split("?");
     const [asks = "", ...rest] = path.split("/");
-    const file = path.startsWith("/") && Object.hasOwn(FILES, path.slice(1)) ? path.slice(1) : "";
+    const file = path.startsWith("/") && (Object.hasOwn(FILES, path.slice(1)) || isTokens(path.slice(1))) ? path.slice(1) : "";
     const id = studio.models.has(asks) ? asks : [...studio.models.keys()][0];
     if (!id) return;
     // ファイルを開いている間も、後ろの図とパネルはそのままにする
@@ -202,6 +203,7 @@ export class ProtoApp extends LitElement {
   override render() {
     const { commenting, folded, file, playing, wrong } = this;
     const noted = this.#notebook?.notes.length ?? 0;
+    const left = this.#notebook?.left.length ?? 0;
     return html`
       <main>
         <div id="board"></div>
@@ -219,7 +221,7 @@ export class ProtoApp extends LitElement {
       </div>
       <div id="tools" class="bar float">
         ${tool("folder", "ファイル", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
-        ${noted ? html`<button type="button" id="noted" aria-label="コメントの一覧（${noted} 件）" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${noted}</button>` : nothing}
+        ${noted ? html`<button type="button" id="noted" aria-label="コメントの一覧（残り ${left} 件）" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
       ${this.filing ? html`<aside id="files" class="float" aria-label="ファイル"><h2>ファイル</h2><div class="body">${this.#files()}</div></aside>` : nothing}
       <div id="zoom" class="bar float" role="group" aria-label="図の大きさ" ?hidden=${playing || Boolean(file)}>
@@ -269,7 +271,7 @@ export class ProtoApp extends LitElement {
     const { model } = this;
     const current = this.file || (model ? `screens/${model.id}/` : "");
     const row = ({ name, path, children }: Branch): unknown => html`<ui-tree-item value=${path}>
-      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "flow" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
+      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "flow" : isTokens(path) ? "swatch" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
       ${children ? html`<ui-tree-group>${children.map(row)}</ui-tree-group>` : nothing}
     </ui-tree-item>`;
     return html`<ui-tree aria-label="ファイル" mode="none" expand-on-press="false" .current=${current} default-expanded=${folders(tree).join(",")} @action=${(e: CustomEvent<{ value: string }>) => this.#pick(e.detail.value)}>${tree.map(row)}</ui-tree>`;
@@ -277,7 +279,7 @@ export class ProtoApp extends LitElement {
   #pick(path: string) {
     const [, id, name] = path.match(/^screens\/([^/]+)\/(.*)$/) ?? [];
     const own = id && this.studio.models.has(id) ? id : undefined;
-    if (path.endsWith("/")) { if (own && !name) { if (narrow()) this.filing = false; this.#go(own); } return; }
+    if (path.endsWith("/") && !isTokens(path)) { if (own && !name) { if (narrow()) this.filing = false; this.#go(own); } return; }
     if (own && name?.endsWith(".md")) { this.#wanted = { id: own, name }; if (narrow()) this.filing = false; this.folded = false; this.#go(own); return; }
     if (narrow()) this.filing = false;
     location.hash = `#/${path}`;
@@ -287,10 +289,19 @@ export class ProtoApp extends LitElement {
     if (location.hash === hash || (!location.hash && this.model?.id === id)) this.route();
     else location.hash = hash;
   }
+  /** フォルダなら全部の見本、ファイルなら、その見本と元の CSS */
+  #tokens(path: string) {
+    if (path.endsWith("/")) return samples(path, this.studio);
+    return html`<ui-tabs default-value="look">
+      <ui-tabs-list aria-label="見せ方"><ui-tabs-indicator></ui-tabs-indicator><ui-tabs-tab value="look"><button type="button">見本</button></ui-tabs-tab><ui-tabs-tab value="css"><button type="button">CSS</button></ui-tabs-tab></ui-tabs-list>
+      <ui-tabs-panel value="look">${samples(path, this.studio)}</ui-tabs-panel>
+      <ui-tabs-panel value="css"><pre tabindex="0">${FILES[path]}</pre></ui-tabs-panel>
+    </ui-tabs>`;
+  }
   #sheet(path: string) {
     const image = path.startsWith("images/") ? window.protoImages?.[path.slice(7)] : undefined;
     return html`<article id="file"><header>${tool("back", "流れに戻る", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
-      ${image ? html`<img src=${image} alt=${path}>` : html`<pre tabindex="0">${FILES[path]}</pre>`}</article>`;
+      ${isTokens(path) ? this.#tokens(path) : image ? html`<img src=${image} alt=${path}>` : html`<pre tabindex="0">${FILES[path]}</pre>`}</article>`;
   }
 }
 customElements.define("proto-app", ProtoApp);

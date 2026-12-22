@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -60,6 +61,32 @@ try {
   assert.match(html, /TODO が残っています/);
   assert.doesNotMatch(html, /<(script|link|img)[^>]+(src|href)="https?:/, "外から何も読まない");
   assert.notEqual((await run(work, "build")).status, 0, "置き場でない所では断る");
+
+  // serve で書いたコメントを comments で読み、対応済みにできる。ほかのサイトからは書けない
+  const server = spawn(process.execPath, [join(SKILL, "scripts/proto.mjs"), "serve", "--port", "0"], { cwd: fresh });
+  try {
+    const url = await new Promise((done, failed) => { server.stdout.setEncoding("utf8").once("data", (line) => done(line.trim())); server.once("exit", () => failed(new Error("serve が終わった"))); });
+    const send = (body, headers = { "content-type": "application/json" }) => fetch(`${url}comments`, { method: "POST", headers, body: JSON.stringify(body) });
+    const state = async () => (await fetch(`${url}comments`)).json();
+    assert.match(await (await fetch(url)).text(), /window\.protoServed = /);
+    assert.doesNotMatch(await built(fresh), /window\.protoServed = "/);
+    const { version } = await state();
+    for (const id of ["a1", "b2", "c3"]) assert.equal((await send({ id, anchor: "first/start #go", text: `${id} が小さい` })).status, 200);
+    await send({ id: "c3", anchor: "", text: "" });
+    assert.equal((await send({ id: "d4" })).status, 400);
+    assert.equal((await send({ id: "d4", anchor: "", text: "x" }, { "content-type": "text/plain" })).status, 415);
+    const status = await new Promise((done) => request(`${url}comments`, { headers: { host: "evil.example" } }, (res) => { res.resume(); done(res.statusCode); }).end());
+    assert.equal(status, 403);
+    assert.equal(await ok(fresh, "comments"), "a1  first/start #go\n  a1 が小さい\n\nb2  first/start #go\n  b2 が小さい\n");
+    await ok(fresh, "comments", "done", "a1");
+    assert.notEqual((await run(fresh, "comments", "done", "zz")).status, 0);
+    assert.deepEqual(JSON.parse(await ok(fresh, "comments", "--json")).map((n) => n.id), ["b2"]);
+    assert.equal((await state()).notes[0].done, true);
+    assert.equal((await state()).version, version, "コメントだけでは開き直さない");
+    writeFileSync(join(fresh, "tokens/more.css"), "");
+    assert.notEqual((await state()).version, version);
+    rmSync(join(fresh, "tokens/more.css"));
+  } finally { server.kill(); }
 
   // 文の中の </script> や $& で HTML が壊れない
   writeFileSync(join(fresh, "screens/first/requirements.md"), "# 変な名前 $& </script>\n\n困る\n\n- first: 押せる\n");

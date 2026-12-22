@@ -13,7 +13,7 @@ customElements.define("bottom-sheet", class extends LitElement {
     :host([open]) { visibility: visible; }
     .shade { position: absolute; inset: 0; background: rgb(43 29 22 / .45); opacity: 0; transition: opacity .24s; }
     :host([open]) .shade { opacity: 1; }
-    .sheet { position: absolute; inset: auto 0 0; padding: 24px 24px 40px; border-radius: 24px 24px 0 0; background: var(--paper); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .9, .3, 1); }
+    .sheet { position: absolute; inset: auto 0 0; padding: 24px var(--side) 40px; border-radius: var(--round-sheet) var(--round-sheet) 0 0; background: var(--paper); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .9, .3, 1); }
     :host([open]) .sheet { transform: none; }
   `;
 });
