@@ -16,7 +16,7 @@ PRDは、なぜ作るかと、利用者が何をできるようになるかを�
 ## 進め方
 
 1. 依頼と既存のStory・PRDを読み、同じ課題なら既存PRDを更新する。関連するPRDへリンクする。
-2. 判断に必要な不明点だけ確認する。十分な文脈があれば質問やヒアリングを繰り返さない。課題が曖昧なら [grill-with-docs](../../grill-with-docs/SKILL.md)、Storyを新たに整理するなら [story-format](story-format.md)、用語の整理は [Glossary の書式](../../domain-modeling/references/glossary-format.md) を使う。
+2. 判断に必要な不明点だけ確認する。十分な文脈があれば質問やヒアリングを繰り返さない。課題が曖昧なら [grilling](../../grilling/SKILL.md)、Storyを新たに整理するなら [story-format](story-format.md) を使う。
 3. 下の「内容」に沿って、必要な節だけ書く。
 4. 目的と要件の整合性、受入条件の検証可能性、howへの踏み込み、冗長さを見直す。複雑な要件や重要な変更では、親と同じ model の subagent に内容・文章の独立レビューをさせる。
 5. 必要な判断が済み、実装に進められる要件になったら状態を `ready` にする。未解決の重要な判断は未決と明記し、`draft` を保つ。
@@ -43,7 +43,7 @@ PRDは目的と要求する結果を扱う。アルゴリズム、API、具体�
 
 ## 用語・試作品・言語
 
-- 機能固有の語はPRDのGlossaryに置く。複数機能で使う実体の名詞だけ、repo root `AGENTS.md` のGlossaryにも置く。Storyはプロダクトに一つ。
+- 用語はPRDのGlossaryに置く。Storyはプロダクトに一つ。
 - 判断に使った試作品は、PRDから辿れる場所に残す（Artifactなら同じArtifactに入れる）。容量や権利のため除外したものは再現方法を書く。本番コードへの移植は行わない。
 - 英語を標準とするPJでは英語版と日本語版を書き、相互リンクと要件・状態を揃える。
 - 判断の理由は PR 本文と commit message、スコープ外はNon-Goalsへ残す。戻せる案の履歴をPRD本文に積み上げない。

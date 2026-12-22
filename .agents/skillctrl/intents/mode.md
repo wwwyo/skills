@@ -29,5 +29,5 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Feature の throughput checkpoint を毎回 4 項目で書かせない。作業が分かれるときだけ、先に走らせる段・独立した作業・共有する状態を書き、1 ファイルの変更では省く。実装の subagent への委譲は、独立して走らせられる大きさの塊があるときに限る。今のモデルは並列化と委譲の判断を必要なときに自分でするので、儀式としての n/a 行と常時の委譲は手数を増やすだけになる。読み取り専用の playbook（Investigation・Runtime forensics・Trace forensics）の checkpoint 行も持たない
 - Eval の transcript は、実行中の harness がこの workspace のために残す場所から読む。原本の `agent-transcripts/` は Cursor の system prompt が渡す path で、Claude Code では渡されない
 - UI の合意は proto に集める。画面・流れ・案を `design/screens/` に持ち、合意した画面を実装とレビューが従うものにする。token の正本は `design/tokens/*.css`、方向と理由は `design/README.md` で、repo root の design.md は持たない。proto とアプリが同じ CSS を読むので、合意した見た目と実物の値がずれない
-- 要件定義は Requirements playbook に置く。何を作るかと手触りは人が決め、コードの設計は agent が持つので、合意を要件の段階の 1 回に集める。要件・画面・流れを proto で 1 つにまとめ、オーナーが直接見る。曖昧な依頼は、案を作る前に grill-with-docs で詰める。何を作るかの判断に人の時間を使うため。状態は home repo の Issue のラベルで持ち、要件の正本は 1 か所（画面があれば proto のフォルダ、無ければ Issue）にする
+- 要件定義は Requirements playbook に置く。何を作るかと手触りは人が決め、コードの設計は agent が持つので、合意を要件の段階の 1 回に集める。要件・画面・流れを proto で 1 つにまとめ、オーナーが直接見る。曖昧な依頼は、案を作る前に grilling で詰める。何を作るかの判断に人の時間を使うため。用語は要件と並べて書くだけにし、AGENTS.md の Glossary はコードの設計で扱う。状態は home repo の Issue のラベルで持ち、要件の正本は 1 か所（画面があれば proto のフォルダ、無ければ Issue）にする
 - playbook には、Non-negotiables や他の skill の規則をその playbook だけ外す文を書かない。食い違う時は元の規則を直す。外す文があると、どちらに従うかを読む agent が毎回判断することになる
