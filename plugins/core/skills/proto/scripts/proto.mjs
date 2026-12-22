@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: b891f5b3b6c828cd744a02a6826c97f5a10fb7e369898f47e73b3fe8933d2fb8
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: e001946b5f5d06113c1e2fc26880e1765d8eea6fdb239d638ad13a47e740896a
 /*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
 The MIT License (MIT)
 
@@ -566,16 +566,20 @@ var apart = (a, b) => {
 };
 var blank = (text) => text.replace(/[^\n]/g, " ");
 var uncommented = (file, text) => file.endsWith(".css") ? text.replace(/"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|\/\*[\s\S]*?\*\//g, (part) => part.startsWith("/*") ? blank(part) : part) : [...js_tokens_default(text)].map(({ type, value }) => type.endsWith("Comment") ? blank(value) : type.includes("Template") ? value.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, blank) : value).join("");
-var defined = (text) => ({
-  names: [...text.matchAll(new RegExp(`(?<!var\\(\\s*|[\\w.#}-])(${NAME})["'\`]?\\s*[:,]|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
-  starts: [...text.matchAll(/(?<!var\(\s*|[\w.#}-])(--[\w-]*)\$\{/g)].map((m) => m[1])
-});
+var defined = (file, text) => {
+  const js = file.endsWith(".js");
+  const from = `(?<=(?:^|[{;${js ? "\"'`" : ""}]|\\}\\s)\\s*)`;
+  return {
+    names: [...text.matchAll(new RegExp(`${from}(${NAME})(?:\\s*:${js ? "|[\"'`]" : ""})|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
+    starts: js ? [...text.matchAll(new RegExp(`${from}(--[\\w-]*)\\$\\{`, "g"))].map((m) => m[1]) : []
+  };
+};
 var strays = (sources) => {
   const all = Object.entries(sources).flatMap(([file, text]) => {
     if (!text || !/\.(css|js)$/.test(file))
       return [];
     const code = uncommented(file, text);
-    return [{ file, code, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(code) }];
+    return [{ file, code, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(file, code) }];
   });
   return all.flatMap(({ file, code, home }) => {
     const near = all.filter((one) => !one.home || one.home === home);

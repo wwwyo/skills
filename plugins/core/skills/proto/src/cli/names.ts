@@ -15,18 +15,25 @@ const uncommented = (file: string, text: string) => (file.endsWith(".css")
   ? text.replace(/"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|\/\*[\s\S]*?\*\//g, (part) => (part.startsWith("/*") ? blank(part) : part))
   // css`…` と html`…` の中のコメントは、JS ではなく CSS と HTML の書き方になる
   : [...jsTokens(text)].map(({ type, value }) => (type.endsWith("Comment") ? blank(value) : type.includes("Template") ? value.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, blank) : value)).join(""));
-/** 名前を決めている所。CSS のほか、setProperty("--x", …) や styleMap({ "--x": … })、--tone-${n} の形も数える。.button--wide:hover のような、class の名前の続きは数えない */
-const defined = (text: string) => ({
-  names: [...text.matchAll(new RegExp(`(?<!var\\(\\s*|[\\w.#}-])(${NAME})["'\`]?\\s*[:,]|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]!),
-  starts: [...text.matchAll(/(?<!var\(\s*|[\w.#}-])(--[\w-]*)\$\{/g)].map((m) => m[1]!),
-});
+/**
+ * 名前を決めている所。宣言が始まる所（{ と ; の後ろか、前の } から空けた所）だけを数え、セレクターや値の中の名前は数えない。
+ * JS では、style="--x: …"・setProperty("--x", …)・--tone-${n} のように、文字の始まりにある名前も数える
+ */
+const defined = (file: string, text: string) => {
+  const js = file.endsWith(".js");
+  const from = `(?<=(?:^|[{;${js ? "\"'`" : ""}]|\\}\\s)\\s*)`;
+  return {
+    names: [...text.matchAll(new RegExp(`${from}(${NAME})(?:\\s*:${js ? "|[\"'`]" : ""})|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]!),
+    starts: js ? [...text.matchAll(new RegExp(`${from}(--[\\w-]*)\\$\\{`, "g"))].map((m) => m[1]!) : [],
+  };
+};
 
 /** どこでも決めていない変数を使っている所。tokens/ と components/ の名前はどの画面でも、screens/<id>/ の名前はその機能の中だけで使える */
 export const strays = (sources: Record<string, string | null>) => {
   const all = Object.entries(sources).flatMap(([file, text]) => {
     if (!text || !/\.(css|js)$/.test(file)) return [];
     const code = uncommented(file, text);
-    return [{ file, code, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(code) }];
+    return [{ file, code, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(file, code) }];
   });
   return all.flatMap(({ file, code, home }) => {
     const near = all.filter((one) => !one.home || one.home === home);
