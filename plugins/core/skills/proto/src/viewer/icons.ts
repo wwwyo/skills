@@ -27,8 +27,6 @@ import again from "@phosphor-icons/core/bold/arrow-counter-clockwise-bold.svg" w
 const ICONS = { play, tune, less, more, whole, panel, folder, page, css, js, md, image, check, swatch, cursor, hand, comment, flow, back, feature, next, again };
 export type IconName = keyof typeof ICONS;
 export const icon = (name: IconName) => html`<span class="icon" aria-hidden="true">${unsafeHTML(ICONS[name])}</span>`;
-/** 案の flow の目印。案の文字の右下に、flow の印を添える */
-export const lettered = (o: string) => html`<span class="icon letter"><b>${o}</b>${icon("flow")}</span>`;
 /** アプリの絵の URL。images/ の画像の名前か、絵文字から作る */
 export const faceOf = (face = "") => {
   if (face.includes(".")) return window.image(face);

@@ -8,7 +8,7 @@ import { Player, homeOf } from "./player.ts";
 import { flat, type Row, type Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
-import { faceOf, icon, type IconName, lettered } from "./icons.ts";
+import { faceOf, icon, type IconName } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
@@ -422,7 +422,7 @@ export class ProtoApp extends LitElement {
       const own = `${key.split("?")[0]}?`;
       return html`<li>${this.#folds(own, html`<div class="row ${holds(own, [row])}">${this.#fold(`Alternatives: ${no} ${as}`, html`<span class="no">${no} </span>`)}${line(key, "", as)}</div>`, html`<ul class="deep" aria-label=${as}>${options.map(({ o, title, condition, rows: inside }, nth) => {
         const [one, its] = [`${own}${nth}`, { id: model.id, condition }];
-        return html`<li>${this.#folds(one, html`<div class="row ${holds(one, inside)}">${this.#fold(`Screens: ${o}. ${title}`, lettered(o))}${line(inside[0]?.key ?? key, "", title, false, its)}</div>`, html`<ul aria-label=${title}>${this.#rows(its, inside)}</ul>`)}</li>`;
+        return html`<li>${this.#folds(one, html`<div class="row ${holds(one, inside)}">${this.#fold(`Screens: ${o}. ${title}`, html`<span class="no">${o}. </span>`)}${line(inside[0]?.key ?? key, "", title, false, its)}</div>`, html`<ul aria-label=${title}>${this.#rows(its, inside)}</ul>`)}</li>`;
       })}</ul>`)}</li>`;
     });
   }
@@ -433,7 +433,7 @@ export class ProtoApp extends LitElement {
       this.shut = e.detail.value ? this.shut.filter((one) => one !== key) : [...this.shut, key];
     }}>${row}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
-  /** 行の先頭のアイコン。押すと、その下を畳む。案では文字、案で分かれる画面では番号が、アイコンの代わりになる */
+  /** 行の先頭のアイコン。押すと、その下を畳む。案では A. が、案で分かれる画面では番号が、アイコンの代わりになる */
   #fold(label: string, name: IconName | TemplateResult) {
     return html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${label}>${typeof name === "string" ? icon(name) : name}${icon("next")}</button></ui-collapsible-trigger>`;
   }

@@ -13,8 +13,6 @@ const GAP = 80;
 const LANE = 12;
 /** 案を選ぶ枠の、中の画面からの余白 */
 const EDGE = 14;
-/** 案を選ぶ所を、図を縮めた時に伸ばす上限 */
-const MOST = 1.2;
 const SVG = "http://www.w3.org/2000/svg";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (globalThis.Node | string)[]) => {
@@ -95,6 +93,8 @@ export class Board {
   #flows: Flow[] = [];
   #noted = false;
   #waiting = 0;
+  /** 前に描いた時に選んでいた案。描き直しても、印が前の所から滑る */
+  readonly #was = new Map<string, string>();
   #view: View = {};
 
   constructor(host: HTMLElement, studio: Studio, moved: () => void, grips: () => boolean, chose: (key: string) => void) {
@@ -108,7 +108,6 @@ export class Board {
     host.style.setProperty("--k", String(this.k));
     host.style.setProperty("--gap", `${GAP}px`);
     host.style.setProperty("--edge", `${EDGE}px`);
-    host.style.setProperty("--stretch", String(MOST));
     this.camera = new Camera(host, this.#world, { min: 0.15, max: 1 / this.k }, { moved, still: () => host.inert, grips });
     host.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) this.reveal((e.composedPath()[0] as Element | undefined) ?? e.target, false); });
     // 図を動かした後の click は、画面を押したことにしない。キーボードの click は detail が 0
@@ -224,8 +223,6 @@ export class Board {
     // 描いている間は inert にして、autofocus などで画面が動かないようにする
     for (const { screen } of this.shown) screen.inert = false;
     for (const { edges } of this.#flows) for (const e of edges) this.#aim(e);
-    // 図を縮めた時に伸びる分を、見出しとの間に空けておく
-    for (const { bar } of mine) if (bar) bar.style.marginTop = `${bar.offsetHeight * (MOST - 1)}px`;
     // 案を替えて、選んでいた画面が図から無くなったら外す
     if (this.#chosen && !mine.some(({ key }) => key === this.#chosen)) this.choose("");
     this.redraw();
@@ -326,7 +323,13 @@ export class Board {
   /** 案を選ぶ所。どこで選んでも、続きの流れがその案になる */
   #picks(model: Model, choices: Choice[], n: Node) {
     const bar = el("div", { className: "choose" });
-    render(choices.map((c) => choose(c, model.condition.set[c.id], (o) => { const { chosen } = model.condition.next(c.id, o); location.hash = `#${model.id}${chosen && `?${chosen}`}`; }, n.name)), bar);
+    render(choices.map((c) => {
+      const [key, now] = [`${model.id}/${n.name}/${c.id}`, model.condition.set[c.id] ?? ""];
+      const from = this.#was.get(key) ?? now;
+      this.#was.set(key, now);
+      if (from !== now) requestAnimationFrame(() => requestAnimationFrame(() => { const tabs = bar.querySelector<HTMLElement & { value: string }>(`[data-choice$="/${c.id}"]`); if (tabs) tabs.value = now; }));
+      return choose(c, now, (o) => { const { chosen } = model.condition.next(c.id, o); location.hash = `#${model.id}${chosen && `?${chosen}`}`; }, { spot: n.name, from });
+    }), bar);
     return bar;
   }
 
@@ -451,9 +454,8 @@ export class Board {
     for (const { box, frames: inside } of new Set(frames.flatMap((f) => f.group ?? []))) {
       const [first] = inside;
       if (!first) continue;
-      // 案を選ぶ所は倍率で伸び縮みするので、動かない下の端から、一番伸びた時の高さで測る
-      const head = first.bar ?? first.cause;
-      const [top, from] = [head.getBoundingClientRect().bottom - head.offsetHeight * z * MOST, first.shot.getBoundingClientRect().left];
+      // 案を選ぶ所は面の外に置く。見出しは倍率で伸び縮みするので、動かない下の端から測る
+      const [top, from] = [Math.min(...inside.map(({ cause }) => cause.getBoundingClientRect().bottom - cause.offsetHeight * z)), first.shot.getBoundingClientRect().left];
       const boxes = inside.map((f) => f.stack.getBoundingClientRect());
       const [right, bottom] = [Math.max(...boxes.map((r) => r.right)), Math.max(...boxes.map((r) => r.bottom))];
       box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;

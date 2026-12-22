@@ -1,4 +1,5 @@
 // proto の土台。CLI が、置き場のファイルと合わせて1つの HTML にする
+import "@ui-sdk/web/segmented-control";
 import "@ui-sdk/web/collapsible";
 import "@ui-sdk/web/popover";
 import "@ui-sdk/web/radio";

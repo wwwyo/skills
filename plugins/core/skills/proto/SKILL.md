@@ -15,7 +15,7 @@ This page explains what proto is made of and what it can do. When to use it, in 
 - **One source for words, flow and screens.** A requirement, the screens that meet it and the steps between them are connected by name, so the diagram and the checks are drawn from the files and not maintained by hand
 - **Screens are real.** Each one is a working element that can be pressed and typed in, not a picture. The same element draws every state, so moving from one to the next can be tried as it would feel
 - **A screen is a state.** Loading, empty, failed and long content are screens in a flow like any other
-- **Alternatives are picked on the spot.** The flows a step could take are listed by name where it happens, and the picked one is shown there and carried through the rest of the flow. The decided one is recorded in the files
+- **Alternatives are picked on the spot.** The flows a step could take have tabs where it happens, and the picked one is shown there and carried through the rest of the flow. The decided one is recorded in the files
 - **Everything can be pointed at.** Features, screens, alternatives, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
 - **Self-contained.** Nothing outside the folder is read, and the HTML loads nothing from outside
 
