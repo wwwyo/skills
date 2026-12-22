@@ -69,7 +69,7 @@ export class Board {
   #waiting = 0;
   #view: View = {};
 
-  constructor(host: HTMLElement, studio: Studio, moved: () => void) {
+  constructor(host: HTMLElement, studio: Studio, moved: () => void, grips: () => boolean) {
     this.host = host;
     this.#studio = studio;
     this.#moved = moved;
@@ -79,7 +79,7 @@ export class Board {
     host.style.setProperty("--k", String(this.k));
     host.style.setProperty("--gap", `${GAP}px`);
     host.style.setProperty("--edge", `${EDGE}px`);
-    this.camera = new Camera(host, this.#world, { min: 0.15, max: 1 / this.k }, { moved, still: () => host.inert });
+    this.camera = new Camera(host, this.#world, { min: 0.15, max: 1 / this.k }, { moved, still: () => host.inert, grips });
     host.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) this.reveal((e.composedPath()[0] as Element | undefined) ?? e.target, false); });
     // 図を動かした後の click は、画面を押したことにしない。キーボードの click は detail が 0
     host.addEventListener("click", (e) => {
@@ -309,7 +309,7 @@ export class Board {
     if (!main) throw new Error("no condition to draw");
     // 並べて比べている時だけ、どの条件かを下に書く
     const stack = el("div", { className: "stack" });
-    render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
+    render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const title = inside?.top ? el("h3", {}, n.as) : undefined;

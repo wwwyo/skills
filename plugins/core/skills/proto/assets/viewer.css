@@ -149,7 +149,12 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
 /* ---- 流れの図 */
 #board { position: fixed; inset: 0; overflow: hidden; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; }
-#board.dragging { cursor: grabbing; }
+/* カーソルの間は、画面・見出し・説明の文字を選べる */
+body:not(.gripping, .commenting) #board :is(.device, .note, h2, h3, .name, .which) { user-select: text; -webkit-user-select: text; }
+body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: text; }
+.gripping #board { cursor: grab; }
+.gripping .shot > .device { pointer-events: none; }
+#board.dragging, #board.dragging * { cursor: grabbing; }
 .world { position: absolute; top: 0; left: 0; width: max-content; padding: 0 20px 20px; transform-origin: 0 0; }
 .flow { padding: 12px 0 44px; }
 /* 見出しは、図の倍率が変わっても読める大きさに保つ。場所は取り直さないので、並びも線も動かない。伸びた分は右と上の余白に出る */
@@ -166,13 +171,13 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
-/* 初期状態に戻すボタンと再生は、画面に乗せるか Tab で移ると、右上の角に枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
+/* 再生と、初期状態に戻すボタンは、画面に乗せるか Tab で移ると、右上の角に枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }
 .acts { position: absolute; z-index: 1; top: -12px; right: -12px; display: flex; gap: 6px; scale: min(1 / var(--z, 1), 1.6); transform-origin: calc(100% - 16px) 50%; }
 .turn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: .8; transition: opacity .16s, scale .32s var(--proto-spring); }
 :is(.turn:focus-visible, .shot[data-touched] + .acts button) { opacity: 1; scale: 1; }
 @media (hover: hover) { .face:hover .turn { opacity: 1; scale: 1; } }
-@media (hover: none) { .acts a { opacity: 1; scale: 1; } .shot:not([data-touched]) + .acts button { display: none; } }
+@media (hover: none) { .turn { opacity: 1; scale: 1; } }
 .commenting .acts { display: none; }
 .tool[data-open] { background: var(--proto-fill); }
 .hold { position: relative; display: flex; }

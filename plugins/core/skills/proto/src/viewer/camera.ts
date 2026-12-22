@@ -3,7 +3,7 @@ import type { Point } from "./types.ts";
 
 export interface Pose extends Point { z: number }
 interface Limits { min: number; max: number }
-interface Hooks { moved: () => void; still: () => boolean }
+interface Hooks { moved: () => void; still: () => boolean; /** マウスのドラッグで図を動かすか。動かさない時も、指と中ボタンでは動かせる */ grips: () => boolean }
 
 const SLOP = 4;
 // 案の枠は全体が ui-radio-group なので、data-slot の有無では見分けない
@@ -136,6 +136,7 @@ export class Camera {
     view.addEventListener("pointerdown", (e) => {
       if (this.#fingers.size === 0) this.dragged = false;
       if (e.button > 1 || this.#hooks.still() || !(e.target instanceof Element) || e.target.closest(INTERACTIVE)) return;
+      if (e.pointerType === "mouse" && e.button === 0 && !this.#hooks.grips()) return;
       // 画面の中の入力欄と、自分でドラッグを受ける要素は、画面に任せる
       if (e.defaultPrevented || e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || n.matches("input, textarea, select")))) return;
       this.stop();

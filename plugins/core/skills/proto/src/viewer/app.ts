@@ -50,7 +50,7 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
   /** 一覧で flow を畳んだ機能 */
@@ -66,6 +66,8 @@ export class ProtoApp extends LitElement {
   declare zoom: number;
   declare playing: boolean;
   declare commenting: boolean;
+  /** つかんで図を動かす道具か。コメントの間も、ドラッグでは図が動く */
+  declare gripping: boolean;
   declare commentable: boolean;
   declare wrong: string[];
   board!: Board;
@@ -83,7 +85,7 @@ export class ProtoApp extends LitElement {
     super();
     this.studio = studio;
     const { pane, shut, view } = kept();
-    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -105,7 +107,7 @@ export class ProtoApp extends LitElement {
     this.board = new Board(board, this.studio, () => {
       this.zoom = Math.round(this.board?.camera.pose.z * this.board?.k * 100) || 0;
       this.#comments?.pins();
-    });
+    }, () => this.gripping || this.commenting);
     this.#player = new Player(player, this.studio, {
       moved: () => this.#comments.pins(),
       from: (place) => this.board.frames.find((f) => f.place === place)?.shot.getBoundingClientRect(),
@@ -121,7 +123,7 @@ export class ProtoApp extends LitElement {
       screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.shown),
       model: () => this.model,
       dragged: () => !this.#player.live && this.board.camera.dragged,
-      mode: (on) => { this.commenting = on; },
+      mode: (on) => { this.commenting = on; if (on) this.gripping = false; },
       ready: () => { this.commentable = true; this.updateComplete.then(() => this.#player.layout()); },
       open: (anchor) => this.#show(anchor),
       bring: (node) => { if (node.closest("#panel") || this.#player.live) node.scrollIntoView({ block: "center" }); else this.board.reveal(node, true); },
@@ -134,6 +136,7 @@ export class ProtoApp extends LitElement {
   protected override updated(changed: PropertyValues<this>) {
     document.body.classList.toggle("folded", this.folded);
     document.body.classList.toggle("commenting", this.commenting);
+    document.body.classList.toggle("gripping", this.gripping);
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
     document.body.classList.toggle("filing", this.filing);
     if (this.playing && (changed.has("view") || changed.has("tuning"))) this.#player?.paint();
@@ -147,6 +150,7 @@ export class ProtoApp extends LitElement {
     if (e.defaultPrevented || typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "Escape") {
       if (this.commenting) this.#comments.turn(false);
+      else if (this.gripping && !this.playing) this.gripping = false;
       else if ((this.playing || this.file) && this.model) location.hash = homeOf(this.model);
       return;
     }
@@ -265,9 +269,10 @@ export class ProtoApp extends LitElement {
         ${tool("more", "Zoom in", { go: () => this.board.zoom(1.25), side: "top", hint: "+" })}
         ${tool("whole", "Fit to view", { go: () => this.board.whole(), side: "top", hint: "0" })}
       </div>
-      <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${!this.commentable || Boolean(file)}>
-        ${tool("cursor", "Select", { go: () => this.#comments.turn(false), side: "top", pressed: !commenting })}
-        ${tool("comment", "Comment", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting })}
+      <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${Boolean(file) || (playing && !this.commentable)}>
+        ${tool("cursor", "Select", { go: () => { this.gripping = false; this.#comments.turn(false); }, side: "top", pressed: !commenting && (playing || !this.gripping) })}
+        ${playing ? nothing : tool("hand", "Hand", { go: () => { this.#comments.turn(false); this.gripping = true; }, side: "top", pressed: this.gripping })}
+        ${this.commentable ? tool("comment", "Comment", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting }) : nothing}
       </div>
       ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>${wrong.length} ${wrong.length === 1 ? "problem" : "problems"}</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
   }

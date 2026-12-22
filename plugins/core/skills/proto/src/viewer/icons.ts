@@ -16,6 +16,7 @@ import image from "@phosphor-icons/core/bold/file-image-bold.svg" with { type: "
 import check from "@phosphor-icons/core/bold/check-bold.svg" with { type: "text" };
 import swatch from "@phosphor-icons/core/bold/swatches-bold.svg" with { type: "text" };
 import cursor from "@phosphor-icons/core/bold/cursor-bold.svg" with { type: "text" };
+import hand from "@phosphor-icons/core/bold/hand-bold.svg" with { type: "text" };
 import comment from "@phosphor-icons/core/bold/chat-bold.svg" with { type: "text" };
 import flow from "@phosphor-icons/core/bold/flow-arrow-bold.svg" with { type: "text" };
 import back from "@phosphor-icons/core/bold/caret-left-bold.svg" with { type: "text" };
@@ -23,6 +24,6 @@ import feature from "@phosphor-icons/core/bold/cube-bold.svg" with { type: "text
 import next from "@phosphor-icons/core/bold/caret-right-bold.svg" with { type: "text" };
 import again from "@phosphor-icons/core/bold/arrow-counter-clockwise-bold.svg" with { type: "text" };
 
-const ICONS = { play, tune, less, more, whole, panel, folder, page, css, js, md, image, check, swatch, cursor, comment, flow, back, feature, next, again };
+const ICONS = { play, tune, less, more, whole, panel, folder, page, css, js, md, image, check, swatch, cursor, hand, comment, flow, back, feature, next, again };
 export type IconName = keyof typeof ICONS;
 export const icon = (name: IconName) => html`<span class="icon" aria-hidden="true">${unsafeHTML(ICONS[name])}</span>`;
