@@ -15,7 +15,7 @@ const HELP = `使い方: proto.mjs <command> [options]
                         --title <機能の名前>
   tree [id]           文書の項目と、画面の ref を出す
                         --json
-  brief <id>          決まった案だけの、実装と評価に要ることを1つの文にする
+  brief <id>          決まった案だけの、作るのと確かめるのに要ることを1つの文にする
   diagnostics         flow に書いた操作を条件を替えながら行い、書いた state になるかなどを見る。問題があれば exit 1
   render <ref>        PNG を撮る
                         -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）

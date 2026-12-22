@@ -2,7 +2,7 @@
 
 ## 目的
 
-Elyx（デザインツール）の代わりになる道具として、proto を独立したスキルに作り直す。機能は守り、Bun・Vercel の UI SDK・Lit で作る。UI SDK のスキルを skills repo に入れて参考にする。見た目は0から、Elyx の UI を参考に、スクリーンショットを撮って目で確かめながら作る。スキルの構成は Elyx のスキルを参考にする。
+Elyx（デザインツール）の代わりになる道具として、proto を独立したスキルに作り直す。機能は守り、Bun・Vercel の UI SDK・Lit で作る。UI SDK のスキルを skills repo に入れて参考にする。見た目は0から、Elyx の UI を参考に、スクリーンショットを撮って目で確かめながら作る。スキルの構成は Elyx の plugin のスキルを参考にする。
 
 この文書は引き継ぎ用で、main に入れる前に消す。
 
@@ -13,18 +13,27 @@ Elyx（デザインツール）の代わりになる道具として、proto を�
 - 今の見本: https://claude.ai/artifact/3H8GH37j99ZtfkzDmywkdW
 - UI SDK は https://ui-sdk.dev/docs のもの（オーナーに確認済み）。GitHub は vercel-labs/ui、npm は `@ui-sdk/*`、Apache-2.0、ベータ
 - スキルの元は `packages/core/skills/ui-sdk/`（SKILL.md と references）。公式の入れ方は `npx skills@latest add vercel-labs/ui --skill ui-sdk` だが、skills repo の決まりに合わせて `skillctrl` で取り込む。12/18 公開の 0.1.0-beta.26 が最新。依存は exact pin と公開から7日待つ決まりなので、12/25 までは beta.25
-- Elyx のスキル: `elyx` plugin の `skills/elyx/SKILL.md`。構成（find・tree、Author、Render、Check と、`man` で文法を引く形）を参考にする
+- 参考にする Elyx のスキルは、`elyx` plugin（Claude Code に入っている）のスキルのこと。`skills/elyx/SKILL.md` と `skills/elyx-code/SKILL.md` の2つを、作り始める前に全部読む。Elyx のアプリの話ではない（アプリは見た目と操作の参考）
+  - `elyx`: 道具の使い方。最初に CLI の版を確かめ、find・tree で中を読み、Orient → Author → Render → Check の順に進む。文法はスキルに書かず `elyx man` で引く。場所や進め方の決まりは持たない
+  - `elyx-code`: 設計とコードの行き来。対応表と、向きごとの注意だけを持つ
 
 ## 作り分けの読み（未確認）
 
 - UI SDK には React のほかに Web Components 用の `@ui-sdk/web` がある。Lit も Web Components なので、道具の側も Lit + `@ui-sdk/web` で作れば React が要らず、HTML も軽い。まずこれを試し、足りない所があれば React 版（`@ui-sdk/react`、React 19 以上）を考える
 - CLI とビルドは Bun
 - 設計書の画面（screen.js・components）は Lit のまま
-- 「独立して成立」は、mode など他のスキルを読まなくても、このスキルだけで使えること。別 plugin のスキルにも頼らない
+
+## 独立の決まり
+
+proto は、それだけで成り立つ primitive なスキルにする。
+
+- home repo・Issue・PRD・PR・合意の進め方・実装や評価の担当は、スキルの文章にも CLI にも出さない。それは proto を使う側（playbook など）が書く
+- 他のスキルを読まなくても、このスキルだけで使える。別のスキルや plugin にも頼らない
+- 今の SKILL.md からは home repo などの話を外した。戻さない
 
 ## 守る機能
 
-- 置き場は home repo の直下の `design/`。アプリごとに分けず、`tokens/`・`components/` は全部のアプリで同じ物を使う。機能は `design/screens/<id>/` に置き、Issue を close したら消す
+- 置き場は `proto.js` のあるフォルダ1つ。どの repo のどこに置き、いつ消すかは使う側が決め、proto は知らない（上の「独立の決まり」）。中の `tokens/`・`components/` は、その置き場の全部の画面で共有する
 - 1フォルダ = 1機能 = 1ページ。`screens/<id>/` に `*.md`（名前も中身も自由、ファイル名の順にタブ）、`flow.js`、`screen.js`。共有は `tokens/`・`components/`・`images/`、設定は `proto.js`
 - 画面は Lit の要素1つ。見た目も同じファイルに書く。state はプロパティとして渡す（最初から操作をやり直さない）
 - `flow.js`: 画面ごとの state と、前の画面からの操作（click / type / wait）。案は `choices`、決まった案は `agreed`、案の中は配列で何枚でも
