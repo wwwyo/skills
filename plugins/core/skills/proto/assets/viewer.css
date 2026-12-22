@@ -217,6 +217,8 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .edge, .head { fill: none; stroke: var(--proto-faint); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 .reach { fill: none; stroke: transparent; stroke-width: calc(32px / var(--z, 1)); pointer-events: stroke; }
 .lit :is(.edge, .head) { stroke: var(--proto-ink); stroke-width: 1.5; }
+.line[data-chosen] :is(.edge, .head) { stroke: var(--proto-ring); stroke-width: calc(2px * min(1 / var(--z, 1), 3)); }
+body:not(.gripping, .commenting) .reach { cursor: pointer; }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
 .lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }

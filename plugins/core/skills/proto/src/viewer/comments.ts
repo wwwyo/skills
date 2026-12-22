@@ -17,7 +17,7 @@ interface Hooks {
   open: (anchor: string) => Promise<void>;
   bring: (node: Element) => void;
   /** 図の中の物にコメントする時は、それを選んだことにもする */
-  took: (target: Element) => void;
+  took: (target: Element, at: MouseEvent) => void;
   /** claude.ai のコメントが無い所で使う、proto が持つコメント */
   own: () => CommentsShell;
 }
@@ -119,7 +119,7 @@ export class Comments {
       e.preventDefault();
       e.stopPropagation();
       if (this.#hooks.dragged()) return;
-      if (e.target instanceof Element) this.#hooks.took(e.target);
+      if (e.target instanceof Element) this.#hooks.took(e.target, e);
       const long = new TextEncoder().encode(hit.anchor).length > LONGEST;
       const anchor = long ? `${hit.anchor.split(" ")[0]} :host` : hit.anchor;
       this.#composing = anchor;

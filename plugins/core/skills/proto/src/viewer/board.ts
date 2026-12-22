@@ -54,6 +54,22 @@ interface Group { box: HTMLElement; frames: Frame[] }
 export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; /** 案を選ぶ所 */ bar?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
 /** out は、同じ所から分かれる線の全部 */
 interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; /** 触る前の画面で測った、線の高さ */ leaves?: number; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
+/** 縮めた図では、線の当たる幅が隣の線と重なるので、一番近い線を選ぶ */
+const nearest = (edges: Edge[], { clientX, clientY }: MouseEvent) => {
+  const far = ({ path }: Edge) => {
+    const [line, to] = [path as SVGPathElement | undefined, (path as SVGPathElement | undefined)?.getScreenCTM()?.inverse()];
+    if (!line || !to) return Infinity;
+    const at = new DOMPoint(clientX, clientY).matrixTransform(to);
+    const long = line.getTotalLength();
+    let least = Infinity;
+    for (let i = 0; i <= long; i += 4) {
+      const { x, y } = line.getPointAtLength(i);
+      least = Math.min(least, Math.hypot(x - at.x, y - at.y));
+    }
+    return least;
+  };
+  return edges.map((e) => ({ e, far: far(e) })).sort((a, b) => a.far - b.far)[0]?.e;
+};
 interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[] }
 
 export class Board {
@@ -71,7 +87,9 @@ export class Board {
   #chosen = "";
   /** 選んでいる説明。画面そのものを選んでいれば空 */
   #doc = "";
-  /** 選んでいる説明が指す、画面の中の要素 */
+  /** 選んでいる矢印の、行き先の画面。どの画面にも入る矢印は1本だけなので、これで決まる */
+  #step = "";
+  /** 選んでいる説明か矢印が指す、画面の中の要素 */
   #told?: Element;
   readonly #chose: (key: string) => void;
   #flows: Flow[] = [];
@@ -99,12 +117,12 @@ export class Board {
       e.preventDefault();
       e.stopPropagation();
     }, true);
-    // 画面か見出しを押すと選び、何も無い所を押すと外す。画面の中の操作は止めない
+    // 画面・見出し・矢印を押すと選び、何も無い所を押すと外す。画面の中の操作は止めない
     host.addEventListener("click", (e) => {
       if (this.camera.dragged || grips() || !(e.target instanceof Element)) return;
       const { target } = e;
       if (target.closest(".options")) return;
-      this.take(target);
+      this.take(target, e);
     }, true);
   }
 
@@ -127,12 +145,20 @@ export class Board {
     const { x, y } = this.#start();
     this.camera.glide({ x, y: y - (top - this.#world.getBoundingClientRect().top) });
   }
-  /** 押した物を選ぶ。画面・見出し・説明のどれでもなければ外す */
-  take(target: Element) {
+  /** 押した物を選ぶ。画面・見出し・説明・矢印のどれでもなければ外す */
+  take(target: Element, at: MouseEvent) {
+    const line = target.closest(".line");
+    const edge = line && nearest(this.#flows.find(({ svg }) => svg.contains(line))?.edges ?? [], at);
+    if (edge) {
+      this.choose("");
+      this.#step = edge.to.key;
+      this.#mark();
+      return;
+    }
     const frame = target.closest(".face, .cause, .lead h3, .note") && this.frames.find(({ root }) => root.contains(target));
     this.choose(frame ? frame.key : "", false, target.closest<HTMLElement>(".note")?.dataset.name);
   }
-  /** 説明を選んだ時は、その説明と、説明している要素だけに印を付ける */
+  /** 説明を選んだ時は、その説明と、説明している要素だけに印を付ける。矢印なら、矢印と、押す要素だけ */
   #mark() {
     this.#told?.removeAttribute("data-chosen");
     this.#told = undefined;
@@ -144,12 +170,18 @@ export class Board {
       const node = elementOf(screen, this.#doc);
       if (node && node !== screen) this.#told = node;
     }
+    for (const { to, source, path } of this.#flows.flatMap(({ edges }) => edges)) {
+      const on = to.key === this.#step;
+      path?.parentElement?.toggleAttribute("data-chosen", on);
+      if (on && source) this.#told = source;
+    }
     this.#told?.setAttribute("data-chosen", "");
   }
   /** その画面か、画面に付いた説明を選ぶ。show なら、真ん中に出す */
   choose(key: string, show = false, doc = "") {
     this.#chosen = key;
     this.#doc = doc;
+    this.#step = "";
     this.#mark();
     const frame = this.frames.find((f) => f.key === key);
     if (show && frame) this.reveal(frame.shot, true);
@@ -265,21 +297,27 @@ export class Board {
     lay(spot(first), 1, 0);
     grid.style.setProperty("--gap", `${GAP + (lanes - 1) * LANE}px`);
 
+    let lit: Edge | undefined;
+    const light = (e?: Edge) => {
+      if (e === lit) return;
+      for (const [one, on] of [[lit, false], [e, true]] as const) {
+        one?.path?.parentElement?.classList.toggle("lit", on);
+        one?.source?.toggleAttribute("data-lit", on);
+      }
+      lit = e;
+    };
     for (const e of flow.edges) {
       const line = drawn("g", "line", flow.svg);
       e.path = drawn("path", "edge", line);
       e.head = drawn("path", "head", line);
       // 細い線でも乗せられるように、見えない太い線を重ねる
       e.reach = drawn("path", "reach", line);
-      const light = (on: boolean) => {
-        line.classList.toggle("lit", on);
-        e.source?.toggleAttribute("data-lit", on);
-      };
       // 矢印と、その先の画面の見出しは、同じ出来事を指す
-      for (const node of [e.reach, e.to.title ?? e.to.cause]) {
-        node.addEventListener("pointerenter", () => light(true));
-        node.addEventListener("pointerleave", () => light(false));
-      }
+      const head = e.to.title ?? e.to.cause;
+      head.addEventListener("pointerenter", () => light(e));
+      head.addEventListener("pointerleave", () => light());
+      e.reach.addEventListener("pointermove", (at) => light(nearest(flow.edges, at)));
+      e.reach.addEventListener("pointerleave", () => light());
     }
     this.#flows.push(flow);
     return el("section", { className: "flow" }, ...(heading ? [el("h2", {}, heading)] : []), grid);

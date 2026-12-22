@@ -159,7 +159,7 @@ export class ProtoApp extends LitElement {
       mode: (on) => { this.commenting = on; if (on) this.gripping = false; },
       ready: () => { this.commentable = true; this.updateComplete.then(() => this.#player.layout()); },
       open: (anchor) => this.#show(anchor),
-      took: (target) => { if (!this.#player.live && target.closest("#board")) this.board.take(target); },
+      took: (target, at) => { if (!this.#player.live && target.closest("#board")) this.board.take(target, at); },
       bring: (node) => { if (node.closest("#panel")) node.scrollIntoView({ block: "center" }); else (this.#player.live ? this.#player : this.board).reveal(node, true); },
     });
     window.addEventListener("hashchange", () => { this.route(); });
