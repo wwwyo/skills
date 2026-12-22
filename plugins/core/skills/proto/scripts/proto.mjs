@@ -1,5 +1,28 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0f090fee79de3fd190ced583b909b0f9ce5f15a5f3deafba3d89d6354bc4a9a7
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: b891f5b3b6c828cd744a02a6826c97f5a10fb7e369898f47e73b3fe8933d2fb8
+/*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
+The MIT License (MIT)
+
+Copyright (c) 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 Simon Lydell
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -103,6 +126,434 @@ var markdown = (text) => {
   return out;
 };
 
+// node_modules/js-tokens/index.js
+var HashbangComment;
+var Identifier;
+var JSXIdentifier;
+var JSXPunctuator;
+var JSXString;
+var JSXText;
+var KeywordsWithExpressionAfter;
+var KeywordsWithNoLineTerminatorAfter;
+var LineTerminatorSequence;
+var MultiLineComment;
+var Newline;
+var NumericLiteral;
+var Punctuator;
+var RegularExpressionLiteral;
+var SingleLineComment;
+var StringLiteral;
+var Template;
+var TokensNotPrecedingObjectLiteral;
+var TokensPrecedingExpression;
+var WhiteSpace;
+var jsTokens;
+RegularExpressionLiteral = /\/(?![*\/])(?:\[(?:[^\]\\\n\r\u2028\u2029]+|\\.)*\]?|[^\/[\\\n\r\u2028\u2029]+|\\.)*(\/[$_\u200C\u200D\p{ID_Continue}]*|\\)?/yu;
+Punctuator = /--|\+\+|=>|\.{3}|\??\.(?!\d)|(?:&&|\|\||\?\?|[+\-%&|^]|\*{1,2}|<{1,2}|>{1,3}|!=?|={1,2}|\/(?![\/*]))=?|[?~,:;[\](){}]/y;
+Identifier = /(\x23?)(?=[$_\p{ID_Start}\\])(?:[$_\u200C\u200D\p{ID_Continue}]+|\\u[\da-fA-F]{4}|\\u\{[\da-fA-F]+\})+/yu;
+StringLiteral = /(['"])(?:[^'"\\\n\r]+|(?!\1)['"]|\\(?:\r\n|[^]))*(\1)?/y;
+NumericLiteral = /(?:0[xX][\da-fA-F](?:_?[\da-fA-F])*|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*)n?|0n|[1-9](?:_?\d)*n|(?:(?:0(?!\d)|0\d*[89]\d*|[1-9](?:_?\d)*)(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?|0[0-7]+/y;
+Template = /[`}](?:[^`\\$]+|\\[^]|\$(?!\{))*(`|\$\{)?/y;
+WhiteSpace = /[\t\v\f\ufeff\p{Zs}]+/yu;
+LineTerminatorSequence = /\r?\n|[\r\u2028\u2029]/y;
+MultiLineComment = /\/\*(?:[^*]+|\*(?!\/))*(\*\/)?/y;
+SingleLineComment = /\/\/.*/y;
+HashbangComment = /^#!.*/;
+JSXPunctuator = /[<>.:={}]|\/(?![\/*])/y;
+JSXIdentifier = /[$_\p{ID_Start}][$_\u200C\u200D\p{ID_Continue}-]*/yu;
+JSXString = /(['"])(?:[^'"]+|(?!\1)['"])*(\1)?/y;
+JSXText = /[^<>{}]+/y;
+TokensPrecedingExpression = /^(?:[\/+-]|\.{3}|\?(?:InterpolationIn(?:JSX|Template)|NoLineTerminatorHere|NonExpressionParenEnd|UnaryIncDec))?$|[{}([,;<>=*%&|^!~?:]$/;
+TokensNotPrecedingObjectLiteral = /^(?:=>|[;\]){}]|else|\?(?:NoLineTerminatorHere|NonExpressionParenEnd))?$/;
+KeywordsWithExpressionAfter = /^(?:await|case|default|delete|do|else|in|instanceof|new|return|throw|typeof|void|yield)$/;
+KeywordsWithNoLineTerminatorAfter = /^(?:break|continue|debugger|return|throw|yield)$/;
+Newline = RegExp(LineTerminatorSequence.source);
+jsTokens = function* (input, { jsx = false } = {}) {
+  var braces, firstCodePoint, isExpression, lastIndex, lastSignificantToken, length, match, mode, nextLastIndex, nextLastSignificantToken, parenNesting, postfixIncDec, punctuator, stack;
+  ({ length } = input);
+  lastIndex = 0;
+  lastSignificantToken = "";
+  stack = [
+    { tag: "JS" }
+  ];
+  braces = [];
+  parenNesting = 0;
+  postfixIncDec = false;
+  if (match = HashbangComment.exec(input)) {
+    yield {
+      type: "HashbangComment",
+      value: match[0]
+    };
+    lastIndex = match[0].length;
+  }
+  while (lastIndex < length) {
+    mode = stack[stack.length - 1];
+    switch (mode.tag) {
+      case "JS":
+      case "JSNonExpressionParen":
+      case "InterpolationInTemplate":
+      case "InterpolationInJSX":
+        if (input[lastIndex] === "/" && (TokensPrecedingExpression.test(lastSignificantToken) || KeywordsWithExpressionAfter.test(lastSignificantToken))) {
+          RegularExpressionLiteral.lastIndex = lastIndex;
+          if (match = RegularExpressionLiteral.exec(input)) {
+            lastIndex = RegularExpressionLiteral.lastIndex;
+            lastSignificantToken = match[0];
+            postfixIncDec = true;
+            yield {
+              type: "RegularExpressionLiteral",
+              value: match[0],
+              closed: match[1] !== undefined && match[1] !== "\\"
+            };
+            continue;
+          }
+        }
+        Punctuator.lastIndex = lastIndex;
+        if (match = Punctuator.exec(input)) {
+          punctuator = match[0];
+          nextLastIndex = Punctuator.lastIndex;
+          nextLastSignificantToken = punctuator;
+          switch (punctuator) {
+            case "(":
+              if (lastSignificantToken === "?NonExpressionParenKeyword") {
+                stack.push({
+                  tag: "JSNonExpressionParen",
+                  nesting: parenNesting
+                });
+              }
+              parenNesting++;
+              postfixIncDec = false;
+              break;
+            case ")":
+              parenNesting--;
+              postfixIncDec = true;
+              if (mode.tag === "JSNonExpressionParen" && parenNesting === mode.nesting) {
+                stack.pop();
+                nextLastSignificantToken = "?NonExpressionParenEnd";
+                postfixIncDec = false;
+              }
+              break;
+            case "{":
+              Punctuator.lastIndex = 0;
+              isExpression = !TokensNotPrecedingObjectLiteral.test(lastSignificantToken) && (TokensPrecedingExpression.test(lastSignificantToken) || KeywordsWithExpressionAfter.test(lastSignificantToken));
+              braces.push(isExpression);
+              postfixIncDec = false;
+              break;
+            case "}":
+              switch (mode.tag) {
+                case "InterpolationInTemplate":
+                  if (braces.length === mode.nesting) {
+                    Template.lastIndex = lastIndex;
+                    match = Template.exec(input);
+                    lastIndex = Template.lastIndex;
+                    lastSignificantToken = match[0];
+                    if (match[1] === "${") {
+                      lastSignificantToken = "?InterpolationInTemplate";
+                      postfixIncDec = false;
+                      yield {
+                        type: "TemplateMiddle",
+                        value: match[0]
+                      };
+                    } else {
+                      stack.pop();
+                      postfixIncDec = true;
+                      yield {
+                        type: "TemplateTail",
+                        value: match[0],
+                        closed: match[1] === "`"
+                      };
+                    }
+                    continue;
+                  }
+                  break;
+                case "InterpolationInJSX":
+                  if (braces.length === mode.nesting) {
+                    stack.pop();
+                    lastIndex += 1;
+                    lastSignificantToken = "}";
+                    yield {
+                      type: "JSXPunctuator",
+                      value: "}"
+                    };
+                    continue;
+                  }
+              }
+              postfixIncDec = braces.pop();
+              nextLastSignificantToken = postfixIncDec ? "?ExpressionBraceEnd" : "}";
+              break;
+            case "]":
+              postfixIncDec = true;
+              break;
+            case "++":
+            case "--":
+              nextLastSignificantToken = postfixIncDec ? "?PostfixIncDec" : "?UnaryIncDec";
+              break;
+            case "<":
+              if (jsx && (TokensPrecedingExpression.test(lastSignificantToken) || KeywordsWithExpressionAfter.test(lastSignificantToken))) {
+                stack.push({ tag: "JSXTag" });
+                lastIndex += 1;
+                lastSignificantToken = "<";
+                yield {
+                  type: "JSXPunctuator",
+                  value: punctuator
+                };
+                continue;
+              }
+              postfixIncDec = false;
+              break;
+            default:
+              postfixIncDec = false;
+          }
+          lastIndex = nextLastIndex;
+          lastSignificantToken = nextLastSignificantToken;
+          yield {
+            type: "Punctuator",
+            value: punctuator
+          };
+          continue;
+        }
+        Identifier.lastIndex = lastIndex;
+        if (match = Identifier.exec(input)) {
+          lastIndex = Identifier.lastIndex;
+          if (lastSignificantToken === "." || lastSignificantToken === "?.") {
+            nextLastSignificantToken = "?PropertyName";
+            postfixIncDec = true;
+          } else if (lastSignificantToken === "break" || lastSignificantToken === "continue") {
+            nextLastSignificantToken = lastSignificantToken;
+            postfixIncDec = true;
+          } else {
+            nextLastSignificantToken = match[0];
+            switch (match[0]) {
+              case "for":
+              case "if":
+              case "while":
+              case "with":
+                nextLastSignificantToken = "?NonExpressionParenKeyword";
+                break;
+              case "await":
+                if (lastSignificantToken === "?NonExpressionParenKeyword") {
+                  nextLastSignificantToken = "?NonExpressionParenKeyword";
+                }
+            }
+            postfixIncDec = !KeywordsWithExpressionAfter.test(match[0]);
+          }
+          lastSignificantToken = nextLastSignificantToken;
+          yield {
+            type: match[1] === "#" ? "PrivateIdentifier" : "IdentifierName",
+            value: match[0]
+          };
+          continue;
+        }
+        StringLiteral.lastIndex = lastIndex;
+        if (match = StringLiteral.exec(input)) {
+          lastIndex = StringLiteral.lastIndex;
+          lastSignificantToken = match[0];
+          postfixIncDec = true;
+          yield {
+            type: "StringLiteral",
+            value: match[0],
+            closed: match[2] !== undefined
+          };
+          continue;
+        }
+        NumericLiteral.lastIndex = lastIndex;
+        if (match = NumericLiteral.exec(input)) {
+          lastIndex = NumericLiteral.lastIndex;
+          lastSignificantToken = match[0];
+          postfixIncDec = true;
+          yield {
+            type: "NumericLiteral",
+            value: match[0]
+          };
+          continue;
+        }
+        Template.lastIndex = lastIndex;
+        if (match = Template.exec(input)) {
+          lastIndex = Template.lastIndex;
+          lastSignificantToken = match[0];
+          if (match[1] === "${") {
+            lastSignificantToken = "?InterpolationInTemplate";
+            stack.push({
+              tag: "InterpolationInTemplate",
+              nesting: braces.length
+            });
+            postfixIncDec = false;
+            yield {
+              type: "TemplateHead",
+              value: match[0]
+            };
+          } else {
+            postfixIncDec = true;
+            yield {
+              type: "NoSubstitutionTemplate",
+              value: match[0],
+              closed: match[1] === "`"
+            };
+          }
+          continue;
+        }
+        break;
+      case "JSXTag":
+      case "JSXTagEnd":
+        JSXPunctuator.lastIndex = lastIndex;
+        if (match = JSXPunctuator.exec(input)) {
+          lastIndex = JSXPunctuator.lastIndex;
+          nextLastSignificantToken = match[0];
+          switch (match[0]) {
+            case "<":
+              stack.push({ tag: "JSXTag" });
+              break;
+            case ">":
+              stack.pop();
+              if (lastSignificantToken === "/" || mode.tag === "JSXTagEnd") {
+                nextLastSignificantToken = "?JSX";
+                postfixIncDec = true;
+              } else {
+                stack.push({ tag: "JSXChildren" });
+              }
+              break;
+            case "{":
+              stack.push({
+                tag: "InterpolationInJSX",
+                nesting: braces.length
+              });
+              nextLastSignificantToken = "?InterpolationInJSX";
+              postfixIncDec = false;
+              break;
+            case "/":
+              if (lastSignificantToken === "<") {
+                stack.pop();
+                if (stack[stack.length - 1].tag === "JSXChildren") {
+                  stack.pop();
+                }
+                stack.push({ tag: "JSXTagEnd" });
+              }
+          }
+          lastSignificantToken = nextLastSignificantToken;
+          yield {
+            type: "JSXPunctuator",
+            value: match[0]
+          };
+          continue;
+        }
+        JSXIdentifier.lastIndex = lastIndex;
+        if (match = JSXIdentifier.exec(input)) {
+          lastIndex = JSXIdentifier.lastIndex;
+          lastSignificantToken = match[0];
+          yield {
+            type: "JSXIdentifier",
+            value: match[0]
+          };
+          continue;
+        }
+        JSXString.lastIndex = lastIndex;
+        if (match = JSXString.exec(input)) {
+          lastIndex = JSXString.lastIndex;
+          lastSignificantToken = match[0];
+          yield {
+            type: "JSXString",
+            value: match[0],
+            closed: match[2] !== undefined
+          };
+          continue;
+        }
+        break;
+      case "JSXChildren":
+        JSXText.lastIndex = lastIndex;
+        if (match = JSXText.exec(input)) {
+          lastIndex = JSXText.lastIndex;
+          lastSignificantToken = match[0];
+          yield {
+            type: "JSXText",
+            value: match[0]
+          };
+          continue;
+        }
+        switch (input[lastIndex]) {
+          case "<":
+            stack.push({ tag: "JSXTag" });
+            lastIndex++;
+            lastSignificantToken = "<";
+            yield {
+              type: "JSXPunctuator",
+              value: "<"
+            };
+            continue;
+          case "{":
+            stack.push({
+              tag: "InterpolationInJSX",
+              nesting: braces.length
+            });
+            lastIndex++;
+            lastSignificantToken = "?InterpolationInJSX";
+            postfixIncDec = false;
+            yield {
+              type: "JSXPunctuator",
+              value: "{"
+            };
+            continue;
+        }
+    }
+    WhiteSpace.lastIndex = lastIndex;
+    if (match = WhiteSpace.exec(input)) {
+      lastIndex = WhiteSpace.lastIndex;
+      yield {
+        type: "WhiteSpace",
+        value: match[0]
+      };
+      continue;
+    }
+    LineTerminatorSequence.lastIndex = lastIndex;
+    if (match = LineTerminatorSequence.exec(input)) {
+      lastIndex = LineTerminatorSequence.lastIndex;
+      postfixIncDec = false;
+      if (KeywordsWithNoLineTerminatorAfter.test(lastSignificantToken)) {
+        lastSignificantToken = "?NoLineTerminatorHere";
+      }
+      yield {
+        type: "LineTerminatorSequence",
+        value: match[0]
+      };
+      continue;
+    }
+    MultiLineComment.lastIndex = lastIndex;
+    if (match = MultiLineComment.exec(input)) {
+      lastIndex = MultiLineComment.lastIndex;
+      if (Newline.test(match[0])) {
+        postfixIncDec = false;
+        if (KeywordsWithNoLineTerminatorAfter.test(lastSignificantToken)) {
+          lastSignificantToken = "?NoLineTerminatorHere";
+        }
+      }
+      yield {
+        type: "MultiLineComment",
+        value: match[0],
+        closed: match[1] !== undefined
+      };
+      continue;
+    }
+    SingleLineComment.lastIndex = lastIndex;
+    if (match = SingleLineComment.exec(input)) {
+      lastIndex = SingleLineComment.lastIndex;
+      postfixIncDec = false;
+      yield {
+        type: "SingleLineComment",
+        value: match[0]
+      };
+      continue;
+    }
+    firstCodePoint = String.fromCodePoint(input.codePointAt(lastIndex));
+    lastIndex += firstCodePoint.length;
+    lastSignificantToken = firstCodePoint;
+    postfixIncDec = false;
+    yield {
+      type: mode.tag.startsWith("JSX") ? "JSXInvalid" : "Invalid",
+      value: firstCodePoint
+    };
+  }
+  return;
+};
+var js_tokens_default = jsTokens;
+
 // cli/names.ts
 var NAME = "--[^\\s:;,(){}\"'`$]+";
 var lineOf = (text, at) => text.slice(0, at).split(`
@@ -113,18 +564,24 @@ var apart = (a, b) => {
     row = [...b].reduce((next, y, j) => [...next, Math.min(next[j] + 1, row[j + 1] + 1, row[j] + Number(x !== y))], [i + 1]);
   return row.at(-1);
 };
+var blank = (text) => text.replace(/[^\n]/g, " ");
+var uncommented = (file, text) => file.endsWith(".css") ? text.replace(/"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|\/\*[\s\S]*?\*\//g, (part) => part.startsWith("/*") ? blank(part) : part) : [...js_tokens_default(text)].map(({ type, value }) => type.endsWith("Comment") ? blank(value) : type.includes("Template") ? value.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, blank) : value).join("");
 var defined = (text) => ({
-  names: [...text.matchAll(new RegExp(`(?<!var\\(\\s*)(${NAME})["'\`]?\\s*[:,]|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
-  starts: [...text.matchAll(/(?<!var\(\s*)(--[\w-]*)\$\{/g)].map((m) => m[1])
+  names: [...text.matchAll(new RegExp(`(?<!var\\(\\s*|[\\w.#}-])(${NAME})["'\`]?\\s*[:,]|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
+  starts: [...text.matchAll(/(?<!var\(\s*|[\w.#}-])(--[\w-]*)\$\{/g)].map((m) => m[1])
 });
 var strays = (sources) => {
-  const all = Object.entries(sources).flatMap(([file, text]) => text && /\.(css|js)$/.test(file) ? [{ file, text, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(text) }] : []);
-  return all.flatMap(({ file, text, home }) => {
+  const all = Object.entries(sources).flatMap(([file, text]) => {
+    if (!text || !/\.(css|js)$/.test(file))
+      return [];
+    const code = uncommented(file, text);
+    return [{ file, code, home: file.match(/^screens\/[^/]+\//)?.[0], ...defined(code) }];
+  });
+  return all.flatMap(({ file, code, home }) => {
     const near = all.filter((one) => !one.home || one.home === home);
     const names = [...new Set(near.flatMap((one) => one.names))];
     const starts = near.flatMap((one) => one.starts);
     const told = new Set;
-    const code = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
     return [...code.matchAll(new RegExp(`var\\(\\s*(${NAME})\\s*\\)`, "g"))].flatMap((m) => {
       const name = m[1];
       if (names.includes(name) || starts.some((start) => name.startsWith(start)) || told.has(name))

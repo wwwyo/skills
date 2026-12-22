@@ -288,6 +288,20 @@ try {
         edit(dir, screen, "static styles = css`", "static styles = css`:host { --only-strike: red; }");
         assert.match((await run(dir, "diagnostics")).out, /components\/extra\.css: line 2: --only-strike is not defined$/m);
       },
+      // コメントの中と class の名前は、決めている所にも使っている所にも数えない。文字の中の /* や // は、コメントではない
+      async () => {
+        const dir = sample();
+        writeFileSync(join(dir, "components/extra.css"), '/* --ghost: red; */\n.a { color: var(--ghost); content: "/*"; top: var(--late); }\n/* var(--no) */\n.b--wide:hover { color: var(--wide); }\n');
+        writeFileSync(join(dir, "components/extra.js"), [
+          "// var(--no) --late: 1px",
+          "/* var(--no) --late: 1px */",
+          'const kinds = "image/*", from = "https://example.com"; const real = css`:host { top: var(--real); }`;',
+          "const inner = css`/* var(--no) --late: 1px */ p { left: var(--inner); }`; const page = html`<!-- var(--no) --><p class=b--${1}>don't</p>`;",
+        ].join("\n"));
+        const { out } = await run(dir, "diagnostics");
+        const found = [...out.matchAll(/^components\/(extra\.\w+): line (\d+): (--[\w-]+) is not defined/gm)].map((m) => m.slice(1).join(" "));
+        assert.deepEqual(found, ["extra.css 2 --ghost", "extra.css 2 --late", "extra.css 4 --wide", "extra.js 3 --real", "extra.js 4 --inner"]);
+      },
       // 外と通信しようとしたら知らせる
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 
