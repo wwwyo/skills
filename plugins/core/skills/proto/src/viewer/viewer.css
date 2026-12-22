@@ -88,20 +88,22 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .mark { display: grid; flex: none; align-self: stretch; place-items: center; padding: 0 8px; border-radius: 9px; color: var(--proto-quiet); }
 .mark .icon { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
 .mark .icon + .icon { opacity: 0; }
-.mark[aria-expanded="true"] .icon + .icon { transform: rotate(90deg); }
+.mark[aria-expanded="true"] .icon + .icon, .mark.end[aria-expanded="true"] .icon { transform: rotate(90deg); }
 /* 指すと、畳むための矢印に替わる。指せない画面では、いつも矢印を出す */
-.mark:focus-visible .icon:first-child { opacity: 0; }
+.mark:not(.end):focus-visible .icon:first-child { opacity: 0; }
 .mark:focus-visible .icon + .icon { opacity: 1; }
-@media (hover: hover) { .row:hover button.mark .icon:first-child { opacity: 0; } .row:hover button.mark .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
-@media (hover: none) { button.mark .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
+@media (hover: hover) { .row:hover button.mark:not(.end) .icon:first-child { opacity: 0; } .row:hover button.mark .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
+@media (hover: none) { button.mark:not(.end) .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
 .list ul ul { margin: 0 0 4px; }
 .list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
-.list .row > .go { padding-left: 0; }
-/* 案で分かれる所の下。名前を長く出せるように、字下げを詰める */
-.list li > .go + ul { margin: 0; padding-left: 14px; }
-.list li > .go + ul::before { left: 11.5px; }
+.list .row > .go { gap: 0; }
+.list .row > :not(.go) + .go { padding-left: 0; }
+.mark.end { margin-right: 2px; }
+/* 案で分かれる画面の下。名前を長く出せるように、字下げを詰める */
+.list .deep { margin: 0; padding-left: 14px; }
+.list .deep::before { left: 11.5px; }
 .list li > .go { gap: 0; }
 .list .no { flex: none; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }

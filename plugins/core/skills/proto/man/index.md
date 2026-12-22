@@ -27,7 +27,7 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 
 ## What the viewer sees
 
-- Left panel: the list of features, each with its flows under it, and each flow with its screens. Picking any of them moves the diagram there; the icon in front of a feature or a flow folds what is under it; the document button on its row opens its requirements in the panel. The width can be changed
+- Left panel: the list of features, each with its flows under it, and each flow with its screens. Picking any of them moves the diagram there; every row with something under it can be folded: with the icon in front of a feature, a flow or an alternative flow, and with the arrow at the end of a screen that holds alternatives; the document button on its row opens its requirements in the panel. The width can be changed
 - Top right: the folder button opens the files above and their contents, where `tokens/` appears as previews. The button next to it sets the conditions for every screen. Several can be checked at once, and each screen is then stacked once per combination; while using a screen, one is picked. The count at the end opens the list of comments
 - Flow: the screens joined by lines, with requirements and rules next to the elements they are about. Alternative flows are stacked on one shaded area; the A / B / C switch at its top picks which one continues to the right
 - On each screen: with Select, clicking a screen selects it and its row in the panel; clicking a text beside it selects only that text and the element it is about. The screen can be used in place and its text selected. The buttons on its top right corner, shown on hover, open it at full size and reset it to its `state`

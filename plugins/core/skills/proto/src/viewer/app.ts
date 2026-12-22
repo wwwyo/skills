@@ -410,11 +410,21 @@ export class ProtoApp extends LitElement {
       })}</ul>`);
     })}</nav>`;
   }
-  /** 画面の行。案で分かれる所は、案、その案の画面の順に下へ入れる。分かれる所と案の行は、その1枚目を選ぶ */
+  /** 画面の行。案で分かれる画面は、案の flow、その画面の順に下へ入れる。分かれる画面と案の行は、その1枚目を選ぶ */
   #rows(model: Model, rows: Row[]): unknown[] {
-    const line = (key: string, no: string, as: string, on: boolean) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button>`;
-    return rows.map(({ key, no, as, options }) => html`<li>${line(key, no, as, !options && key === this.chosen)}${options ? html`<ul aria-label=${as}>${options.map(({ o, title, rows: own }) =>
-      html`<li>${line(own[0]?.key ?? key, `${o}.`, title, false)}<ul aria-label=${title}>${this.#rows(model, own)}</ul></li>`)}</ul>` : nothing}</li>`);
+    const line = (key: string, no: string, as: string, on = false) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button>`;
+    // 畳んだ行の中の画面を選んでいる時は、その行で示す
+    const holds = (key: string, inside: Row[]) => (this.shut.includes(key) && flat(inside).some((one) => one.key === this.chosen) ? "on" : "");
+    return rows.map((row) => {
+      const { key, no, as, options } = row;
+      if (!options) return html`<li>${line(key, no, as, key === this.chosen)}</li>`;
+      // 案を替えても畳んだままにするので、案の付かない名前で覚える
+      const own = `${key.split("?")[0]}?`;
+      return html`<li>${this.#folds(own, html`<div class="row ${holds(own, [row])}">${line(key, no, as)}${this.#fold(`Alternatives: ${as}`)}</div>`, html`<ul class="deep" aria-label=${as}>${options.map(({ o, title, rows: inside }, nth) => {
+        const one = `${own}${nth}`;
+        return html`<li>${this.#folds(one, html`<div class="row ${holds(one, inside)}">${this.#fold(`Screens: ${title}`, "branch")}${line(inside[0]?.key ?? key, `${o}.`, title)}</div>`, html`<ul aria-label=${title}>${this.#rows(model, inside)}</ul>`)}</li>`;
+      })}</ul>`)}</li>`;
+    });
   }
   /** 行と、その下に畳める物 */
   #folds(key: string, row: unknown, inside: unknown) {
@@ -423,9 +433,9 @@ export class ProtoApp extends LitElement {
       this.shut = e.detail.value ? this.shut.filter((one) => one !== key) : [...this.shut, key];
     }}>${row}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
-  /** 行の先頭のアイコン。押すと、その下を畳む */
-  #fold(label: string, name: IconName) {
-    return html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${label}>${icon(name)}${icon("next")}</button></ui-collapsible-trigger>`;
+  /** 行の先頭のアイコン。押すと、その下を畳む。先頭に番号がある行では、アイコンの代わりに行の右端へ矢印を出す */
+  #fold(label: string, name?: IconName) {
+    return html`<ui-collapsible-trigger><button type="button" class="mark ${name ? "" : "end"}" aria-label=${label}>${name ? icon(name) : nothing}${icon("next")}</button></ui-collapsible-trigger>`;
   }
   /** その機能の図を出してから、見せたい所へ動かす */
   async #visit({ id, condition }: Model, to: () => void) {
