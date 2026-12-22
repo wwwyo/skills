@@ -71,7 +71,9 @@ export class Comments {
   /** 案の付いた宛先は、その案を選んでいる時だけ出す */
   standing(path: string, query = "") {
     const asked = new URLSearchParams(query);
-    return this.#hooks.screens().find((s) => s.place === path && Object.entries(s.condition.set).every(([id, o]) => [null, o].includes(asked.get(id))));
+    const fits = this.#hooks.screens().filter((s) => s.place === path && Object.entries(s.condition.set).every(([id, o]) => [null, o].includes(asked.get(id))));
+    // 条件ごとに積んである時は、書いた時の条件の画面を指す
+    return fits.find((s) => s.condition.picked.every((p) => (asked.get(p.id) ?? (p.usual ? p.key : "")) === p.key)) ?? fits[0];
   }
 
   #mode(on: boolean) {

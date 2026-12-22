@@ -7,14 +7,14 @@ import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
-import type { Doc, Model } from "./types.ts";
-import { icon, tool } from "./ui.ts";
+import type { Doc, Model, View } from "./types.ts";
+import { conditions, icon, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
 const FILES = window.protoFiles ?? {};
 // パネルの開き方。serve がファイルの変更で開き直しても、見ていた形に戻す
 const KEPT = `proto-panel:${location.pathname}`;
-const kept = (): { pane?: unknown; shut?: unknown } => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
+const kept = (): { pane?: unknown; shut?: unknown; view?: unknown } => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
 interface Branch { name: string; path: string; children?: Branch[] }
 const branchOf = (paths: string[], at = ""): Branch[] => {
   const names = [...new Set(paths.map((path) => path.slice(at.length).split("/")[0] ?? ""))];
@@ -44,11 +44,14 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
   /** 一覧で use case を畳んだ機能 */
   declare shut: string[];
+  /** 全部の画面を見る条件 */
+  declare view: View;
+  declare tuning: boolean;
   /** 右のファイルを開いているか */
   declare filing: boolean;
   declare tab: string;
@@ -64,6 +67,8 @@ export class ProtoApp extends LitElement {
   #comments!: Comments;
   #notebook?: Notebook;
   #asked = 0;
+  /** いま図に描いてある条件 */
+  #drawn = "";
   /** ファイルの並びから開いた文書。図が変わっても、そのタブを開く */
   #wanted?: { id: string; name: string };
   readonly studio: Studio;
@@ -71,8 +76,8 @@ export class ProtoApp extends LitElement {
   constructor(studio: Studio) {
     super();
     this.studio = studio;
-    const { pane, shut } = kept();
-    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
+    const { pane, shut, view } = kept();
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -99,6 +104,7 @@ export class ProtoApp extends LitElement {
       moved: () => this.#comments.pins(),
       from: (place) => this.board.frames.find((f) => f.place === place)?.shot.getBoundingClientRect(),
       commentable: () => this.commentable,
+      conditions: () => (narrow() ? this.#conditions() : nothing),
     });
     this.#comments = new Comments({
       own: () => {
@@ -106,7 +112,7 @@ export class ProtoApp extends LitElement {
         this.#notebook.addEventListener("change", () => this.requestUpdate());
         return this.#notebook;
       },
-      screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.frames),
+      screens: (): Shown[] => (this.#player.live ? [this.#player.live] : this.file ? [] : this.board.shown),
       model: () => this.model,
       dragged: () => !this.#player.live && this.board.camera.dragged,
       mode: (on) => { this.commenting = on; this.board.comment(on); },
@@ -115,7 +121,7 @@ export class ProtoApp extends LitElement {
       bring: (node) => { if (node.closest("#panel") || this.#player.live) node.scrollIntoView({ block: "center" }); else this.board.reveal(node, true); },
     });
     window.addEventListener("hashchange", () => { this.route(); });
-    window.addEventListener("resize", () => { this.#player.layout(); this.board.redraw(); });
+    window.addEventListener("resize", () => { this.requestUpdate(); this.#player.paint(); this.#player.layout(); this.board.redraw(); });
     window.addEventListener("keydown", (e) => this.#key(e));
     this.board.home();
   }
@@ -124,8 +130,9 @@ export class ProtoApp extends LitElement {
     document.body.classList.toggle("commenting", this.commenting);
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
     document.body.classList.toggle("filing", this.filing);
+    if (this.playing && (changed.has("view") || changed.has("tuning"))) this.#player?.paint();
     if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
-    if (changed.has("pane") || changed.has("shut")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
+    if (changed.has("pane") || changed.has("shut") || changed.has("view")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut, view: this.view })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
   }
 
@@ -152,27 +159,39 @@ export class ProtoApp extends LitElement {
     const id = studio.models.has(asks) ? asks : [...studio.models.keys()][0];
     if (!id) return;
     // ファイルを開いている間も、後ろの図とパネルはそのままにする
-    const model = (file && this.model) || await studio.make(id, studio.conditionOf(query, id));
-    await studio.compare(model);
+    const condition = studio.conditionOf(query, id);
+    const plays = !file && asks === id && rest.length > 0;
+    // 図の URL に条件があれば、全体の条件にする。触る画面の URL の条件は、その画面だけのもの
+    if (!plays && !file && condition.looks) {
+      const asked = new URLSearchParams(condition.looks);
+      this.view = { ...this.view, ...Object.fromEntries([...asked].map(([axis, key]) => [axis, [key]])) };
+      history.replaceState(null, "", `#${id}${condition.chosen && `?${condition.chosen}`}`);
+    }
+    const { view } = this;
+    const looks = studio.combos(view);
+    const model = (file && this.model) || await studio.make(id, studio.dressed(condition, looks[0] ?? "", id));
+    const live = plays ? await studio.make(id, condition) : undefined;
+    await Promise.all([model, ...(live && live !== model ? [live] : [])].map(studio.compare));
     if (mine !== this.#asked) return;
     this.report();
-    if (this.model !== model) {
+    if (this.model !== model || this.#drawn !== looks.join("|")) {
       const moved = this.model?.id !== id;
       this.model = model;
       document.title = `${model.F.title} | ${studio.APP.title}`;
       // 一覧を開いている間はそのまま。要件を開いている間は、図の機能の要件にする
       if (moved) this.tab = "";
-      this.board.draw(model);
+      this.#drawn = looks.join("|");
+      void this.board.draw(model, view);
       if (moved) this.board.home();
     }
     if (this.#wanted?.id === id) { this.pane = "spec"; this.tab = this.#wanted.name; }
     this.#wanted = undefined;
     this.file = file;
     // その案に無い画面なら、手前の画面から始める
-    const node = !file && asks === id && rest.length ? model.at(rest.join("/")) : undefined;
+    const node = live?.at(rest.join("/"));
     this.playing = Boolean(node);
     await this.updateComplete;
-    if (node) this.#player.play(model, node);
+    if (live && node) this.#player.play(live, node);
     else this.#player.stop();
   }
   report() { this.wrong = [...new Set(problems)]; }
@@ -200,8 +219,12 @@ export class ProtoApp extends LitElement {
       await this.route();
       await this.board.drawn();
     }
-    const at = this.#comments.standing(path, query);
-    if (at && at.condition.looks !== wanted.looks) await at.turn(studio.conditionOf([at.condition.chosen, wanted.looks].filter(Boolean).join("&"), owner));
+    if (this.#comments.standing(path, query)?.condition.looks === wanted.looks) return;
+    // 書いた時の条件を出す。図では、いま選んでいる物に足す
+    const { live } = this.#player;
+    this.view = Object.fromEntries(wanted.picked.map(({ id, key }) => [id, live ? [key] : [...studio.chosenOf(this.view, id), key]]));
+    if (live) await live.turn(studio.dressed(live.condition, wanted.looks, owner));
+    else { await this.route(); await this.board.drawn(); }
   }
 
   // ---- 見た目
@@ -225,6 +248,7 @@ export class ProtoApp extends LitElement {
         <button type="button" class="now" @click=${() => { this.folded = false; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
       </div>
       <div id="tools" class="bar float">
+        ${file || (playing && narrow()) ? nothing : this.#conditions()}
         ${tool("folder", "Files", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
         ${noted ? html`<button type="button" id="noted" aria-label="Comments (${left} open)" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
@@ -240,6 +264,25 @@ export class ProtoApp extends LitElement {
         ${tool("comment", "Comment", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting })}
       </div>
       ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>${wrong.length} ${wrong.length === 1 ? "problem" : "problems"}</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
+  }
+
+  #conditions() {
+    const { live } = this.#player ?? {};
+    return conditions(this.studio, {
+      view: live ? Object.fromEntries(live.condition.picked.map(({ id, key }) => [id, [key]])) : this.view,
+      many: !live, open: this.tuning, reopen: (open) => { this.tuning = open; }, pick: (id, key) => { void this.#look(id, key); },
+    });
+  }
+  /** 図では足し引きし、触っている間はその1つに替える。どの軸も、1つは残す */
+  async #look(id: string, key: string) {
+    const { live } = this.#player;
+    const now = this.studio.chosenOf(this.view, id);
+    const next = live ? [key] : now.includes(key) ? now.filter((one) => one !== key) : [...now, key];
+    if (!next.length) return this.requestUpdate();
+    this.view = { ...this.view, [id]: next };
+    if (live) await live.turn(live.condition.next(id, key));
+    else await this.route();
+    this.requestUpdate();
   }
 
   #panel() {

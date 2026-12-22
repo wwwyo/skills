@@ -5,21 +5,20 @@ import { callouts, el, type Shown } from "./board.ts";
 import { notesOn } from "./look.ts";
 import { device, dress, give, same, take, type Studio } from "./studio.ts";
 import type { Condition, Model, Node } from "./types.ts";
-import { conditions, option, picked, tool } from "./ui.ts";
+import { option, picked, tool } from "./ui.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const SPRING = "cubic-bezier(.22, 1, .36, 1)";
 export const homeOf = ({ id, condition: { chosen } }: Model) => `#${id}${chosen && `?${chosen}`}`;
 
-interface Live extends Shown { fit: HTMLElement; side: HTMLElement; model: Model; node: Node; path: Node[]; now: Node }
-interface Hooks { moved: () => void; from: (place: string) => DOMRect | undefined; commentable: () => boolean }
+interface Live extends Shown { turn(next: Condition): Promise<void>; fit: HTMLElement; side: HTMLElement; model: Model; node: Node; path: Node[]; now: Node }
+interface Hooks { moved: () => void; from: (place: string) => DOMRect | undefined; commentable: () => boolean; /** 狭い画面では、条件のボタンも見出しの横に出す */ conditions: () => unknown }
 
 export class Player {
   live?: Live;
   readonly host: HTMLElement;
   readonly #studio: Studio;
   readonly #hooks: Hooks;
-  #open = false;
 
   constructor(host: HTMLElement, studio: Studio, hooks: Hooks) {
     this.host = host;
@@ -43,9 +42,11 @@ export class Player {
       get place() { return studio.placeOf(this.model, here() ?? this.node); },
       query: () => studio.queryOf(live.model, here() ?? live.node, live.condition),
       turn: async (next) => {
-        Object.assign(live, { model: await studio.make(model.id, next), condition: next });
+        const turned = await studio.make(model.id, next);
+        await studio.compare(turned);
+        Object.assign(live, { model: turned, condition: next });
         dress(screen, next);
-        this.#paint();
+        this.paint();
         this.layout();
         await drawn();
       },
@@ -57,14 +58,13 @@ export class Player {
       await settle(screen);
       if (this.live !== live) return;
       const n = here();
-      if (n && n !== live.now) { live.now = n; this.#paint(); }
+      if (n && n !== live.now) { live.now = n; this.paint(); }
       this.#explain();
     };
 
     this.live = live;
-    this.#open = false;
     this.host.hidden = false;
-    this.#paint();
+    this.paint();
     this.layout();
     begin();
     if (entering) this.#grow(this.#hooks.from(live.place));
@@ -100,10 +100,10 @@ export class Player {
     setTimeout(() => this.#explain(), 400);
   }
 
-  #paint() {
+  paint() {
     const { live } = this;
     if (!live) return;
-    const { model, node, path, now, condition } = live;
+    const { model, node, path, now } = live;
     const studio = this.#studio;
     const i = path.indexOf(now);
     const [back, next] = [path[i - 1], path[i + 1]];
@@ -119,7 +119,7 @@ export class Player {
         ${tool("again", "Restart", { go: () => { const { live } = this; if (live) { this.play(model, node); } } })}
       </nav>
       <div class="stage"><figure>
-        <figcaption><span>${now.as}</span>${conditions(studio, { condition, open: this.#open, turn: (next) => { live.turn(next); }, reopen: (open) => { this.#open = open; this.#paint(); } })}</figcaption>
+        <figcaption><span>${now.as}</span>${this.#hooks.conditions()}</figcaption>
         <div class="hold">${live.side}${live.fit}${model.choices.length ? html`<div class="picks">${model.choices.map((c) => html`
           <ui-radio-group aria-label="Choices" .value=${model.condition.set[c.id]} @valuechange=${(e: Event) => { location.hash = to(live.now, model.condition.next(c.id, picked(e))); }}>${Object.keys(c.options).map((o) => option(c, o))}</ui-radio-group>`)}</div>` : nothing}</div>
       </figure></div>`, this.host);

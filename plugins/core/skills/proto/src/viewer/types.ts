@@ -24,6 +24,9 @@ export interface Choice { id: string; options: Record<string, string>; pick: str
 export interface ConditionOption { title: string; size?: [number, number] }
 export interface AppConfig { title: string; icon?: string; /** 画面の大きさ。先頭がふだん */ breakpoints?: Record<string, [width: number, height: number]>; conditions?: Record<string, Record<string, Pick<ConditionOption, "title">>> }
 
+/** 図を見る条件。軸ごとに、選んだ物を並べる */
+export type View = Record<string, string[]>;
+
 /** 画面1枚をどの姿で見るか。条件（明るさ・幅など）と、選んでいる案 */
 export interface Condition {
   W: number;

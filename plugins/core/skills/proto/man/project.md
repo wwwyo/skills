@@ -13,7 +13,7 @@ window.APP = {
 
 - `icon`: the icon of the browser tab: an emoji, or the name of an image in `images/`. Optional. `init --icon` sets it, copying an image file into `images/`
 - `breakpoints`: the screen sizes, as `[width, height]`. The names are yours; the first is the usual one, so put `pc` first for a desktop app. Match the app's own breakpoints if it has them. `init --breakpoints` sets them
-- `conditions`: ways to view each screen. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, language. For different content, such as long names or zero items, add a screen to `flow.js`
+- `conditions`: ways to view the screens, picked at the top right for all of them. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, language. For different content, such as long names or zero items, add a screen to `flow.js`
 
 There are two ways to respond to a condition.
 

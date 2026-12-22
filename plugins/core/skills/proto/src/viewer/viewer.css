@@ -159,16 +159,20 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .reach { fill: none; stroke: transparent; stroke-width: calc(32px / var(--z, 1)); pointer-events: stroke; }
 .lit :is(.edge, .head) { stroke: var(--proto-ink); stroke-width: 1.5; }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
-.lead { display: grid; align-self: end; gap: 12px; }
+.lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: calc(var(--w) * var(--k)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
 .tail { display: flex; flex: none; margin-right: -3px; }
 .turn { display: inline-flex; align-items: center; gap: 3px; min-width: 22px; height: 20px; padding: 0 3px; border-radius: 6px; font-size: 11px; }
 .turn .icon { width: 14px; height: 14px; }
-.turn:hover, .turn[data-open] { background: var(--proto-fill); }
+.turn:hover, .tool[data-open] { background: var(--proto-fill); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 44px; }
+.stack { display: grid; flex: none; align-content: start; justify-items: start; width: calc(var(--wide) * var(--k)); }
+.stack .turn { margin: 5px 0 14px -3px; color: var(--proto-quiet); }
+.stack .turn:last-child { margin-bottom: 0; }
+@media (hover: hover) { .stack .turn:hover { color: var(--proto-ink); } }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
@@ -192,15 +196,14 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .note { position: absolute; left: 0; right: 14px; padding-right: 10px; border-right: 1px solid var(--proto-faint); color: var(--proto-quiet); font-size: 12px; line-height: 1.55; text-align: end; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; }
 .note:hover { border-color: currentColor; color: var(--proto-ink); }
 
-/* ---- 画面ごとの条件 */
+/* ---- 全体の条件 */
 [data-slot="popover-content"] { --proto-glass: light-dark(rgb(255 255 255 / .94), rgb(46 46 46 / .94)); display: grid; min-width: 168px; padding: 5px; border: 0; color: var(--proto-ink); font-size: 13px; transform-origin: var(--transform-origin); transition: opacity .16s, transform .32s var(--proto-spring); }
-/* 条件。Apple のメニューと同じく、1行に1つ並べて、選んだ物に印を付ける。文の長さや数が違っても左がそろう */
+/* Apple のメニューと同じく、1行に1つ並べて、選んだ物に印を付ける。文の長さや数が違っても左がそろう */
 .menu { display: grid; }
 .menu + .menu { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--proto-line); }
 .menu label { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 14px 0 7px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
-.menu [data-slot="radio"], .menu [data-slot="radio"][data-checked] { flex: none; width: 16px; height: 16px; margin: 0; border: 0; background: none; outline: none; }
-.menu [data-slot="radio-indicator"] { display: grid; width: 16px; height: 16px; border-radius: 0; background: none; }
-.menu [data-slot="radio"]:not([data-checked]) [data-slot="radio-indicator"] { visibility: hidden; }
+.menu input { position: absolute; opacity: 0; pointer-events: none; }
+.menu input:not(:checked) + .icon { visibility: hidden; }
 .menu label:has(:focus-visible) { background: var(--proto-hover); }
 @media (hover: hover) { .menu label:hover { background: var(--proto-hover); } }
 [data-slot="popover-content"]:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(.92); }
@@ -215,8 +218,6 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .stage figure { display: grid; flex: none; }
 .stage .hold { align-items: flex-start; }
 figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-left: 208px; padding-bottom: 8px; font-weight: 600; }
-figcaption .turn { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; font-size: 12px; font-weight: 400; }
-figcaption .turn .icon { width: 16px; height: 16px; }
 .fit { position: relative; flex: none; overflow: hidden; border-radius: 26px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14)), 0 2px 6px rgb(0 0 0 / .05), 0 24px 60px rgb(0 0 0 / .14); }
 .fit > .device { transform-origin: 0 0; }
 .stage .note { font-size: 13px; }

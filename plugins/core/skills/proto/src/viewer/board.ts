@@ -1,11 +1,11 @@
 // 流れの図。1つの流れを左から右へ、枝分かれを上下に置き、押す所から次の画面へ、交差しないように線を引く
-import { html, render } from "lit";
+import { html, nothing, render } from "lit";
 import { settle } from "./author.ts";
 import { Camera } from "./camera.ts";
 import { nameOf, notesOn, type Note } from "./look.ts";
-import { device, dress, give, type Studio } from "./studio.ts";
-import type { Choice, Condition, Model, Node, Screen, Step } from "./types.ts";
-import { conditions, icon, option, picked } from "./ui.ts";
+import { device, give, type Studio } from "./studio.ts";
+import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
+import { icon, option, picked } from "./ui.ts";
 
 const GAP = 80;
 /** 同じ画面から上下へ分かれる線どうしの間 */
@@ -45,15 +45,17 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 };
 
 /** コメントを付けられる、いま見えている画面 */
-export interface Shown { screen: Screen; place: string; condition: Condition; query(): string; turn(next: Condition): Promise<void> }
+export interface Shown { screen: Screen; place: string; condition: Condition; query(): string }
 interface Group { box: HTMLElement; frames: Frame[] }
-export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group }
+export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group }
 /** out は、同じ所から分かれる線の全部 */
 interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
-interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[]; again: (() => Promise<void>)[] }
+interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[] }
 
 export class Board {
   frames: Frame[] = [];
+  /** 条件ごとに積んだ物も含めた、全部の画面 */
+  shown: Shown[] = [];
   readonly camera: Camera;
   /** 実寸を1とした、図の中の画面の大きさ */
   readonly k: number;
@@ -65,8 +67,7 @@ export class Board {
   #noted = false;
   #waiting = 0;
   #commenting = false;
-  // 画面ごとに替えた条件。別の機能を見て戻っても、案を替えても残す
-  readonly #turned = new Map<string, string>();
+  #view: View = {};
 
   constructor(host: HTMLElement, studio: Studio, moved: () => void) {
     this.host = host;
@@ -122,25 +123,23 @@ export class Board {
   }
   comment(on: boolean) {
     this.#commenting = on;
-    for (const { screen } of this.frames) screen.inert = !on;
+    for (const { screen } of this.shown) screen.inert = !on;
   }
 
-  async draw(model: Model) {
+  async draw(model: Model, view: View) {
+    this.#view = view;
     this.#flows = [];
     this.frames = [];
+    this.shown = [];
     this.#noted = false;
     const held = document.activeElement?.closest("ui-radio-group")?.getAttribute("data-choice");
     this.#world.replaceChildren(...model.flows.map(({ title, first }) => this.#flow(model, first, title)));
     // 案を替えて描き直しても、押したラジオにいたままにする
     if (held) requestAnimationFrame(() => this.#world.querySelector<HTMLElement>(`[data-choice="${held}"] [data-slot="radio"][data-checked]`)?.focus({ preventScroll: true }));
     const mine = this.frames;
-    for (const { screen, node } of mine) give(screen, node.state);
-    await Promise.all(mine.map(({ screen }) => settle(screen)));
+    await Promise.all(this.shown.map(({ screen }) => settle(screen)));
     if (mine !== this.frames) return;
-    for (const { edges, again } of this.#flows) {
-      for (const e of edges) this.#aim(e);
-      for (const run of again) await run();
-    }
+    for (const { edges } of this.#flows) for (const e of edges) this.#aim(e);
     this.redraw();
   }
   /** 要件と線を置き直す。測ってから書くので、次の描画の時にまとめて行う */
@@ -163,7 +162,7 @@ export class Board {
 
   #flow(model: Model, first: Node, heading?: string) {
     const grid = el("div", { className: "grid" });
-    const flow: Flow = { grid, svg: drawn("svg", "edges", grid), edges: [], frames: [], again: [] };
+    const flow: Flow = { grid, svg: drawn("svg", "edges", grid), edges: [], frames: [] };
     flow.svg.setAttribute("aria-hidden", "true");
     const placed = new Map<Node | string, Frame>();
     const link = (from: Frame | undefined, to: Frame | undefined, step: Step, out: Edge[] = []) => {
@@ -250,7 +249,7 @@ export class Board {
     group.dataset.choice = `${name}/${c.id}`;
     group.setAttribute("aria-label", label);
     group.setAttribute("default-value", model.condition.set[c.id] ?? "");
-    group.addEventListener("valuechange", (e) => { location.hash = `#${model.id}${model.condition.next(c.id, picked(e)).query}`; });
+    group.addEventListener("valuechange", (e) => { const { chosen } = model.condition.next(c.id, picked(e)); location.hash = `#${model.id}${chosen && `?${chosen}`}`; });
     grid.append(group);
     return group;
   }
@@ -259,45 +258,34 @@ export class Board {
     const studio = this.#studio;
     const own = inside?.own ?? model;
     const place = studio.placeOf(model, n);
-    const key = inside ? `${place}?${inside.c.id}=${inside.o}` : place;
-    const kept = this.#turned.get(key);
-    const mine = kept === undefined ? own.condition : studio.conditionOf([own.condition.chosen, kept].filter(Boolean).join("&"), model.id);
-
-    const screen = device(model.id, own.condition);
-    screen.inert = !this.#commenting;
-    const shot = el("div", { className: "shot" }, screen);
-    shot.setAttribute("role", "img");
-    shot.setAttribute("aria-label", n.as);
+    const { axes, chosenOf, combos, dressed } = studio;
+    const several = axes.filter(({ id }) => chosenOf(this.#view, id).length > 1).map(({ id }) => id);
+    const all = combos(this.#view).map((look) => {
+      const condition = dressed(own.condition, look, model.id);
+      const screen = device(model.id, condition);
+      screen.inert = !this.#commenting;
+      give(screen, n.state);
+      const shot = el("div", { className: "shot" }, screen);
+      const title = condition.picked.filter(({ id }) => several.includes(id)).map((p) => p.title).join(", ");
+      shot.setAttribute("role", "img");
+      shot.setAttribute("aria-label", [n.as, title].filter(Boolean).join(", "));
+      shot.style.cssText = `--w:${condition.W}px;--h:${condition.H}px`;
+      return { shot, title, shown: { screen, place, condition, query: () => studio.queryOf(model, n, condition) } };
+    });
+    const [main] = all;
+    if (!main) throw new Error("no condition to draw");
+    // 並べて比べている時だけ、どの条件かを下に書く。押すと、その条件で触れる
+    const stack = el("div", { className: "stack" });
+    render(all.map(({ shot, title, shown }) => html`${shot}${title ? html`<a class="turn" href="#${place}${shown.condition.query}" aria-label="Play from here: ${n.as}, ${title}">${title}${icon("play")}</a>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const title = inside?.top ? el("h3", {}, n.as) : undefined;
-    const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, shot));
-    let open = false;
-    const paint = () => {
-      const { W, H } = frame.condition;
-      root.style.setProperty("--w", `${W}px`);
-      root.style.setProperty("--h", `${H}px`);
-      render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>
-        <div class="tail"><a class="turn" href="#${place}${frame.condition.query}" aria-label="Play from here: ${n.as}" title="Play from here">${icon("play")}</a>${conditions(studio, {
-          condition: frame.condition, open, turn: (next) => { frame.turn(next); }, reopen: (now) => { open = now; paint(); },
-        })}</div>`, cause);
-    };
-    const turn = async (next: Condition) => {
-      const other = (await studio.make(model.id, next)).nodes.get(n.id);
-      if (!other) return;
-      this.#turned.set(key, next.looks);
-      frame.condition = next;
-      dress(screen, next);
-      give(screen, other.state);
-      await settle(screen);
-      paint();
-      for (const e of flow.edges) if (e.from === frame) this.#aim(e);
-      this.#noted = false;
-      this.redraw();
-    };
-    const frame: Frame = { root, node: n, model, screen, place, shot, side, cause, title, column, group: inside?.group, condition: own.condition, query: () => studio.queryOf(model, n, frame.condition), turn };
-    paint();
-    if (mine !== own.condition) flow.again.push(() => turn(mine));
+    const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
+    root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
+    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>
+      ${several.length ? nothing : html`<div class="tail"><a class="turn" href="#${place}${main.shown.condition.query}" aria-label="Play from here: ${n.as}" title="Play from here">${icon("play")}</a></div>`}`, cause);
+    const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group };
+    this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
     root.style.gridRow = `${row * 2 - 1} / span 2`;
     flow.frames.push(frame);
@@ -350,7 +338,7 @@ export class Board {
       const [first] = inside;
       if (!first) continue;
       const [top, from] = [first.cause.getBoundingClientRect().top, first.shot.getBoundingClientRect().left];
-      const boxes = inside.map((f) => f.shot.getBoundingClientRect());
+      const boxes = inside.map((f) => f.stack.getBoundingClientRect());
       const [right, bottom] = [Math.max(...boxes.map((r) => r.right)), Math.max(...boxes.map((r) => r.bottom))];
       box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;
     }

@@ -27,9 +27,9 @@ Nothing outside the folder is read, and the HTML it builds loads nothing from ou
 ## What the viewer sees
 
 - Left panel: the list of features, each with its use cases under it. Picking either moves the diagram there; the icon in front of a feature folds its use cases; the document button on its row opens its requirements in the panel. The width can be changed
-- Top right: the folder button opens the files above and their contents, where `tokens/` appears as previews. The count next to it opens the list of comments
+- Top right: the first button sets the conditions for every screen. Several can be checked at once, and each screen is then stacked once per combination; while using a screen, one is picked. The folder button opens the files above and their contents, where `tokens/` appears as previews. The count next to it opens the list of comments
 - Flow: the screens joined by lines, with requirements and rules next to the elements they are about. Choices are stacked in one frame; the radio button picks which one continues to the right
-- Next to a screen's heading: the play button opens the screen to use it, and the button beside it changes the conditions of that screen alone
+- Next to a screen's heading: the play button opens the screen to use it
 
 ## topics
 

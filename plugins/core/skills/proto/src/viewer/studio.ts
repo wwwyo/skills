@@ -2,7 +2,7 @@
 import { LitElement } from "lit";
 import { features, problems, settle, still } from "./author.ts";
 import { PRESSABLE, itemsOf, linesOf, lookOf, seen } from "./look.ts";
-import type { AppConfig, Choice, Condition, ConditionOption, Feature, Look, Model, Node, Screen, State, Step, Told } from "./types.ts";
+import type { AppConfig, Choice, Condition, ConditionOption, Feature, Look, Model, Node, Screen, State, Step, Told, View } from "./types.ts";
 
 export const ACTIONS = ["click", "type", "wait"] as const;
 export const acts = (step: Step) => ACTIONS.some((name) => name in step);
@@ -126,6 +126,16 @@ export const createStudio = (APP: AppConfig) => {
     };
   };
 
+  const chosenOf = (view: View, id: string) => {
+    const keys = Object.keys(axes.find((axis) => axis.id === id)?.options ?? {});
+    const kept = keys.filter((key) => view[id]?.includes(key));
+    return kept.length ? kept : keys.slice(0, 1);
+  };
+  /** 選んだ条件の組み合わせを、並べる順に全部 */
+  const combos = (view: View) => axes.reduce<string[][]>((all, { id }) => all.flatMap((pairs) => chosenOf(view, id).map((key) => [...pairs, `${id}=${key}`])), [[]]).map((pairs) => pairs.join("&"));
+  /** 案はそのままで、条件だけを替える */
+  const dressed = ({ chosen }: Condition, look: string, id: string) => conditionOf([chosen, look].filter(Boolean).join("&"), id);
+
   const looker = (F: Feature, condition: Condition) => async (state: State): Promise<Look> => {
     const screen = device(F.id, condition);
     const holder = document.createElement("div");
@@ -213,5 +223,5 @@ export const createStudio = (APP: AppConfig) => {
     const pairs = [...(model.splits.get(n.name) ?? []).map((c) => `${c.id}=${set[c.id]}`), ...(looks ? [looks] : [])];
     return pairs.length ? `?${pairs.join("&")}` : "";
   };
-  return { APP, axes, models, conditionOf, make, compare, others, load, placeOf, queryOf };
+  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf };
 };
