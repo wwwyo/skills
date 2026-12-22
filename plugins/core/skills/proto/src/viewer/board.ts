@@ -11,8 +11,6 @@ import { choose, tip } from "./ui.ts";
 const GAP = 80;
 /** 同じ画面から上下へ分かれる線どうしの間 */
 const LANE = 12;
-/** 案を選ぶ枠の、中の画面からの余白 */
-const EDGE = 14;
 const SVG = "http://www.w3.org/2000/svg";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (globalThis.Node | string)[]) => {
@@ -48,8 +46,7 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 
 /** コメントを付けられる、いま見えている画面 */
 export interface Shown { screen: Screen; place: string; condition: Condition; query(): string }
-interface Group { box: HTMLElement; frames: Frame[] }
-export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; /** 案を選ぶ所 */ bar?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
+export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; /** 案を選ぶ所 */ bar?: HTMLElement; column: number; notes: { note: Note; name: string }[] }
 /** out は、同じ所から分かれる線の全部 */
 interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; /** 触る前の画面で測った、線の高さ */ leaves?: number; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
 /** 縮めた図では、線の当たる幅が隣の線と重なるので、一番近い線を選ぶ */
@@ -107,7 +104,6 @@ export class Board {
     this.k = Math.min(320, W * 0.4513) / W;
     host.style.setProperty("--k", String(this.k));
     host.style.setProperty("--gap", `${GAP}px`);
-    host.style.setProperty("--edge", `${EDGE}px`);
     this.camera = new Camera(host, this.#world, { min: 0.15, max: 1 / this.k }, { moved, still: () => host.inert, grips });
     host.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) this.reveal((e.composedPath()[0] as Element | undefined) ?? e.target, false); });
     // 図を動かした後の click は、画面を押したことにしない。キーボードの click は detail が 0
@@ -256,34 +252,20 @@ export class Board {
       out.push(edge);
       flow.edges.push(edge);
     };
-    /** 1か所に置く物。1枚の画面か、選んでいる案の画面をまとめた枠 */
-    interface Spot { n: Node; inside: Node[]; picks: Choice[]; next: Spot[] }
-
-    const spot = (n: Node): Spot => {
-      const picks = [...new Set(stackOf(model, n).map(({ c }) => c))];
-      const inside = picks.length ? [...model.nodes.values()].filter((x) => x.name === n.name) : [n];
-      return { n, inside, picks, next: nextOf(inside).map(spot) };
-    };
-    const reach = ({ inside: { length }, next }: Spot, at: number): number => Math.max(at + length - 1, ...next.map((s) => reach(s, at + length)));
+    interface Spot { n: Node; next: Spot[] }
+    const spot = (n: Node): Spot => ({ n, next: nextOf([n]).map(spot) });
+    const reach = ({ next }: Spot, at: number): number => Math.max(at, ...next.map((s) => reach(s, at + 1)));
 
     // 上の続きを、その先まで全部置いてから、次の続きをその下に置く。使う列のどこにも、先に置いた物が下に残らない段まで
     // 下げるので、線が交差しない。列ごとに見るので、短い枝の下は空けずに詰まる
     const deepest: number[] = [];
-    const lay = ({ inside, picks, next }: Spot, row: number, at: number) => {
-      const wide = inside.length;
-      for (let i = at; i < at + wide; i += 1) deepest[i] = Math.max(deepest[i] ?? 0, row);
-      const group: Group | undefined = picks.length ? { box: grid.appendChild(el("div", { className: "group" })), frames: [] } : undefined;
-      for (const [i, x] of inside.entries()) {
-        const frame = this.#frame(flow, model, x, row, at + i, group && { group, picks: i ? [] : picks });
-        group?.frames.push(frame);
-        placed.set(x, frame);
-        const before = inside[i - 1];
-        if (before) link(placed.get(before), frame, x.step);
-      }
+    const lay = ({ n, next }: Spot, row: number, at: number) => {
+      deepest[at] = Math.max(deepest[at] ?? 0, row);
+      placed.set(n, this.#frame(flow, model, n, row, at));
 
       const out: Edge[] = [];
       for (const [i, s] of next.entries()) {
-        const column = at + wide;
+        const column = at + 1;
         lay(s, i ? Math.max(...Array.from({ length: reach(s, column) - column + 1 }, (_, c) => deepest[column + c] ?? 0)) + 1 : row, column);
         if (s.n.parent) link(placed.get(s.n.parent), placed.get(s.n), s.n.step, out);
       }
@@ -333,7 +315,7 @@ export class Board {
     return bar;
   }
 
-  #frame(flow: Flow, model: Model, n: Node, row: number, column: number, inside?: { group: Group; picks: Choice[] }): Frame {
+  #frame(flow: Flow, model: Model, n: Node, row: number, column: number): Frame {
     const studio = this.#studio;
     const place = studio.placeOf(model, n);
     const { axes, chosenOf, combos, dressed } = studio;
@@ -389,13 +371,14 @@ export class Board {
     render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts">${tip(html`<a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}">${icon("play")}</a>`, "Play from here", "top")}${tip(html`<button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" @click=${reset}>${icon("again")}</button>`, "Reset", "top")}</div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
-    const title = inside?.picks.length ? el("h3", {}, el("span", { className: "no" }, `${n.group}. `), n.as) : undefined;
-    const bar = inside?.picks.length ? this.#picks(model, inside.picks, n) : undefined;
-    const root = el("div", { className: inside ? "node inside" : "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), ...(bar ? [bar] : []), cause), el("div", { className: "hold" }, side, stack));
+    const picks = [...new Set(stackOf(model, n).map(({ c }) => c))];
+    const title = picks.length ? el("h3", {}, el("span", { className: "no" }, `${n.group}. `), n.as) : undefined;
+    const bar = picks.length ? this.#picks(model, picks, n) : undefined;
+    const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), ...(bar ? [bar] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
     render(html`<div class="name"><span class="no">${studio.noOf(model, n)} </span>${n.as}</div>`, cause);
     const key = studio.keyOf(model, n);
-    const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, bar, column, group: inside?.group, notes: [] };
+    const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, bar, column, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
     root.style.gridRow = `${row * 2 - 1} / span 2`;
@@ -451,22 +434,11 @@ export class Board {
     svg.setAttribute("height", String(grid.offsetHeight));
     const wide: number[] = [];
     for (const f of frames) wide[f.column] = Math.max(wide[f.column] ?? 0, f.side.offsetWidth);
-    for (const { box, frames: inside } of new Set(frames.flatMap((f) => f.group ?? []))) {
-      const [first] = inside;
-      if (!first) continue;
-      // 案を選ぶ所は面の外に置く。見出しは倍率で伸び縮みするので、動かない下の端から測る
-      const [top, from] = [Math.min(...inside.map(({ cause }) => cause.getBoundingClientRect().bottom - cause.offsetHeight * z)), first.shot.getBoundingClientRect().left];
-      const boxes = inside.map((f) => f.stack.getBoundingClientRect());
-      const [right, bottom] = [Math.max(...boxes.map((r) => r.right)), Math.max(...boxes.map((r) => r.bottom))];
-      box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;
-    }
     for (const e of edges) {
       const [a, b] = [e.from.shot.getBoundingClientRect(), e.to.shot.getBoundingClientRect()];
-      // 枠から出る線は枠の右の端から始まり、枠に入る線は枠の左の端で終わる
-      const inner = e.from.group !== undefined && e.from.group === e.to.group;
-      const x1 = ((e.from.group && !inner ? e.from.group.box.getBoundingClientRect() : a).right - base.left) / z;
+      const x1 = (a.right - base.left) / z;
       const y1 = (a.top - base.top) / z + this.#leaves(e);
-      const x2 = (b.left - base.left) / z - 3 - (e.to.group && !inner ? EDGE : 0);
+      const x2 = (b.left - base.left) / z - 3;
       const y2 = (b.top - base.top) / z + this.#enters(e);
       // 遠い段へ行く線ほど左を通す。近い段へ入る線をまたがない
       const way = (o: Edge) => o.to.shot.getBoundingClientRect().top - a.top;

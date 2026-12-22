@@ -215,7 +215,7 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 body:not(.gripping, .commenting) .reach { cursor: pointer; }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
 .lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
-.lead h3 { width: max-content; margin: 0 0 0 calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
+.lead h3 { width: max-content; margin: 0; font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 /* 画面の番号の後の空白を、行の端でも残す */
 .no { white-space: pre; }
@@ -242,10 +242,8 @@ body:not(.gripping, .commenting) .reach { cursor: pointer; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
 
-/* 案で違う画面をまとめる面。画面を囲む線と紛れないように、線は引かない。選んだ案の続きが、面の右に出る */
-.group { position: absolute; border-radius: 26px; background: var(--proto-hover); pointer-events: none; }
-/* 案を選ぶタブ。選んだ案の画面だけが入る面の外に、左の端をそろえて置く */
-.choose { display: grid; gap: 8px; width: max-content; margin: 0 0 calc(var(--edge) + 8px) calc(-1 * var(--edge)); font-size: 12px; }
+/* 案を選ぶタブ。選んだ案の画面の上に、左の端をそろえて置く */
+.choose { display: grid; gap: 8px; width: max-content; margin-bottom: 8px; font-size: 12px; }
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .choice > span { overflow-wrap: anywhere; }
 .option { display: grid; place-items: center; min-width: 36px; height: 24px; }
@@ -254,7 +252,6 @@ body:not(.gripping, .commenting) .reach { cursor: pointer; }
 /* 要件と説明。要素と同じ高さから、画面へ短い線を伸ばす */
 .notes { position: relative; flex: none; width: 0; }
 .notes.some, .stage .notes { width: 208px; }
-.inside .notes.some { margin-right: var(--edge); }
 .note { position: absolute; left: 0; right: 14px; padding-right: 10px; border-right: 1px solid var(--proto-faint); color: var(--proto-quiet); font-size: 12px; line-height: 1.55; text-align: end; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; }
 .note:hover { border-color: currentColor; color: var(--proto-ink); }
 

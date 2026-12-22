@@ -169,10 +169,10 @@ try {
         const { features } = JSON.parse(await ok(still, "tree", "--json"));
         assert.deepEqual(features.map((p) => p.id), ["offline", "strike"]);
         // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
-        assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
+        assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/cleared", "strike/second", "strike/restored", "strike/finished"]);
       },
       // 案で分かれる所は1つの番号になり、案、その案の画面の順に入れ子になる
-      async () => assert.match(await ok(still, "tree"), / {4}1\. strike\/open .*\n {4}2\. 「卵」を押す\n {6}A\. .*\n {8}1\. strike\/struck .*\n {8}2\. strike\/struck\/2 .*\n {6}B\. .*\n {8}1\. strike\/struck\?undo=B .*\n {6}C\. .*\n {8}1\. .*\n {8}2\. .*\n {4}3\. strike\/second /),
+      async () => assert.match(await ok(still, "tree"), / {4}1\. strike\/open .*\n {4}2\. 「卵」を押す\n {6}A\. .*\n {8}1\. strike\/struck .*\n {8}2\. strike\/struck\/2 .*\n {6}B\. .*\n {8}1\. strike\/struck\?undo=B .*\n {6}C\. .*\n {8}1\. .*\n {8}2\. .*\n {4}3\. strike\/cleared .*\n {4}4\. strike\/second .*\n {4}5\. strike\/restored /),
       async () => assert.deepEqual(await shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]),
       async () => assert.deepEqual(await shot("strike/struck", "--context", "breakpoint=tablet"), [768, 1024]),
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),

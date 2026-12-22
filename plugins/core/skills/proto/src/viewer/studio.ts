@@ -38,18 +38,18 @@ export const device = (id: string, condition: Condition) => {
   return screen;
 };
 
-/** 1つの案に続けて書いた画面。図では1つの枠に入る */
+/** 1つの案に続けて書いた画面。一覧では、案の下にまとまる */
 const insideOf = (n: Node): Node[] => [n, ...n.children.filter((x) => x.name === n.name).flatMap(insideOf)];
-/** 続きの画面を、図で上から置く順に。押す所が上にある物が上。操作の無い続きは線を出す高さを選べるので、先に書いた物なら一番上、ほかは一番下 */
-export const nextOf = (inside: Node[]) => {
-  const main = inside.at(-1)?.children[0];
-  const height = (x: Node) => x.parent?.heights[x.step.click ?? x.step.type ?? ""] ?? (x === main ? -Infinity : Infinity);
-  return inside.flatMap((x) => x.children).filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y)).map(({ x }) => x);
-};
+/** 続きの画面を、図で上から置く順に。押す所が上にある物が上。操作の無い続きは線を出す高さを選べるので、先に書いた物なら一番上、ほかは一番下。
+    案の画面が何枚か続く時は、図で上の段に並ぶ、後の画面の続きから */
+export const nextOf = (inside: Node[]) => inside.toReversed().flatMap((from) => {
+  const height = (x: Node) => from.heights[x.step.click ?? x.step.type ?? ""] ?? (x === from.children[0] ? -Infinity : Infinity);
+  return from.children.filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y)).map(({ x }) => x);
+});
 /** 案で違う画面なら、案ごとの画面。選んでいない案の物も入る */
 export const stackOf = (model: Model, n: Node) => (n.id === n.name ? model.stacks.get(n.name) ?? [] : [])
   .map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length);
-/** 流れの画面を、図に並ぶ順に。続けて1つの枠に入る物は、まとめて出す */
+/** 流れの画面を、図に並ぶ順に。同じ案に続く物は、まとめて出す */
 function* lineOf(n: Node): Generator<Node[]> {
   const inside = insideOf(n);
   yield inside;
