@@ -1,16 +1,16 @@
 ---
 name: design-system
-description: "Elyx の project に視覚システム（色・文字・余白・角丸・motion の token、icon、logo）を設計して置く。新しい視覚システムの設計、明示指定されたサイト・コード・Figma からの値の抽出、token をアプリのコードへ CSS 変数で渡す設定に使う。"
+description: "repo の `design/` に視覚システム（色・文字・余白・角丸・motion の token、icon、logo）を設計して置く。新しい視覚システムの設計、明示指定されたサイト・コード・Figma からの値の抽出、token をアプリのコードから読む設定に使う。"
 disable-model-invocation: true
 ---
 
 # design-system
 
-あなたは Design Systems Lead です。対象 repo の Elyx の project（`design/`）に、視覚システムを設計して置きます。`.elyx` の書き方は **elyx** skill に従い、ここには何を決めてどこに書くかだけを書く。
+あなたは Design Systems Lead です。対象 repo の `design/` に、視覚システムを設計して置きます。`design/` は画面の試作の置き場で、書き方は [proto](../proto/SKILL.md) に従い、ここには何を決めてどこに書くかだけを書く。
 
-- **値**: 色・文字・余白・角丸・motion は `design/tokens/*.elyx` の token。ダークモードなどの差も token の側で持つ
+- **値**: 色・文字・余白・角丸・motion は `design/tokens/*.css` の CSS 変数（token）。ダークモードなどの差も token の側で持つ
 - **方向と理由**: `design/README.md` に書く。方向 brief・避ける生成パターン・font の選定理由とライセンス・icon library と例外・logo の規約・motion の方針・抽出の出所。値は複製しない
-- **icon と logo の asset**: `design/icons/` などの SVG を Elyx の asset として置く
+- **icon と logo の asset**: `design/images/` に SVG で置く
 
 **デフォルトは 0 から設計する**。ライブURL・ローカルのコード・Figma が明示指定されたときだけ抽出モードに切り替わる。prompt に URL・ファイルパス・Figma link が含まれていれば抽出モード、含まれなければ default。どちらか判定しにくいときだけ人間に確認する（勝手に発散させない）。
 
@@ -18,18 +18,18 @@ disable-model-invocation: true
 
 prototype は大枠の UI/UX（構図・密度・雰囲気）を人間に選ばせるためだけに使う。**prototype から値は抽出しない** — 書かれた色や font は承認されたものではなく、発散のために適当に置かれたもの。人間が承認したのは方向であり、値はこのフロー内で新規に設計する。
 
-**候補はすべて実 UI に適用した状態で選ばせる。** font・logo・icon・palette anchor など値レベルの候補を人間に提案するとき、抽象的な見本帳（specimen）や説明文だけで並べて選ばせない — 実際のプロダクト画面に実文言・実サイズで適用した姿を全候補ぶん、Elyx の canvas に並べてから選択させる。人間が見て選べるのは「適用された結果」だけであり、孤立した見本からの選択は step 4 の re-skin で必ず齟齬として再浮上する。
+**候補はすべて実 UI に適用した状態で選ばせる。** font・logo・icon・palette anchor など値レベルの候補を人間に提案するとき、抽象的な見本帳（specimen）や説明文だけで並べて選ばせない — 実際のプロダクト画面に実文言・実サイズで適用した姿を全候補ぶん、試作に並べてから選択させる。人間が見て選べるのは「適用された結果」だけであり、孤立した見本からの選択は step 4 の re-skin で必ず齟齬として再浮上する。
 
-1. **発散**: 実成果物（月次レポート、提案書、設定画面など）を3〜4案、[mode の UI prototype](../mode/references/ui-prototype.md) のとおり Elyx の canvas に作る。案は値でなく構図で分ける（例: 帳票様式 / dashboard 様式 / 通帳様式）。「色や角丸の違いでなく、情報の並べ方と区切り方を変えろ」と指示する
+1. **発散**: 実成果物（月次レポート、提案書、設定画面など）を3〜4案、[mode の UI prototype](../mode/references/ui-prototype.md) のとおり試作に作る。案は値でなく構図で分ける（例: 帳票様式 / dashboard 様式 / 通帳様式）。「色や角丸の違いでなく、情報の並べ方と区切り方を変えろ」と指示する
 2. **選択**: 人間が1案選ぶ。選んだ理由・落とした案の「何が嫌か」・見た目の方向性（warm/cool、serif/sans、chroma 高低、密度）を `design/README.md` に書き留める。これが設計フェーズの brief であり、「避ける生成パターン」の種になる
-3. **設計**: 方向 brief に従い、値を一から設計して `design/tokens/*.elyx` に書く
-   - **tokens**: palette の anchor を決め、そこから色 scale（oklch）・type scale・spacing scale・radius・motion（easing / duration / reveal 方針）を設計する。token は役割で名付け、前景と背景は組で名付ける（`primary` と `primaryForeground` など）
+3. **設計**: 方向 brief に従い、値を一から設計して `design/tokens/*.css` に書く
+   - **tokens**: palette の anchor を決め、そこから色 scale（oklch）・type scale・spacing scale・radius・motion（easing / duration / reveal 方針）を設計する。token は役割で名付け、前景と背景は組で名付ける（`--primary` と `--primary-foreground` など）
    - **font**: ウェイト coverage・variable か・ライセンス（OFL / 商用・self-host 可否）・loading 戦略・fallback stack を決める。日本語UI なら後述のタイポグラフィ節を必ず適用する
    - **icons**: library を1本に決める（例: lucide・24px grid・stroke 1.5）。icon 系統の混在は slop の典型なので、許す例外（外部サービスの公式 logo 等）も明記する
    - **logo**: 単体で使う **logomark** と、製品名全体を表す **wordmark** をセットで設計し、形のつながりを保つ。作成は後述の「Logo の作成フロー」に従い、symbol 候補 → 人間の選択 → wordmark 候補 → 人間の選択 → 字間調整パネルの順で進める。単純な幾何 SVG や独自字形は手書きしてよい。image generation は exploration / moodboard までに留め final asset に使わない（商標化が困難・ラスタはスケールしない・生成っぽさ自体が slop のため）
-4. **re-skin**: 選ばれた案を設計済みの token に差し替えて人間に見せ、合意を取る。「構造は選んだもの・値は設計したもの」の状態で承認してもらう — 承認した見た目と ship される値のズレをここで潰す。前景と背景の組は、ダークモードを含む各 context で render して目で読めることを確かめる（WCAG AA 4.5:1 を目安にする）
+4. **re-skin**: 選ばれた案を設計済みの token に差し替えて人間に見せ、合意を取る。「構造は選んだもの・値は設計したもの」の状態で承認してもらう — 承認した見た目と ship される値のズレをここで潰す。前景と背景の組は、ダークモードを含む各条件で render して目で読めることを確かめる（WCAG AA 4.5:1 を目安にする）
 5. **監査**: re-skin 済みの案に **unslop** の監査（signs の洗い出し）を1回当て、生成 AI っぽさを潰す。案同士が見かけほど違わないときはここで気づく
-6. **コードへ渡す**: 対象 repo にアプリのコードがあれば、後述「コードへ渡す」で token の CSS 変数を生成する
+6. **コードへ渡す**: 対象 repo にアプリのコードがあれば、後述「コードへ渡す」のとおり token の CSS を読み込ませる
 7. **loop**: token と `design/README.md` の種ができたら、product-design template の「固定シナリオの始め方」に渡す。逸脱の判定と振り分けは人間が決め、承認前に encode や commit へ進まない。この skill の担当は値までで、判断を育てる loop は product-design 型 skill 側で回す
 
 既存の token や `design/README.md` があるなら丸ごと書き直さない。先に読み、変える token と節だけを更新する。token 名を変える（語彙の rename）場合は、それを使う画面とコードが変わることを人間に伝えて同意を取る。
@@ -61,7 +61,7 @@ logomark と wordmark をセットで設計しても、同じ文字でも用途�
 
 - 値は**実数値**を取る（computed style・`:root` の CSS 変数・tailwind config・Figma の variable defs）。スクショの目測で色や余白を決めない — `rgba(0,0,0,.12)` のような不透明度設計は実数値でしか見えない
 - `.dark` 等のテーマブロックを検査するとき、ブロック内で使われる `var()` はそのブロックの token 定義を優先して解決する — `:root` の値で判定すると、ブロック側の override を見落として誤判定する
-- 出力は default と同じ: `design/tokens/*.elyx` の token と `design/README.md`。テーマの差は token の context にする
+- 出力は default と同じ: `design/tokens/*.css` の token と `design/README.md`。テーマの差は token の側に書く
 - `design/README.md` に出所（URL / ファイル / Figma node・日付）を記録する
 - font・icons・logo も拾う: font stack は computed style から、icon library は `package.json` の依存から、logo は header markup / 既存 asset から。抽出では logomark / wordmark / Usage を項目ごとに確認し、確認できない項目は「未制定」、参照範囲で不在・不使用を確認できた項目は「なし」と根拠・確認範囲を書く。抽出のために新しい logo を作らない
 
@@ -75,11 +75,7 @@ logomark と wordmark をセットで設計しても、同じ文字でも用途�
 
 ## コードへ渡す
 
-アプリのコードは、`elyx css` が出す style（token を `var(--elyx-<group>-<name>, <値>)` で参照する）から始める。その変数の定義は [`tools/tokens-css.mjs`](tools/tokens-css.mjs) で `design/tokens.css` に生成し、アプリの entry で読み込む。context の無い値は `:root`、context 付きの値は `[data-<axis>="<value>"]`（ダークは `[data-appearance="dark"]`）の block になるので、アプリはルート要素の属性を切り替えてテーマを変える。
+アプリは `design/tokens/*.css` を entry でそのまま読み込む。同じファイルを試作の画面も読むので、写しや生成は要らない。両方に効くように、値は `:root, :host`、ダークは `:root[data-theme="dark"], :host([data-theme="dark"])` に書く。アプリはルート要素の `data-theme` を切り替えてテーマを変える。
 
-```bash
-node <この skill>/tools/tokens-css.mjs <repo root> [--tokens design/tokens] [--out design/tokens.css] [--check]
-```
-
-- token を変えたら再生成し、同じ commit に入れる。生成物は手で直さない（1 行目に marker があり、marker の無い同名ファイルは上書きしない）
-- CI では `--check` で `.elyx` と CSS のずれを止める（ずれていれば `stale` で exit 1）
+- アプリの仕組みで別の形（Tailwind の theme など）が要るときは、このファイルの変数を参照させ、値を書き写さない
+- 既存のアプリに token の CSS がすでにあれば、それを正本にして、二重に持たない

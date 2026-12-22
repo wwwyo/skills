@@ -8,11 +8,11 @@
 
 | 決めたいこと | 作る場所 |
 | --- | --- |
-| 見た目・layout・密度・画面の流れ | Elyx の canvas |
-| 触ったときの感じ・動き | Artifact（HTML/CSS/JS の page） |
+| 見た目・layout・密度・画面の流れ・触ったときの感じ | repo の `design/` の試作（[proto](../../proto/SKILL.md)） |
+| 1つの動きの細かい調整 | Artifact（HTML/CSS/JS の page） |
 | 挙動・タイミング・どちらの方式が動くか | scratch dir の小さな script |
 
-Elyx の案は、その画面の `design/screens/<画面>.elyx` に top-level の frame として並べ、選ばれた frame だけを残す。手元ではオーナーにアプリで開いてもらい、アプリが無い環境では render した PNG を Artifact に並べる。HTML と script の案は使い捨てで、以下の Artifact と scratch dir の規則に従う。
+試作の案は、違いが出る step の alternative flow（A・B・C）として並べ、選ばれた案を `agreed` に記録する。オーナーには `serve` の URL か、`build` した HTML を Artifact にして渡し、触って選んでもらう。1つの動きの案と script の案は使い捨てで、以下の Artifact と scratch dir の規則に従う。
 
 Artifact は Claude Code では `claude-artifacts` MCP（claude.ai にログインした Claude Code が持つ組み込みの server）、claude.ai では Artifact の機能で作る。Claude Code では publish の前に `claude-artifacts` の `guide` で pages・design の topic を読み、その制約（外部依存の扱いなど）に合わせる。publish した Artifact は private で、URL をオーナーに渡す。
 
@@ -30,12 +30,12 @@ scratch dir は production のソースと分ける。HTML/CSS/JS は vanilla �
 
 1. **決める判断を絞る。** 何を決めるための prototype か（どの layout か、どの操作か、どの密度か、どちらの方式が動くか）を 1 文で書く。決める判断が無ければ prototype は作らず実装へ進む。「ダッシュボード全体」のように広いときは、一番効く 1 画面を選び、残りは次の回に回す
 2. **参考を集める。** 方向が開いているときは先行例を探し、テーマ・配色・layout を短い moodboard にまとめ、オーナーに方向を選んでもらってから作る。方向が決まっていれば飛ばす。実サイトを素材にするときはスクリーンショットを撮って moodboard に入れる
-3. **token を読む。** 見た目の案は `design/tokens/*.elyx` の色・文字・余白・角丸で作り、既存の component を import して組む。token が無い段階で方向の当たりをつけるだけなら、案のファイルの中に仮の値で書き、その値を `design/tokens/` に写さない
+3. **token を読む。** 見た目の案は `design/tokens/*.css` の色・文字・余白・角丸で作り、`design/components/` の部品を使って組む。token が無い段階で方向の当たりをつけるだけなら、案の画面の中に仮の値で書き、その値を `design/tokens/` に写さない
 4. **案の方向を決める。** 案は既定 3 つ（多くても 5）。作る前に、各案の名前（「Quiet」「Dense」など方向を表す語。「案 A」にしない）と、何の軸で違うかを 1 句で書く。色や文言だけが違う 2 案は 1 案にまとめ、別の方向に差し替える。実在しそうな文言・名前・数字を入れ、lorem ipsum を使わない
-5. **作る。** 見た目の案は 1 つの `.elyx` に top-level の frame として並べ、frame の名前を案の名前にする。動きの案は 1 つの Artifact（無ければ scratch dir の HTML）の切り替え（ボタンかキー）の後ろに置き、各案に名前を出す。**unslop** の「プロダクトから方向を見つける」で、紫のグラデーション・glow・絵文字ラベルなどの AI っぽい定番に寄っていないかを見る
-6. **作った場所で確かめる。** 見た目は各案を目で見る（Elyx は render した PNG、Artifact は手元の HTML をブラウザで開いて撮ったスクリーンショット）。見た目が決まってから Artifact を publish する。動きや操作を比べるときは、方向で選べるよう各案の動きを雑さが目立たない程度に整え、実際に操作する。挙動・タイミングは、決めたいもの自体をログ・出力・描画で観察する。ここでは観察が test の代わりで、読んだだけで「できた」としない
+5. **作る。** 見た目と流れの案は `flow.js` の `choices` に書き、案の名前を付ける。動きの案は 1 つの Artifact（無ければ scratch dir の HTML）の切り替え（ボタンかキー）の後ろに置き、各案に名前を出す。**unslop** の「プロダクトから方向を見つける」で、紫のグラデーション・glow・絵文字ラベルなどの AI っぽい定番に寄っていないかを見る
+6. **作った場所で確かめる。** 見た目は各案を目で見る（試作は `diagnostics` を通して `render` した PNG、Artifact は手元の HTML をブラウザで開いて撮ったスクリーンショット）。見た目が決まってから Artifact を publish する。動きや操作を比べるときは、方向で選べるよう各案の動きを雑さが目立たない程度に整え、実際に操作する。挙動・タイミングは、決めたいもの自体をログ・出力・描画で観察する。ここでは観察が test の代わりで、読んだだけで「できた」としない
 7. **別の agent にレビューさせる。** [SKILL.md](../SKILL.md) の Non-negotiables のとおり新しい subagent に案を見せ、妥当な指摘を直す
-8. **推奨を添えて選んでもらう。** 案ごとに名前・軸・良い点・弱い点を 1〜2 行で並べ、証拠（スクリーンショット、観察した出力やタイミング）と、推す案とその理由を添える。決めるのはオーナー。Elyx の案は `.elyx` の path（手元ならアプリで開いてもらう。アプリが無ければ render を並べた Artifact の URL）、動きの案は Artifact の URL（無ければ HTML の path）を渡す
-9. **実装へ渡す。** 選ばれた案の名前・軸と、他の案から借りる要素を書き残す。Elyx の案は選ばれた frame だけを残して他の案の frame を消し、Feature の UI の段階（既存 UI の作り直しなら Polish）の正本にする。HTML と script の案のコードは production に写さない
+8. **推奨を添えて選んでもらう。** 案ごとに名前・軸・良い点・弱い点を 1〜2 行で並べ、証拠（スクリーンショット、観察した出力やタイミング）と、推す案とその理由を添える。決めるのはオーナー。試作の案は `serve` の URL か Artifact の URL、動きの案は Artifact の URL（無ければ HTML の path）を渡す
+9. **実装へ渡す。** 選ばれた案の名前・軸と、他の案から借りる要素を書き残す。試作の案は `agreed` に記録し、その画面を Feature の UI の段階（既存 UI の作り直しなら Polish）の正本にする。試作の `screen.js` も、動きと script の案のコードも production に写さない
 
-**報告:** 試した案、証拠、トレードオフ、レビューで直した点、推す案、`.elyx` の path と Artifact の URL（無ければ scratch dir の path）。Elyx の案は選ばれたものが正本として残り、HTML と script の案は使い捨てであることをはっきり書く。
+**報告:** 試した案、証拠、トレードオフ、レビューで直した点、推す案、試作の path と Artifact の URL（無ければ scratch dir の path）。試作は選ばれた案が正本として残り、動きと script の案は使い捨てであることをはっきり書く。
