@@ -13,7 +13,7 @@ import { createStudio } from "./studio.ts";
 const start = async () => {
   const { APP } = window;
   if (!APP) {
-    problems.push("proto.js を読めないか、window.APP がありません");
+    problems.push("proto.js failed to load, or window.APP is missing");
     document.body.textContent = problems.join("\n");
     throw new Error(problems.join("\n"));
   }

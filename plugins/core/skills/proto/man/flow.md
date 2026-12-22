@@ -2,16 +2,16 @@
 
 ```js
 flow({
-  title: "買った物を消す",
-  choices: { undo: { A: "下に「元に戻す」を出す", C: "消す前に聞く" } },
+  title: "Check off an item",
+  choices: { undo: { A: "Show Undo at the bottom", C: "Ask before checking off" } },
   nodes: {
-    open: { flow: "押し間違えて、戻す", as: "一覧を開く", state: { items: […], done: [], asking: false } },
+    open: { flow: "Undo a wrong press", as: "Open the list", state: { items: […], done: [], asking: false } },
     struck: {
-      from: "open", click: "#卵", as: "「卵」を押す",
-      "undo=A": { state: { done: ["卵"] } },
+      from: "open", click: "#eggs", as: "Press Eggs",
+      "undo=A": { state: { done: ["eggs"] } },
       "undo=C": [
         { state: { asking: true } },
-        { click: "#confirm", as: "「消す」を押す", state: { done: ["卵"], asking: false } },
+        { click: "#confirm", as: "Press Check off", state: { done: ["eggs"], asking: false } },
       ],
     },
   },
@@ -20,34 +20,34 @@ flow({
 
 ## nodes
 
-1 つが 1 枚の画面。名前は ref になる（`strike/struck`）。
+Each one is a screen. Its name becomes the ref (`strike/struck`).
 
-| 項目 | 意味 |
+| Key | Meaning |
 | --- | --- |
-| `as` | 画面の見出し。見る人が読む言葉で、必ず書く |
-| `doc` | 画面そのものの説明。どんな時の画面か |
-| `state` | 画面に渡すプロパティ。`from` のある画面は、前の画面から変わる所だけを書く |
-| `from` | 前の画面。続きは右に並ぶ。2 つ以上あれば、線が交差しないように、押す所が上にある物から順に上に置かれる |
-| `flow` | `from` の無い画面から新しい流れが始まり、これがその名前になる |
+| `as` | The heading of the screen, in words for the viewer. Required |
+| `doc` | About the screen as a whole: what situation it shows |
+| `state` | The properties given to the screen. With `from`, write only what changes from the previous screen |
+| `from` | The previous screen. What follows is placed to the right. If several screens follow, they are ordered top to bottom by where their press happens, so that lines do not cross |
+| `flow` | A screen without `from` starts a new flow, and this is its name |
 
-前の画面で何をしたかは、どれか 1 つを書く。
+Write one of these for what was done on the previous screen.
 
-- `click: "#id"`: 押す
-- `type: "#id"` と `text: "牛乳"`: 打つ
-- `wait: 4000`: 待つ。画面の `after` と同じミリ秒
+- `click: "#id"`: press
+- `type: "#id"` with `text: "Milk"`: type
+- `wait: 4000`: wait. The same milliseconds as `after` in the screen
 
-通信の結果のように、画面の外から起きることには書かない。書いた操作は `diagnostics` が本当に行い、結果が `state` と同じかを見る。
+Leave it out for things that happen outside the screen, such as a network result. `diagnostics` performs each step and checks that the result equals `state`.
 
 ## choices
 
-見る人に選んでもらう案。無くてもよい。先頭が推し。選ばれた案は、同じ名前のプロパティ（上の例なら `this.undo`）に入る。
+Options for the viewer to pick from. Optional. The first is the recommended one. The picked option is set on the property of the same name (`this.undo` above).
 
-- 案で違う所だけを `"undo=C": {…}` で重ねる
-- 何枚か続く案は配列で書く。その案に無い画面は `null` にする
-- 案で違う画面は 1 つの枠に縦に積まれる。枠の見出しは `as`、段の見出しは案の名前
-- 続きの `from: "struck"` は最後の 1 枚、`from: "struck/1"` は 1 枚目につながる
+- Override only what differs with `"undo=C": {…}`
+- Use an array when an option takes several screens. Use `null` for a screen the option does not have
+- Screens that differ by option are stacked in one frame. The frame is headed by `as`, each row by the name of the option
+- A following `from: "struck"` connects to the last of them, `from: "struck/1"` to the first
 
-決まったら、`choices` の下に足す。
+Once decided, add this under `choices`.
 
 ```js
 agreed: { undo: "A" },

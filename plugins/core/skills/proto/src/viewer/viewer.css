@@ -71,9 +71,11 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .body::-webkit-scrollbar { display: none; }
 .body:not(.prose) { padding-inline: 8px; }
 .list { display: grid; gap: 1px; }
-.list a { padding: 8px; border-radius: 9px; font-size: 14px; line-height: 1.45; }
-@media (hover: hover) { .list a:hover { background: var(--proto-hover); } }
-.list a[aria-current] { background: var(--proto-fill); font-weight: 600; }
+.list .row { display: flex; align-items: center; border-radius: 9px; }
+.list a { flex: 1; min-width: 0; padding: 8px; border-radius: inherit; font-size: 14px; line-height: 1.45; }
+.list .tool { margin-right: 2px; color: var(--proto-quiet); }
+@media (hover: hover) { .list .row:hover { background: var(--proto-hover); } .list .tool:hover { color: var(--proto-ink); } }
+.list .here { background: var(--proto-fill); font-weight: 600; }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 [data-slot="tabs-list"] { position: relative; display: flex; flex: none; gap: 2px; margin: 0 8px 6px; padding: 2px 0; overflow: auto hidden; isolation: isolate; scrollbar-width: none; }
@@ -287,6 +289,8 @@ figcaption .turn .icon { width: 16px; height: 16px; }
   body:has(#player:not([hidden])) #tools { top: auto; bottom: var(--proto-away); }
   body:has(#player:not([hidden])) #tools > ui-tooltip { display: none; }
   body:has(#player:not([hidden])) #tools:not(:has(#noted)) { display: none; }
+  /* パネルが画面の幅いっぱいに出るので、パネルを畳むボタンに重ねない */
+  body:not(.folded) #tools { display: none; }
   #files { inset: 66px var(--proto-away) auto; z-index: 7; width: auto; max-height: min(70dvh, 600px); }
   #folded { max-width: calc(100vw - 190px); }
   body:has(#player:not([hidden])) #notebook { top: auto; bottom: 58px; }

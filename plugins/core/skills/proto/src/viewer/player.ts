@@ -109,19 +109,19 @@ export class Player {
     const [back, next] = [path[i - 1], path[i + 1]];
     const to = (n: Node, { query }: Condition = model.condition) => `#${studio.placeOf(model, n)}${query}`;
     render(html`
-      <nav class="bar float" aria-label="手順">
-        ${tool("flow", "流れに戻る", { go: homeOf(model), hint: "Esc" })}
+      <nav class="bar float" aria-label="Steps">
+        ${tool("flow", "Back to flow", { go: homeOf(model), hint: "Esc" })}
         <i></i>
-        ${tool("back", back ? `前へ: ${back.as}` : "前の手順はない", { go: back && to(back) })}
+        ${tool("back", back ? `Previous: ${back.as}` : "No previous step", { go: back && to(back) })}
         <span class="where">${i + 1} / ${path.length}</span>
-        ${tool("next", next ? `次へ: ${next.as}` : "次の手順はない", { go: next && to(next) })}
+        ${tool("next", next ? `Next: ${next.as}` : "No next step", { go: next && to(next) })}
         <i></i>
-        ${tool("again", "やり直す", { go: () => { const { live } = this; if (live) { this.play(model, node); } } })}
+        ${tool("again", "Restart", { go: () => { const { live } = this; if (live) { this.play(model, node); } } })}
       </nav>
       <div class="stage"><figure>
         <figcaption><span>${now.as}</span>${conditions(studio, { condition, open: this.#open, turn: (next) => { live.turn(next); }, reopen: (open) => { this.#open = open; this.#paint(); } })}</figcaption>
         <div class="hold">${live.side}${live.fit}${model.choices.length ? html`<div class="picks">${model.choices.map((c) => html`
-          <ui-radio-group aria-label="案" .value=${model.condition.set[c.id]} @valuechange=${(e: Event) => { location.hash = to(live.now, model.condition.next(c.id, picked(e))); }}>${Object.keys(c.options).map((o) => option(c, o))}</ui-radio-group>`)}</div>` : nothing}</div>
+          <ui-radio-group aria-label="Choices" .value=${model.condition.set[c.id]} @valuechange=${(e: Event) => { location.hash = to(live.now, model.condition.next(c.id, picked(e))); }}>${Object.keys(c.options).map((o) => option(c, o))}</ui-radio-group>`)}</div>` : nothing}</div>
       </figure></div>`, this.host);
   }
 

@@ -1,15 +1,15 @@
-# refs — 画面と要素の指し方
+# refs — pointing at screens and elements
 
-| ref | 指す物 |
+| ref | Points at |
 | --- | --- |
-| `strike` | 機能の、流れの図 |
-| `strike/struck` | 画面。何枚か続く時の 2 枚目は `strike/struck/2` |
-| `strike/struck?undo=B` | 別の案の画面 |
-| `strike/struck?undo=B&theme=dark` | 条件も替えた画面 |
-| `strike/struck #restore` | 画面の中の要素 |
+| `strike` | The flow of a feature |
+| `strike/struck` | A screen. When a node has several screens, the second is `strike/struck/2` |
+| `strike/struck?undo=B` | A screen of another choice |
+| `strike/struck?undo=B&theme=dark` | The same with another condition |
+| `strike/struck #restore` | An element in a screen |
 
-`tree` が、使える ref を全部出す。`render` は、どの形も受け取る。案と条件は `--context undo=B` でも渡せる。
+`tree` lists every ref. `render` takes any of these forms. Choices and conditions can also be given as `--context undo=B`.
 
-コメントの宛先も同じ形なので、届いた宛先をそのまま `render` に渡せば、指された所が撮れる。パネルの文書へのコメントは `strike #tap`（要件）か `strike requirements.md/2`（文書の上から 2 つ目の塊）で届く。これは `render` では撮れないので、`.md` を開いて見る。
+Comment anchors have the same form, so pass one to `render` as it is to see what it points at. A comment on a document in the panel arrives as `strike #tap` (a requirement) or `strike requirements.md/2` (the second block from the top). `render` cannot take those; open the `.md` instead.
 
-HTML の URL も同じ形で、`index.html#strike/struck?undo=B` を開くと、その画面を触れる。`#/screens/strike/flow.js` はファイルの中身。
+URLs of the HTML work the same way: `index.html#strike/struck?undo=B` opens that screen to use it, and `#/screens/strike/flow.js` shows a file.

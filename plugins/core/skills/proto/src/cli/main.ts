@@ -11,34 +11,34 @@ import { finish, ignore, notesOf } from "./notes.ts";
 import { serve } from "./serve.ts";
 import { FLOW_JS, PROJECT_JS, REQUIREMENTS_MD, SCREEN_JS, TOKENS_CSS } from "./templates.ts";
 
-const HELP = `使い方: proto.mjs <command> [options]
+const HELP = `Usage: proto.mjs <command> [options]
 
-  man [topic]         書き方を引く。topic 無しで全体の作りと topic の一覧
+  man [topic]         Read how to write things. Without a topic: the overview and the topics
 
-  init [dir]          置き場を作る（既定 design）
-                        --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
-  add <id>            機能を screens/<id>/ に足す（1フォルダ = 1ページ）
-                        --title <機能の名前>
+  init [dir]          Create a prototype (default: design)
+                        --title <app name>  --size <width x height> (default: 390x780)
+  add <id>            Add a feature in screens/<id>/ (1 folder = 1 page)
+                        --title <feature name>
 
-  tree [id]           文書の項目と、画面の ref を出す
+  tree [id]           List the items in the documents and the ref of each screen
                         --json
-  diagnostics         flow に書いた操作を条件を替えながら行い、書いた state になるかなどを見る。問題があれば exit 1
-  render <ref>        PNG を撮る
-                        -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
-  build               1つの HTML にする
-                        -o, --output <file>（既定 .build/index.html）
-  serve               手元で開く URL を出し、止めるまで動く。ファイルを直すと開いた画面も変わり、コメントは置き場に残る
-                        --port <番号>（既定 4680。使われていれば空いている所）
-  comments            まだ対応していないコメントを、id と宛先と文で出す
+  diagnostics         Run every step in the flows under each condition and check the result. Exits 1 if there is a problem
+  render <ref>        Take a PNG
+                        -o, --output <file>  --context <condition or choice>=<value> (repeatable)  --scale <number> (default: 1)
+  build               Write one HTML file
+                        -o, --output <file> (default: .build/index.html)
+  serve               Print a local URL and run until stopped. Open pages follow file changes, and comments are saved in the project
+                        --port <number> (default: 4680, or a free port if it is taken)
+  comments            List open comments: id, anchor and text
                         --json
-  comments done <id>  対応済みにする（何個でも）
-  brief <id>          決まった案だけの、作るのと確かめるのに要ることを1つの文にする
+  comments done <id>  Resolve comments (one or more ids)
+  brief <id>          Print what is needed to build and check a feature, with the agreed choices only
 
-  ref は、流れの図なら strike、画面なら strike/struck、別の案の画面なら strike/struck?undo=B。
-  要素だけなら後ろに selector を足す: 'strike/struck #restore'（コメントの宛先と同じ形）
+  A ref is strike for the flow, strike/struck for a screen, strike/struck?undo=B for a screen of another choice.
+  Add a selector for one element: 'strike/struck #restore' (the same form as a comment anchor)
 
-  init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
-  Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
+  Every command but init uses the current directory, or design under it. Use --dir <dir> for another one.
+  If Chrome is not found, set CHROME_PATH to the executable.`;
 
 const { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
@@ -51,7 +51,7 @@ const { values: opt, positionals: [command, target, ...rest] } = (() => {
 })();
 
 const place = () => [opt.dir ?? ".", ...(opt.dir ? [] : ["design"])].map((d) => resolve(d)).find((d) => existsSync(join(d, "proto.js")))
-  ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（proto.js）がありません。先に init を実行してください`);
+  ?? fail(`${resolve(opt.dir ?? ".")} has no prototype (proto.js). Run init first`);
 const save = (file: string, body: string | Uint8Array) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
@@ -62,54 +62,54 @@ const man = () => {
   const pages = join(SKILL, "man");
   const topics = readdirSync(pages).map((file) => file.replace(/\.md$/, "")).sort();
   const topic = target ?? "index";
-  if (!topics.includes(topic)) fail(`man ${topic} はありません。あるのは ${topics.filter((t) => t !== "index").join("・")}`);
+  if (!topics.includes(topic)) fail(`No man page for ${topic}. Topics: ${topics.filter((t) => t !== "index").join(", ")}`);
   console.log(readFileSync(join(pages, `${topic}.md`), "utf8").trim());
 };
 const init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
-  const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("--size は 390x780 のように書いてください");
-  if (existsSync(join(dir, "proto.js"))) fail(`${dir} はもうプロトタイプの置き場です`);
+  const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("Write --size like 390x780");
+  if (existsSync(join(dir, "proto.js"))) fail(`${dir} is already a prototype`);
   mkdirSync(join(dir, "tokens"), { recursive: true });
-  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", [Number(w), Number(h)]));
+  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)]));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);
-  console.log(`作りました: ${dir}\n次は: add <id> --title "<機能の名前>"`);
+  console.log(`Created ${dir}\nNext: add <id> --title "<feature name>"`);
 };
 const add = () => {
   const id = target ?? "";
-  if (!/^[a-z][a-z0-9-]*$/.test(id)) fail("id は小文字の英数字とハイフンで書いてください");
+  if (!/^[a-z][a-z0-9-]*$/.test(id)) fail("Use lowercase letters, digits and hyphens for the id");
   const dir = join(place(), "screens", id);
-  if (existsSync(dir)) fail(`${dir} はもうあります`);
+  if (existsSync(dir)) fail(`${dir} already exists`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD);
   writeFileSync(join(dir, "flow.js"), FLOW_JS(opt.title ?? id));
   writeFileSync(join(dir, "screen.js"), SCREEN_JS(id));
-  console.log(`足しました: ${dir}`);
+  console.log(`Added ${dir}`);
 };
 const build = () => save(resolve(opt.output ?? join(place(), ".build/index.html")), bundle(place()));
 const comments = () => {
   if (target === "done") return finish(place(), rest);
-  if (target) fail(`comments ${target} はありません。使えるのは comments と comments done <id>`);
+  if (target) fail(`Unknown: comments ${target}. Use comments or comments done <id>`);
   const left = notesOf(place()).filter((n) => !n.done);
   if (opt.json) return console.log(JSON.stringify(left, null, 2));
-  console.log(left.map((n) => `${n.id}  ${n.anchor}\n${n.text.replace(/^/gm, "  ")}`).join("\n\n") || "残っているコメントはありません");
+  console.log(left.map((n) => `${n.id}  ${n.anchor}\n${n.text.replace(/^/gm, "  ")}`).join("\n\n") || "No open comments");
 };
 
 const tree = () => browse(bundle(place()), async ({ kit }) => {
   const { features, ...app } = await kit("tree");
   const shown = target ? features.filter((p) => p.id === target) : features;
-  if (target && !shown.length) fail(`screens/${target} はありません`);
+  if (target && !shown.length) fail(`screens/${target} does not exist`);
   if (opt.json) return console.log(JSON.stringify({ ...app, features: shown }, null, 2));
-  console.log(`${app.title}\n条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
+  console.log(`${app.title}\nconditions: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "none"}`);
   for (const p of shown) {
     console.log(`\n${p.id}  ${p.title}`);
-    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "要素が無い"}`);
-    for (const [id, options] of Object.entries(p.choices)) console.log(`  案 ${id}: ${Object.entries(options).map((one) => one.join(" ")).join("・")}${p.agreed[id] ? `（${p.agreed[id]} に決定）` : ""}`);
-    for (const screen of p.screens) console.log(`  ${screen.ref}  ${screen.as}${screen.from ? `（${screen.from} から）` : ""}`);
+    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "no element"}`);
+    for (const [id, options] of Object.entries(p.choices)) console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
+    for (const screen of p.screens) console.log(`  ${screen.ref}  ${screen.as}${screen.from ? ` (from ${screen.from})` : ""}`);
   }
 });
 const brief = () => browse(bundle(place()), async ({ kit }) => {
-  if (!target) return fail("id がありません。tree で一覧を見てください");
+  if (!target) return fail("Missing id. Run tree to list them");
   const { title, choices, items, rules, flow } = await kit("brief", target);
   const at = join(place(), "screens", target);
   // 項目は確かめる手順と並べて出すので、文書からは除く
@@ -117,27 +117,27 @@ const brief = () => browse(bundle(place()), async ({ kit }) => {
     .map((file) => read(join(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join("\n").replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, "\n\n").trim());
   const part = (heading: string, lines: string[]) => (lines.length ? `## ${heading}\n\n${lines.map((line) => `- ${line}`).join("\n")}` : "");
   console.log([`# ${title}`,
-    `守るのは「要件」と「決まり」。「流れ」は、その通りに動く例で、品名や数は見本。ここに無い動き・余白・色は仮なので、製品の今の作りに合わせる。ここに無い場合分けに当たったら、何を決めたかを書き残す。\n姿を見るには: node ${fileURLToPath(import.meta.url)} render ${target}/<画面> --dir ${place()} -o <file>.png`,
-    part("決まった案", choices), part("要件と、確かめる手順", items), part("決まり", rules),
-    `## 流れ\n\n[ ] は押せる物。+ と - は、前の画面から増えた物と消えた物。\n\n${flow.join("\n")}`, ...(docs.length ? ["## 背景\n\n案を決める前に書いた文書。理由と使う場面を知るために読む。", ...docs] : [])].filter(Boolean).join("\n\n"));
+    `Keep to Requirements and Rules. Flow is a working example; its names and numbers are samples. Behavior, spacing and colors not listed here are placeholders, so follow how the product works today. If you hit a case that is not covered, write down what you decided.\nTo see a screen: node ${fileURLToPath(import.meta.url)} render ${target}/<screen> --dir ${place()} -o <file>.png`,
+    part("Agreed choices", choices), part("Requirements and how to check them", items), part("Rules", rules),
+    `## Flow\n\n[ ] can be pressed. + and - are what appeared and disappeared since the previous screen.\n\n${flow.join("\n")}`, ...(docs.length ? ["## Background\n\nWritten before the choices were made. Read it for the reasons and the situations of use.", ...docs] : [])].filter(Boolean).join("\n\n"));
 });
 const diagnostics = () => browse(bundle(place()), async ({ kit, errors }) => {
   const found = new Set([...await kit("check"), ...errors]);
   for (const problem of found) console.log(problem);
   if (found.size) process.exitCode = 1;
-  else console.log("問題はありません");
+  else console.log("No problems");
 });
 const render = () => browse(bundle(place()), async ({ kit, send }) => {
-  if (!target) return fail("撮る ref がありません。tree で一覧を見てください");
+  if (!target) return fail("Missing ref. Run tree to list them");
   const { features, ...app } = await kit("tree");
   const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
   const conditions: Record<string, string[]> = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
   for (const pair of opt.context) {
     const [axis = "", name = ""] = pair.split("=");
-    if (!conditions[axis]?.includes(name)) fail(`--context ${pair} はありません。使えるのは ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
+    if (!conditions[axis]?.includes(name)) fail(`Unknown --context ${pair}. Available: ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
   }
   const scale = Number(opt.scale);
-  if (!(scale > 0 && scale <= 4)) fail("--scale は 4 までの数で書いてください");
+  if (!(scale > 0 && scale <= 4)) fail("--scale must be a number up to 4");
   const box = await kit("show", target, opt.context.join("&"));
   await send("Emulation.setDeviceMetricsOverride", { width: Math.ceil(box.x + box.width), height: Math.ceil(box.y + box.height), deviceScaleFactor: 1, mobile: false });
   await kit("settled");
@@ -148,7 +148,7 @@ const render = () => browse(bundle(place()), async ({ kit, send }) => {
 const commands: Record<string, () => void | Promise<void>> = { man, init, add, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 const run = command === undefined ? undefined : commands[command];
 if (opt.help || !command) console.log(HELP);
-else if (!run) { console.error(`「${command}」という command はありません\n\n${HELP}`); process.exitCode = 2; }
+else if (!run) { console.error(`Unknown command: ${command}\n\n${HELP}`); process.exitCode = 2; }
 else try { await run(); } catch (error) {
   console.error(error instanceof Refusal ? error.message : error);
   process.exitCode = 1;

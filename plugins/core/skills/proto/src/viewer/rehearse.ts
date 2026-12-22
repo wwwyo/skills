@@ -8,19 +8,19 @@ const act = (screen: Screen, { click, type, text = "", wait }: Action) => {
   const root = screen.shadowRoot;
   if (wait) {
     const due = [...root.querySelectorAll("*")].filter((n) => seen(n) && waits.get(n)?.ms === wait);
-    if (!due.length) throw new Error(`${wait} ミリ秒を待っている要素がありません（\${after(${wait}, …)}）`);
+    if (!due.length) throw new Error(`nothing is waiting ${wait} ms (\${after(${wait}, …)})`);
     for (const n of due) waits.get(n)?.run();
     return;
   }
   const selector = click ?? type ?? "";
   const target = root.querySelector<HTMLElement>(selector);
-  if (!target) throw new Error(`${selector} の要素がありません`);
-  if (!seen(target)) throw new Error(`${selector} が見えていません`);
+  if (!target) throw new Error(`${selector} does not exist`);
+  if (!seen(target)) throw new Error(`${selector} is not visible`);
   target.scrollIntoView({ block: "center", inline: "center" });
   const box = target.getBoundingClientRect();
   const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
   let hit = root.elementFromPoint(x, y);
-  if (!hit || !target.contains(hit)) throw new Error(hit && root.contains(hit) ? `${selector} の上に ${nameOf(hit, screen)} が重なっていて押せません` : `${selector} が画面の外にあって押せません`);
+  if (!hit || !target.contains(hit)) throw new Error(hit && root.contains(hit) ? `${selector} is covered by ${nameOf(hit, screen)}` : `${selector} is off screen`);
   if (type) {
     (target as HTMLInputElement).value = text;
     target.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
@@ -32,10 +32,10 @@ const act = (screen: Screen, { click, type, text = "", wait }: Action) => {
 
 const rehearse = async (model: Model) => {
   const { condition } = model;
-  const say = (v: unknown) => JSON.stringify(v) ?? "無し";
+  const say = (v: unknown) => JSON.stringify(v) ?? "nothing";
   for (const x of model.nodes.values()) {
     if (!x.parent || !acts(x.step)) continue;
-    const where = `screens/${model.id}: 「${x.id}」${condition.query && `（${condition.query.slice(1)}）`}`;
+    const where = `screens/${model.id}: "${x.id}"${condition.query && ` (${condition.query.slice(1)})`}`;
     const screen = device(model.id, condition);
     const holder = document.createElement("div");
     holder.className = "rehearsal";
@@ -54,10 +54,10 @@ const rehearse = async (model: Model) => {
       if (thrown[0]) throw new Error(thrown[0]);
       const now = take(screen);
       const wrong = [...new Set([...Object.keys(x.state), ...Object.keys(now)])].filter((key) => !same(x.state[key], now[key]));
-      if (wrong.length) problems.push(`${where}に書いた state と、操作した結果が違います: ${wrong.map((key) => `${key} は、書いたのが ${say(x.state[key])}、結果が ${say(now[key])}`).join("、")}`);
-      else if (lookOf(screen) !== x.look) problems.push(`${where}は、state は合っているのに画面が変わっていません。this.done = [...this.done, id] のように、新しい値を代入してください`);
+      if (wrong.length) problems.push(`${where}: the state in flow.js differs from the result: ${wrong.map((key) => `${key} is ${say(x.state[key])} in flow.js but ${say(now[key])} in the result`).join("; ")}`);
+      else if (lookOf(screen) !== x.look) problems.push(`${where}: the state matches but the screen did not change. Assign a new value, like this.done = [...this.done, id]`);
     } catch (error) {
-      problems.push(`${where}の操作ができません: ${error instanceof Error ? error.message : error}`);
+      problems.push(`${where}: the step failed: ${error instanceof Error ? error.message : error}`);
     } finally {
       window.removeEventListener("error", caught);
       holder.remove();

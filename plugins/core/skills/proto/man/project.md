@@ -1,33 +1,33 @@
-# project — proto.js と tokens/
+# project — proto.js and tokens/
 
 ```js
 window.APP = {
-  title: "買い物リスト",
+  title: "Shopping list",
   size: [390, 780],
   conditions: {
-    theme: { light: { title: "ライト" }, dark: { title: "ダーク" } },
-    width: { phone: { title: "スマホ" }, small: { title: "小さいスマホ", size: [320, 568] } },
+    theme: { light: { title: "Light" }, dark: { title: "Dark" } },
+    width: { phone: { title: "Phone" }, small: { title: "Small phone", size: [320, 568] } },
   },
 };
 ```
 
-- `size`: 画面の大きさ。スマホは `[390, 780]`、PC は `[1280, 800]`
-- `conditions`: 画面ごとに切り替えて見る姿。それぞれ先頭がふだん。無くてもよい。使う人の端末や設定で変わる物（明るさ・幅・言語）だけを書く。長い名前や 0 件のような中身の違いは、`flow.js` の画面にする
+- `size`: the screen size. `[390, 780]` for a phone, `[1280, 800]` for a desktop
+- `conditions`: ways to view each screen. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, width, language. For different content, such as long names or zero items, add a screen to `flow.js`
 
-条件で変わる所の書き方は 2 つ。
+There are two ways to respond to a condition.
 
-- 色など: 選んだ名前が画面の `data-*` に付く。CSS の `:host([data-theme="dark"])` で受ける
-- 幅: `size` を書く。幅で変わる layout は `@media` でなく `@container` で書く
+- Colors and the like: the picked name is set on the screen as `data-*`. Match it in CSS with `:host([data-theme="dark"])`
+- Width: give it a `size`. Write layout that depends on width with `@container`, not `@media`
 
 ## tokens/*.css
 
-アプリの token の値を写す。`:root` は `:host` に直す。全部の画面と部品に入るので、直す所は 1 つで済む。
+Copy the app's token values. Change `:root` to `:host`. They apply to every screen and component, so there is one place to change them.
 
 ```css
 :host { --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); }
 :host([data-theme="dark"]) { --ground: #161616; --ink: #f2f2f2; }
 ```
 
-色・長さ・角丸・影・文字の大きさは custom property に名前を付けて書く。見る人は、ファイルの並びの `tokens/` から見本で見られ、条件で変わる値は並べて出る。文字の大きさは `--text-*`、角丸は `--round-*` か `--radius-*`、書体は `--font-*` にすると、その形の見本になる。
+Name colors, lengths, corner radii, shadows and text sizes as custom properties. Viewers see them as previews under `tokens/` in the file list, with values that depend on a condition side by side. Name text sizes `--text-*`, corner radii `--round-*` or `--radius-*`, and fonts `--font-*` to get a preview of that kind.
 
-外の font は読めない。OS にある font を書く。
+External fonts are not loaded. Use fonts that come with the OS.

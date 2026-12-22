@@ -40,7 +40,7 @@ export const device = (id: string, condition: Condition) => {
 
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
 const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
-  const about = chosen && `（${chosen}）`;
+  const about = chosen && ` (${chosen})`;
   const report = (text: string) => problems.push(`screens/${id}: ${text}`);
   const choices = choicesOf(F);
   const cases = choices.flatMap((c) => Object.keys(c.options).map((o) => `${c.id}=${o}` as const));
@@ -63,17 +63,17 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
   const ends = new Map<string, Node | undefined>();
   const at = (from: string) => nodes.get(from.replace(/\/1$/, "")) ?? ends.get(from.split("/")[0] ?? "");
   for (const [name, told] of Object.entries(F.nodes)) {
-    if (!/^[a-z][\w-]*$/.test(name)) report(`画面の名前「${name}」は、小文字の英字で始まる英数字にしてください`);
-    for (const key of [told, ...cases.flatMap((c) => told[c])].flatMap((part) => Object.keys(part ?? {}))) if (![...KNOWN, ...cases].includes(key)) report(`「${name}」の ${key} は使えません（使えるのは ${[...KNOWN, ...cases].join("・")}）`);
+    if (!/^[a-z][\w-]*$/.test(name)) report(`screen name "${name}" must start with a lowercase letter and use letters and digits`);
+    for (const key of [told, ...cases.flatMap((c) => told[c])].flatMap((part) => Object.keys(part ?? {}))) if (![...KNOWN, ...cases].includes(key)) report(`"${name}": ${key} is not allowed (use ${[...KNOWN, ...cases].join(", ")})`);
     const steps = stepsOf(told);
     const from = steps[0]?.from ?? told.from;
-    if (from && !ends.has(from.split("/")[0] ?? "")) { report(`「${name}」の from「${from}」が、先に書いた画面にありません`); continue; }
+    if (from && !ends.has(from.split("/")[0] ?? "")) { report(`"${name}": from "${from}" is not an earlier screen`); continue; }
     // 「struck」は枠の最後の画面、「struck/1」はその1枚目
     let parent = from ? (from.includes("/") ? at(from) : ends.get(from)) : undefined;
     ends.set(name, parent);
     for (const [i, step] of steps.entries()) {
       const nodeId = i ? `${name}/${i + 1}` : name;
-      if (!step.as) report(`「${nodeId}」に、見出し（as）がありません`);
+      if (!step.as) report(`"${nodeId}" has no heading (as)`);
       const raw: State = { ...(parent ? parent.raw : set), ...structuredClone(step.state ?? {}) };
       try {
         const state = structuredClone(raw);
@@ -83,15 +83,15 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
         nodes.set(nodeId, node);
         ends.set(name, (parent = node));
       } catch (error) {
-        report(`「${nodeId}」${about}を描けません: ${error instanceof Error ? error.message : error}`);
+        report(`could not draw "${nodeId}"${about}: ${error instanceof Error ? error.message : error}`);
         break;
       }
     }
   }
 
   const met = new Set([...nodes.values()].flatMap((n) => n.meets));
-  if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`文書の「${item}: ${words}」を指す要素が、どの画面にもありません（data-meets="${item}"）`);
-  for (const m of met) if (!F.items[m]) report(`data-meets の「${m}」が、どの .md の項目にもありません`);
+  if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`no screen has an element for "${item}: ${words}" (data-meets="${item}")`);
+  for (const m of met) if (!F.items[m]) report(`data-meets "${m}" is not an item in any .md`);
   const looks = new Map(Object.keys(F.nodes).map((name) => [name, [...nodes.values()].filter((n) => n.name === name).map((n) => n.look).join("\n")]));
   return { id, F, choices, nodes, flows, looks, at };
 };
@@ -130,8 +130,8 @@ export const createStudio = (APP: AppConfig) => {
     document.body.append(holder);
     const report = (text: string) => problems.push(`screens/${F.id}/screen.js: ${text}`);
     for (const key of Object.keys(state)) {
-      if (!propertiesOf(screen).has(key)) report(`state の「${key}」が static properties にありません`);
-      else if (Object.hasOwn(screen, key)) report(`「${key}」をクラスの中で初期化しないでください。値は flow.js の state から渡します`);
+      if (!propertiesOf(screen).has(key)) report(`state "${key}" is not in static properties`);
+      else if (Object.hasOwn(screen, key)) report(`do not initialize "${key}" in the class; its value comes from state in flow.js`);
     }
     try {
       give(screen, state);
@@ -158,7 +158,7 @@ export const createStudio = (APP: AppConfig) => {
     const known = made.get(key);
     if (known) return known;
     const F = features.get(id);
-    if (!F) throw new Error(`screens/${id} はありません`);
+    if (!F) throw new Error(`screens/${id} does not exist`);
     const making = build(id, F, looker(F, condition), condition).then((bare): Model => ({ ...bare, condition, splits: new Map(), stacks: new Map() }));
     made.set(key, making);
     return making;
@@ -186,21 +186,21 @@ export const createStudio = (APP: AppConfig) => {
   const load = async () => {
     for (const [id, F] of features) {
       const drawable = definedScreen(id)?.prototype instanceof LitElement;
-      if (!F.nodes) problems.push(`screens/${id}/flow.js を読めないか、flow({ title, nodes }) がありません`);
-      if (!drawable) problems.push(`screens/${id}/screen.js を読めないか、customElements.define("screen-${id}", class extends LitElement {…}) がありません`);
+      if (!F.nodes) problems.push(`screens/${id}/flow.js failed to load, or flow({ title, nodes }) is missing`);
+      if (!drawable) problems.push(`screens/${id}/screen.js failed to load, or customElements.define("screen-${id}", class extends LitElement {…}) is missing`);
       if (!F.nodes || !drawable) continue;
-      if (!F.title) problems.push(`screens/${id}/flow.js: title がありません`);
-      for (const [choice, o] of Object.entries(F.agreed ?? {})) if (!Object.hasOwn(F.choices?.[choice] ?? {}, o)) problems.push(`screens/${id}/flow.js: agreed の ${choice}: "${o}" が、choices にありません`);
+      if (!F.title) problems.push(`screens/${id}/flow.js: title is missing`);
+      for (const [choice, o] of Object.entries(F.agreed ?? {})) if (!Object.hasOwn(F.choices?.[choice] ?? {}, o)) problems.push(`screens/${id}/flow.js: agreed ${choice}: "${o}" is not in choices`);
       const model = await make(id, conditionOf("", id));
       models.set(id, model);
       const rest = await Promise.all(others(model).map(async (one) => ({ ...one, model: await make(id, one.condition) })));
-      for (const { c, o, model: other } of rest) if ([...model.looks].every(([name, look]) => look === other.looks.get(name))) problems.push(`screens/${id}: 案${o}「${c.options[o]}」が、どの画面でも案${c.pick}と同じです`);
+      for (const { c, o, model: other } of rest) if ([...model.looks].every(([name, look]) => look === other.looks.get(name))) problems.push(`screens/${id}: choice ${o} "${c.options[o]}" looks the same as ${c.pick} on every screen`);
       // 押す要素に付けた要件は、押した先まで描いて初めて、確かめる手順になる
       const all = [model, ...rest.map((one) => one.model)].flatMap((m) => [...m.nodes.values()]);
       const proven = new Set(all.flatMap((n) => n.proves));
-      for (const item of new Set(all.flatMap((n) => n.asks))) if (F.items[item] && !proven.has(item)) problems.push(`screens/${id}: 「${item}」は押す要素に付いていますが、flow.js のどこでも押していません`);
+      for (const item of new Set(all.flatMap((n) => n.asks))) if (F.items[item] && !proven.has(item)) problems.push(`screens/${id}: "${item}" is on a pressable element, but nothing in flow.js presses it`);
     }
-    if (!features.size) problems.push("screens/ に機能がまだありません");
+    if (!features.size) problems.push("No features in screens/ yet");
   };
 
   // コメントの宛先と render の ref。案で変わる画面には、選んでいる案も書く

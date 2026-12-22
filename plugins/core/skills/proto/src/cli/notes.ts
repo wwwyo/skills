@@ -13,7 +13,7 @@ export const notesOf = (dir: string): Note[] => {
     const saved: unknown = JSON.parse(read(join(dir, FILE)) || "[]");
     if (Array.isArray(saved)) return saved.filter(isNote);
   } catch { /* 下で断る。空として扱うと、次に書いた時に消してしまう */ }
-  return fail(`${join(dir, FILE)} を読めません。直すか、消してください`);
+  return fail(`${join(dir, FILE)} is unreadable. Fix or delete it`);
 };
 /** serve と comments が別々に書くので、毎回読み直して、丸ごと置き換える */
 const change = (dir: string, by: (notes: Note[]) => Note[]) => {
@@ -28,9 +28,9 @@ export const put = (dir: string, { id, anchor, text }: Note) => change(dir, (not
 });
 export const drop = (dir: string, id: string) => change(dir, (notes) => notes.filter((n) => n.id !== id));
 export const finish = (dir: string, ids: string[]) => {
-  if (!ids.length) fail("comments done <id> のように、id を書いてください");
+  if (!ids.length) fail("Missing id: comments done <id>");
   const known = notesOf(dir).map((n) => n.id);
-  for (const id of ids) if (!known.includes(id)) fail(`コメント ${id} はありません`);
+  for (const id of ids) if (!known.includes(id)) fail(`No comment ${id}`);
   change(dir, (notes) => notes.map((n) => (ids.includes(n.id) ? { ...n, done: true } : n)));
 };
 export const ignore = (dir: string, names: string[]) => {

@@ -25,16 +25,16 @@ export const bundle = (dir: string, served?: string) => {
   const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
   const pageOf = (id: string) => {
     const names = list(`screens/${id}`).map((d) => d.name).filter((name) => !["screen.js", "flow.js"].includes(name));
-    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `screens/${id}/${name}: 読まれません（置けるのは screen.js・flow.js・*.md。見た目は screen.js の static styles に書く）`));
+    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `screens/${id}/${name}: not read (only screen.js, flow.js and *.md go here; put styles in static styles in screen.js)`));
     const items: Record<string, string> = {};
     const docs = names.filter((name) => name.endsWith(".md")).map((name) => {
       const file = `screens/${id}/${name}`;
       const text = at(file);
-      text.split("\n").forEach((line, i) => { if (line.includes("TODO")) problems.push(`${file}: ${i + 1}行目: TODO が残っています`); });
+      text.split("\n").forEach((line, i) => { if (line.includes("TODO")) problems.push(`${file}: line ${i + 1}: TODO left`); });
       const [, title = "", rest = ""] = text.match(/^\s*#\s+(.+?)[ \t]*(?:\r?\n([^]*))?$/) ?? [, "", text];
       const body = markdown(rest);
       for (const [, item = "", words = ""] of body.join("").matchAll(/<li data-item="([^"]+)">(.*?)<\/li>/g)) {
-        if (items[item]) problems.push(`${file}: 「${item}:」という項目が、screens/${id}/ に2つあります`);
+        if (items[item]) problems.push(`${file}: item "${item}:" appears twice in screens/${id}/`);
         items[item] = words.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code));
       }
       return { name, title: title || name.replace(/\.md$/, ""), headed: Boolean(title), body };

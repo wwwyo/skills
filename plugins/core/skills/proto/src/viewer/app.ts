@@ -12,6 +12,9 @@ import { icon, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
 const FILES = window.protoFiles ?? {};
+// 要件を開いていたか。serve がファイルの変更で開き直しても、読んでいた所に戻す
+const PANE = `proto-pane:${location.pathname}`;
+const opened = () => { try { return sessionStorage.getItem(PANE) === "spec"; } catch { return false; } };
 interface Branch { name: string; path: string; children?: Branch[] }
 const branchOf = (paths: string[], at = ""): Branch[] => {
   const names = [...new Set(paths.map((path) => path.slice(at.length).split("/")[0] ?? ""))];
@@ -66,7 +69,7 @@ export class ProtoApp extends LitElement {
   constructor(studio: Studio) {
     super();
     this.studio = studio;
-    Object.assign(this, { pane: "list", filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
+    Object.assign(this, { pane: opened() ? "spec" : "list", filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -75,7 +78,7 @@ export class ProtoApp extends LitElement {
     const [board, player] = ["board", "player"].map((id) => this.querySelector<HTMLElement>(`#${id}`));
     const side = this.querySelector<HTMLElement>("#side > ui-resizable-panel");
     if (!board || !player || !side) return;
-    // パネルの幅は ui-resizable が決める。図・触る画面・下の帯は、この値で場所を合わせる
+    // Panel widthは ui-resizable が決める。図・触る画面・下の帯は、この値で場所を合わせる
     const widen = () => {
       document.documentElement.style.setProperty("--proto-side", `${side.offsetWidth}px`);
       this.#player?.layout();
@@ -119,6 +122,7 @@ export class ProtoApp extends LitElement {
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
     document.body.classList.toggle("filing", this.filing);
     if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
+    if (changed.has("pane")) try { sessionStorage.setItem(PANE, this.pane); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
   }
 
@@ -151,12 +155,10 @@ export class ProtoApp extends LitElement {
     this.report();
     if (this.model !== model) {
       const moved = this.model?.id !== id;
-      const first = !this.model;
       this.model = model;
       document.title = `${model.F.title} | ${studio.APP.title}`;
       // 一覧を開いている間はそのまま。要件を開いている間は、図のページの要件にする
       if (moved) this.tab = "";
-      if (first && asks === id) this.pane = "spec";
       this.board.draw(model);
       if (moved) this.board.home();
     }
@@ -212,56 +214,63 @@ export class ProtoApp extends LitElement {
       </main>
       <ui-resizable id="side" auto-save-id="proto-side">
         <ui-resizable-panel id="side-panel" default-size="304px" min-size="240px" max-size="100">${this.#panel()}</ui-resizable-panel>
-        <ui-resizable-handle aria-label="パネルの幅"></ui-resizable-handle>
+        <ui-resizable-handle aria-label="Panel width"></ui-resizable-handle>
         <ui-resizable-panel id="side-rest"></ui-resizable-panel>
       </ui-resizable>
       <div id="folded" class="bar float" ?hidden=${!folded}>
-        ${tool("panel", "パネルを開く", { go: () => { this.folded = false; }, side: "right", expanded: false })}
-        <button type="button" class="now" @click=${() => { this.folded = false; if (this.pane === "list") this.pane = "spec"; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
+        ${tool("panel", "Show panel", { go: () => { this.folded = false; }, side: "right", expanded: false })}
+        <button type="button" class="now" @click=${() => { this.folded = false; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
       </div>
       <div id="tools" class="bar float">
-        ${tool("folder", "ファイル", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
-        ${noted ? html`<button type="button" id="noted" aria-label="コメントの一覧（残り ${left} 件）" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
+        ${tool("folder", "Files", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
+        ${noted ? html`<button type="button" id="noted" aria-label="Comments (${left} open)" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
-      ${this.filing ? html`<aside id="files" class="float" aria-label="ファイル"><h2>ファイル</h2><div class="body">${this.#files()}</div></aside>` : nothing}
-      <div id="zoom" class="bar float" role="group" aria-label="図の大きさ" ?hidden=${playing || Boolean(file)}>
-        ${tool("less", "小さくする", { go: () => this.board.zoom(0.8), side: "top", hint: "−" })}
-        <output aria-label="実寸に対する大きさ">${this.zoom}%</output>
-        ${tool("more", "大きくする", { go: () => this.board.zoom(1.25), side: "top", hint: "+" })}
-        ${tool("whole", "全体を入れる", { go: () => this.board.whole(), side: "top", hint: "0" })}
+      ${this.filing ? html`<aside id="files" class="float" aria-label="Files"><h2>Files</h2><div class="body">${this.#files()}</div></aside>` : nothing}
+      <div id="zoom" class="bar float" role="group" aria-label="Zoom" ?hidden=${playing || Boolean(file)}>
+        ${tool("less", "Zoom out", { go: () => this.board.zoom(0.8), side: "top", hint: "−" })}
+        <output aria-label="Zoom level">${this.zoom}%</output>
+        ${tool("more", "Zoom in", { go: () => this.board.zoom(1.25), side: "top", hint: "+" })}
+        ${tool("whole", "Fit to view", { go: () => this.board.whole(), side: "top", hint: "0" })}
       </div>
-      <div id="modes" class="bar float" role="group" aria-label="触るかコメントするか" ?hidden=${!this.commentable || Boolean(file)}>
-        ${tool("cursor", "選ぶ・触る", { go: () => this.#comments.turn(false), side: "top", pressed: !commenting })}
-        ${tool("comment", "コメントする要素を選ぶ", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting })}
+      <div id="modes" class="bar float" role="group" aria-label="Mode" ?hidden=${!this.commentable || Boolean(file)}>
+        ${tool("cursor", "Select", { go: () => this.#comments.turn(false), side: "top", pressed: !commenting })}
+        ${tool("comment", "Comment", { go: () => this.#comments.turn(!commenting), side: "top", pressed: commenting })}
       </div>
-      ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>直す所が ${wrong.length} 件</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
+      ${wrong.length ? html`<details id="problems" class="float" role="alert"><summary>${wrong.length} ${wrong.length === 1 ? "problem" : "problems"}</summary><ul>${wrong.map((text) => html`<li>${text}</li>`)}</ul></details>` : nothing}`;
   }
 
   #panel() {
     const { model, pane, folded } = this;
-    const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="一覧に戻る（${model.F.title}）" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
+    const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1>${this.studio.APP.title}</h1>`;
-    return html`<aside id="panel" class="float" aria-label="一覧と要件" ?hidden=${folded}>
+    return html`<aside id="panel" class="float" aria-label="Features and requirements" ?hidden=${folded}>
       <header>${head}
-        ${tool("panel", "パネルを畳む", { go: () => { this.folded = true; }, expanded: true })}
+        ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}
       </header>
       ${pane === "spec" && model ? this.#spec(model) : html`<div class="body">${this.#list()}</div>`}
     </aside>`;
   }
   #list() {
-    return html`<nav class="list" aria-label="機能">${[...this.studio.models.values()].map(({ id, F }) => html`<a href="#${id}" aria-current=${id === this.model?.id ? "page" : nothing} @click=${(e: MouseEvent) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      // いま図に出ているページなら、図はそのままにする
-      if (id === this.model?.id) e.preventDefault();
-      this.pane = "spec";
-    }}>${F.title}</a>`)}</nav>`;
+    // 行は図を替えるだけにし、パネルの中身は、隣のボタンを押した時だけ要件に替える
+    return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F }) => {
+      const here = id === this.model?.id;
+      return html`<div class="row ${here ? "here" : ""}"><a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        // いま図に出ているページなら、図はそのままにする
+        if (here && !this.file && !this.playing) e.preventDefault();
+        if (narrow()) this.folded = true;
+      }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
+        this.pane = "spec";
+        if (!here) location.hash = id;
+      }, side: "right" }) : nothing}</div>`;
+    })}</nav>`;
   }
   #spec({ F }: Model) {
     const [only] = F.docs;
     if (F.docs.length < 2) return html`<div class="body prose">${only?.headed ? html`<h2>${only.title}</h2>` : nothing}${only ? bodyOf(only) : nothing}</div>`;
     const open = F.docs.find((d) => d.name === this.tab) ?? only;
     return html`<ui-tabs .value=${open?.name} @valuechange=${(e: CustomEvent<{ value: string }>) => { this.tab = e.detail.value; }}>
-      <ui-tabs-list aria-label="文書"><ui-tabs-indicator></ui-tabs-indicator>${F.docs.map((d) => html`<ui-tabs-tab value=${d.name}><button type="button">${d.title}</button></ui-tabs-tab>`)}</ui-tabs-list>
+      <ui-tabs-list aria-label="Documents"><ui-tabs-indicator></ui-tabs-indicator>${F.docs.map((d) => html`<ui-tabs-tab value=${d.name}><button type="button">${d.title}</button></ui-tabs-tab>`)}</ui-tabs-list>
       ${F.docs.map((d) => html`<ui-tabs-panel class="body prose" value=${d.name}>${d === open ? bodyOf(d) : nothing}</ui-tabs-panel>`)}
     </ui-tabs>`;
   }
@@ -274,7 +283,7 @@ export class ProtoApp extends LitElement {
       <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "flow" : isTokens(path) ? "swatch" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
       ${children ? html`<ui-tree-group>${children.map(row)}</ui-tree-group>` : nothing}
     </ui-tree-item>`;
-    return html`<ui-tree aria-label="ファイル" mode="none" expand-on-press="false" .current=${current} default-expanded=${folders(tree).join(",")} @action=${(e: CustomEvent<{ value: string }>) => this.#pick(e.detail.value)}>${tree.map(row)}</ui-tree>`;
+    return html`<ui-tree aria-label="Files" mode="none" expand-on-press="false" .current=${current} default-expanded=${folders(tree).join(",")} @action=${(e: CustomEvent<{ value: string }>) => this.#pick(e.detail.value)}>${tree.map(row)}</ui-tree>`;
   }
   #pick(path: string) {
     const [, id, name] = path.match(/^screens\/([^/]+)\/(.*)$/) ?? [];
@@ -293,14 +302,14 @@ export class ProtoApp extends LitElement {
   #tokens(path: string) {
     if (path.endsWith("/")) return samples(path, this.studio);
     return html`<ui-tabs default-value="look">
-      <ui-tabs-list aria-label="見せ方"><ui-tabs-indicator></ui-tabs-indicator><ui-tabs-tab value="look"><button type="button">見本</button></ui-tabs-tab><ui-tabs-tab value="css"><button type="button">CSS</button></ui-tabs-tab></ui-tabs-list>
+      <ui-tabs-list aria-label="View"><ui-tabs-indicator></ui-tabs-indicator><ui-tabs-tab value="look"><button type="button">Preview</button></ui-tabs-tab><ui-tabs-tab value="css"><button type="button">CSS</button></ui-tabs-tab></ui-tabs-list>
       <ui-tabs-panel value="look">${samples(path, this.studio)}</ui-tabs-panel>
       <ui-tabs-panel value="css"><pre tabindex="0">${FILES[path]}</pre></ui-tabs-panel>
     </ui-tabs>`;
   }
   #sheet(path: string) {
     const image = path.startsWith("images/") ? window.protoImages?.[path.slice(7)] : undefined;
-    return html`<article id="file"><header>${tool("back", "流れに戻る", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
+    return html`<article id="file"><header>${tool("back", "Back to flow", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
       ${isTokens(path) ? this.#tokens(path) : image ? html`<img src=${image} alt=${path}>` : html`<pre tabindex="0">${FILES[path]}</pre>`}</article>`;
   }
 }

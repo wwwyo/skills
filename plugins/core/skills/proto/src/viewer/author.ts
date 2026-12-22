@@ -14,7 +14,7 @@ export const features = new Map<string, Feature>();
 let reading: Feature | undefined;
 window.protoDocs = (docs) => { features.set(docs.id, (reading = docs as Feature)); };
 window.flow = (told) => { Object.assign(reading ?? {}, told); };
-window.image = (name) => window.protoImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
+window.image = (name) => window.protoImages?.[name] ?? (problems.push(`images/${name} does not exist`), "");
 
 const sheet = (text: string) => { const made = new CSSStyleSheet(); made.replaceSync(text); return made; };
 const { tokens = "", shared = "" } = window.protoCss ?? {};

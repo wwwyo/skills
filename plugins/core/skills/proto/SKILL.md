@@ -1,78 +1,78 @@
 ---
 name: proto
-description: 要件と画面の流れを同じ画面で見て、触って確かめる HTML のプロトタイプを作る。1フォルダが1機能のページになり、要件と、画面を線でつないだ流れの図を並べ、A・B・C の案をその場で選べる。画面は Lit で書き、CLI で作成・検査・スクリーンショット・1つの HTML への書き出しをする。
+description: Build an HTML prototype that shows requirements and the screen flow side by side, so people can check them by using them. One folder is one feature page, with its requirements, a diagram of connected screens, and A/B/C choices to switch between on the spot. Screens are written in Lit; a CLI scaffolds, checks, takes screenshots and writes a single HTML file.
 disable-model-invocation: true
 ---
 
 # proto
 
-要件・画面の流れ・手触りを、作る前に見て触って確かめるためのプロトタイプを作る。書くのは置き場の中の短いファイルだけで、一覧・要件のパネル・流れの図・触る画面・コメントは、CLI が 1 つの HTML にまとめて付ける。
+Build a prototype to see, use and check requirements, the screen flow and the feel before building the real thing. You write only a few short files. The CLI bundles them into one HTML file and adds the feature list, the requirements panel, the flow diagram, the playable screens and comments.
 
-CLI は [scripts/proto.mjs](scripts/proto.mjs)。Node 22 以上か Bun と、手元の Chrome か Chromium で動く。install は要らない。以下の `proto` は `node <この skill の dir>/scripts/proto.mjs` のこと。
+The CLI is [scripts/proto.mjs](scripts/proto.mjs). It runs on Node 22+ or Bun and uses the local Chrome or Chromium. There is nothing to install. Below, `proto` means `node <this skill's directory>/scripts/proto.mjs`.
 
 ```bash
-proto --help            # command の一覧
-proto man               # 全体の作り。まずこれを読む
-proto man flow          # topic ごとの書き方（docs・screen・flow・project・refs）
+proto --help            # list the commands
+proto man               # the overview; read this first
+proto man flow          # how to write each part (docs, screen, flow, project, refs)
 ```
 
-知らない書き方を推測で書かない。使う前に `man` で引く。
+Do not guess syntax you do not know. Look it up with `man` before using it.
 
-## 1. つかむ
+## 1. Look around
 
-- 置き場（`proto.js` のあるフォルダ。既定は `design/`）があれば、`tree` で機能・要件・画面の ref を見て、`diagnostics` で元からある問題を知っておく。無ければ `init --title <アプリの名前>` で作る
-- 対象のアプリがあれば、色・文字・余白の値を `tokens/` に、よく使う部品を `components/` に写し、いまの姿に合わせる。置き場にもうある物は作り直さずに使う
-- 手本は [assets/sample/](assets/sample/)。`strike` は A・B・C の案がある機能、`offline` は案の無い機能
+- If there is a prototype (a folder with `proto.js`, `design/` by default), run `tree` to see its features, requirements and screen refs, and `diagnostics` to learn which problems it already has. If not, create one with `init --title <app name>`
+- If the prototype is for an existing app, copy its colors, type and spacing into `tokens/` and its common parts into `components/`, so it looks like the app does today. Reuse what is already in the prototype instead of rebuilding it
+- For an example, see [assets/sample/](assets/sample/). `strike` is a feature with A, B and C choices; `offline` has none
 
-## 2. 書く
+## 2. Write
 
-`add <id> --title <機能の名前>` で足し、次の順に書く。
+Add a feature with `add <id> --title <feature name>`, then write in this order.
 
-1. **`*.md`**: 誰がどんな時に困っているかと、「はい・いいえ」で答えられる要件を 1 文ずつ（`man docs`）
-2. **`flow.js`**: どんな画面があり、何をすると次の画面になるか（`man flow`）
-3. **`screen.js`**: どの姿もプロパティだけから描く Lit の要素 1 つ（`man screen`）
+1. **`*.md`**: who has trouble and when, then the requirements, one sentence each, that can be answered yes or no (`man docs`)
+2. **`flow.js`**: which screens there are, and what leads from one to the next (`man flow`)
+3. **`screen.js`**: one Lit element that draws every state from its properties alone (`man screen`)
 
-- 流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる
-- 文言・名前・数字は、実際にありそうな物にする。長い名前や 0 件など、崩れやすい中身も、流れの中の画面にして見せる
-- 案は、決め手が本当に分かれる所にだけ作り、違いが一目で分かるものにする。案ごとに得るもの・失うものを `.md` に書く
-- 見て分かることは説明しない。見えない決まり（いつ消えるか、上限、続けて押した時）だけを `data-doc` に書く
+- Besides the path where all goes well, put the empty, loading, failed and no-permission states this feature can reach in the flow
+- Use wording, names and numbers that could be real. Show content that tends to break the layout, such as long names or zero items, as screens in the flow
+- Offer choices only where the decision could really go either way, and make them differ at a glance. Write what each one gains and loses in a `.md`
+- Do not explain what can be seen. Use `data-doc` only for rules that cannot be seen: when something disappears, limits, what repeated presses do
 
-## 3. 目で見る
+## 3. Look at it
 
 ```bash
-proto render strike -o <一時 dir>/flow.png                                # 流れの図
-proto render strike/struck --context undo=B --context theme=dark -o …     # 1画面。案と条件を替えて
+proto render strike -o <temp dir>/flow.png                                # the flow diagram
+proto render strike/struck --context undo=B --context theme=dark -o …     # one screen, with another choice and condition
 ```
 
-書いた物から見た目を想像しない。撮った PNG を開いて、重なり・はみ出し・文字の切れ・目立つ順番を見て直す。全部の案と、暗い画面・小さい幅・長い中身の画面を見る。撮った画像は置き場に入れない。
+Do not imagine the result from the source. Open the PNG and fix overlaps, overflow, cut-off text and the order in which things draw the eye. Look at every choice, and at the dark, narrow and long-content screens. Keep the images out of the prototype folder.
 
-## 4. 確かめる
+## 4. Check
 
-- `diagnostics` を「問題はありません」にする。案と条件を替えながら、書いてある操作を本当に行い、次の画面に書いた `state` と同じになるかを見る。押せない要素、要件と画面のずれ、推しと見分けが付かない案も知らせる
-- `build` した HTML をブラウザで開き、再生ボタンから触る。動きの速さ・割り込み・指の届く所は、撮った画像では分からない
+- Get `diagnostics` to say "No problems". It performs every step you wrote under each choice and condition, and checks that the result equals the `state` of the next screen. It also reports elements that cannot be pressed, requirements that do not match the screens, and choices that look the same as the recommended one
+- Open the built HTML in a browser and use it from the play button. Images do not show the speed of motion, interruptions or reach
 
-## 見せる
+## Show it
 
-見る人は、下の真ん中のボタンから要素を選んでコメントを書ける。渡し方は、どこで見るかで選ぶ。
+People comment by picking an element with the button at the bottom center. How to hand it over depends on where they look at it.
 
-**同じ端末で見る**: `serve` を裏で動かしたままにし、出た URL を渡す。
+**On the same computer**: keep `serve` running in the background and give them the URL it prints.
 
 ```bash
-proto serve             # URL を出し、止めるまで動く
-proto comments          # まだ対応していないコメント（id・宛先・文）
+proto serve             # prints a URL and runs until stopped
+proto comments          # open comments (id, anchor, text)
 proto comments done <id>
 ```
 
-コメントを見てと言われたら `comments` で読み、宛先をそのまま `render` に渡して指された所を見てから直す。直した物から `done` にする。ファイルを直すと、開いている画面も新しくなる。答えが要るコメントや、直さないと決めた物は `done` にせず、理由を伝えて決めてもらう。
+When asked to look at the comments, read them with `comments`, pass each anchor to `render` as it is to see what it points at, then fix it and mark it `done`. Open pages follow file changes. If a comment needs an answer, or you decide not to act on it, do not mark it `done`; explain why and let them decide.
 
-**HTML を渡す**: `build` した `index.html` は外から何も読まないので、そのまま開ける。コメントは見た人のブラウザに残り、右上の一覧の「全部コピー」で宛先付きの文になるので、それを貼ってもらう。
+**As an HTML file**: the built `index.html` loads nothing from outside, so it opens as it is. Comments stay in the viewer's browser. "Copy all" in the comment list at the top right turns them into text with anchors; ask them to paste it to you.
 
-**Artifact で見せる**: Artifact を作れるなら publish してリンクを渡し、直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡すと、コメントは claude.ai のコメントになり、コピーしなくても届く。コメントの宛先（`strike/struck?undo=A&theme=dark #restore`）は、そのまま `render` に渡せる。どれも使えなければ、スクリーンショットを渡す。
+**As an Artifact**: if you can create Artifacts, publish it, share the link, and publish fixes as new versions of the same Artifact. If the publishing tool accepts capability declarations, pass `{ "comments": { "customAnchors": true } }`; comments then become claude.ai comments and reach you without copying. Their anchors (`strike/struck?undo=A&theme=dark #restore`) can be passed to `render` as they are. If none of this is available, send screenshots.
 
-伝えるのは、触ってほしい流れと、決めてほしい所だけにする。
+Tell them only which flow to try and what you need them to decide.
 
-## 渡す
+## Hand it over
 
-決まった案を `flow.js` の `agreed` に書く。作る人や agent には置き場の場所を伝え、`brief <id>` を読んでもらう。要件と確かめる手順・決まり・決まった案の流れを、その場で元のファイルから組み立てて出す。出力を別の所に写すと古くなるので写さない。
+Write the choices that were made in `agreed` in `flow.js`. Tell whoever builds it, person or agent, where the prototype is and have them read `brief <id>`. It puts together the requirements and how to check them, the rules and the flow of the agreed choices from the current files. Do not copy its output elsewhere, where it would go stale.
 
-守ってもらうのは `.md` の要件と `data-doc`。`screen.js` にしか無い動きは仮なので、残したい動きは `data-doc` に、決めなかったことは `.md` に書いてから渡す。プロトタイプのコードは製品に写さない。
+What must be kept is the requirements in the `.md` files and `data-doc`. Behavior that exists only in `screen.js` is a placeholder, so before handing over, write behavior worth keeping in `data-doc` and what was left undecided in a `.md`. Do not copy prototype code into the product.

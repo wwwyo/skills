@@ -58,7 +58,7 @@ try {
   const html = await built(fresh);
   assert.match(html, /title: "最初の機能"/);
   assert.match(html, /define\("screen-first"/);
-  assert.match(html, /TODO が残っています/);
+  assert.match(html, /TODO left/);
   assert.doesNotMatch(html, /<(script|link|img)[^>]+(src|href)="https?:/, "外から何も読まない");
   assert.notEqual((await run(work, "build")).status, 0, "置き場でない所では断る");
 
@@ -107,7 +107,7 @@ try {
   assert.deepEqual(Object.keys(files).sort(), ["proto.js", "screens/first/flow.js", "screens/first/notes.md", "screens/first/requirements.md", "screens/first/screen.js", "tokens/colors.css"]);
 
   const probe = await run(fresh, "tree");
-  if (/Chrome か Chromium が見つかりません/.test(probe.out)) {
+  if (/Chrome or Chromium not found/.test(probe.out)) {
     console.log("Chrome が無いので、ブラウザを使う確認は飛ばします");
   } else {
     let copies = 0;
@@ -131,12 +131,12 @@ try {
 
     await together([
       async () => {
-        assert.match(await ok(fresh, "diagnostics"), /問題はありません/);
+        assert.match(await ok(fresh, "diagnostics"), /No problems/);
         // 配列の中を書き換えると、値は合っていても Lit は描き直さない
         for (const [file, from, to] of [["flow.js", "pressed: false", "pressed: []"], ["flow.js", "pressed: true", "pressed: [1]"], ["screen.js", "this.pressed = true", "this.pressed.push(1)"], ["screen.js", "this.pressed ?", "this.pressed.length ?"]]) edit(fresh, `screens/first/${file}`, from, to);
-        assert.match((await run(fresh, "diagnostics")).out, /「pressed」は、state は合っているのに画面が変わっていません/);
+        assert.match((await run(fresh, "diagnostics")).out, /"pressed": the state matches but the screen did not change/);
       },
-      async () => assert.match(await ok(still, "diagnostics"), /問題はありません/),
+      async () => assert.match(await ok(still, "diagnostics"), /No problems/),
       async () => {
         const { features } = JSON.parse(await ok(still, "tree", "--json"));
         assert.deepEqual(features.map((p) => p.id), ["offline", "strike"]);
@@ -150,37 +150,37 @@ try {
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),
 
       // brief は決まった案だけを出し、決まる前は断る
-      async () => assert.match((await run(still, "brief", "strike")).out, /案が決まっていません/),
+      async () => assert.match((await run(still, "brief", "strike")).out, /No agreed choice yet/),
       async () => {
         const dir = sample();
         edit(dir, flow, "  nodes: {", '  agreed: { undo: "B" },\n  nodes: {');
         const brief = await ok(dir, "brief", "strike");
-        for (const words of ["- 行の中に「戻す」を出す（見送り: ", "- back: 押し間違えても、その場で戻せる → struck で見える", "- tidy: 消した物をまとめて片付けられる → struck で #clear を押す → cleared", "  + [卵 戻す] #卵 pressed", "何を決めたかを書き残す"]) assert.ok(brief.includes(words), `brief に「${words}」が無い\n${brief}`);
+        for (const words of ["- 行の中に「戻す」を出す (not chosen: ", "- back: 押し間違えても、その場で戻せる → seen in struck", "- tidy: 消した物をまとめて片付けられる → struck: press #clear → cleared", "  + [卵 戻す] #卵 pressed", "write down what you decided"]) assert.ok(brief.includes(words), `brief に「${words}」が無い\n${brief}`);
         assert.ok(!brief.includes("#toast"), "見送った案の決まりは出さない");
       },
 
       // 要件と画面のずれを知らせる
-      caught(requirements, "- tidy:", "- neat:", /「neat: 消した物をまとめて片付けられる」を指す要素[^]*「tidy」が、どの \.md の項目にもありません/),
-      caught(requirements, "- tap: ", "- left: ", /「left:」という項目が、screens\/strike\/ に2つあります/),
+      caught(requirements, "- tidy:", "- neat:", /no screen has an element for "neat: 消した物をまとめて片付けられる"[^]*data-meets "tidy" is not an item in any \.md/),
+      caught(requirements, "- tap: ", "- left: ", /item "left:" appears twice in screens\/strike\//),
       async () => {
         const dir = sample();
         writeFileSync(join(dir, "screens/strike/screen.css"), ".a {}");
-        assert.match((await run(dir, "diagnostics")).out, /screens\/strike\/screen\.css: 読まれません/);
+        assert.match((await run(dir, "diagnostics")).out, /screens\/strike\/screen\.css: not read/);
       },
 
       // 書いた操作を本当に行い、書いた state と比べる
-      caught(flow, 'click: "#restore"', 'click: "#none"', /「restored」の操作ができません: #none の要素がありません/),
-      caught(flow, "wait: 4000", "wait: 3000", /「struck\/2」の操作ができません: 3000 ミリ秒を待っている要素がありません/),
-      caught(flow, '{ state: { last: "卵", done: ["卵"] } }', '{ state: { last: "卵", done: ["牛乳"] } }', /「struck」（undo=B）に書いた state と、操作した結果が違います: done は、書いたのが \["牛乳"\]、結果が \["卵"\]/),
-      caught(screen, ".back {", "#page::before { content: ''; position: absolute; inset: 0; z-index: 9; } .back {", /重なっていて押せません|の上に/),
-      caught(screen, "last: {}, ", "", /「last」が static properties にありません/),
+      caught(flow, 'click: "#restore"', 'click: "#none"', /"restored": the step failed: #none does not exist/),
+      caught(flow, "wait: 4000", "wait: 3000", /"struck\/2": the step failed: nothing is waiting 3000 ms/),
+      caught(flow, '{ state: { last: "卵", done: ["卵"] } }', '{ state: { last: "卵", done: ["牛乳"] } }', /"struck" \(undo=B\): the state in flow\.js differs from the result: done is \["牛乳"\] in flow\.js but \["卵"\] in the result/),
+      caught(screen, ".back {", "#page::before { content: ''; position: absolute; inset: 0; z-index: 9; } .back {", /is covered by/),
+      caught(screen, "last: {}, ", "", /state "last" is not in static properties/),
 
       // flow.js の書き間違いを知らせる
-      caught(flow, 'as: "一覧を開く", ', "", /「open」に、見出し（as）がありません/),
-      caught(flow, 'from: "struck",', 'from: "nowhere",', /from「nowhere」が、先に書いた画面にありません/),
-      caught(flow, "  nodes: {", '  agreed: { undo: "D" },\n  nodes: {', /agreed の undo: "D" が、choices にありません/),
-      caught(flow, 'from: "struck", click: "#clear",', 'from: "struck",', /「tidy」は押す要素に付いていますが、flow\.js のどこでも押していません/),
-      caught(flow, "wait: 4000", "waits: 4000", /waits は使えません/),
+      caught(flow, 'as: "一覧を開く", ', "", /"open" has no heading \(as\)/),
+      caught(flow, 'from: "struck",', 'from: "nowhere",', /from "nowhere" is not an earlier screen/),
+      caught(flow, "  nodes: {", '  agreed: { undo: "D" },\n  nodes: {', /agreed undo: "D" is not in choices/),
+      caught(flow, 'from: "struck", click: "#clear",', 'from: "struck",', /"tidy" is on a pressable element, but nothing in flow\.js presses it/),
+      caught(flow, "wait: 4000", "waits: 4000", /waits is not allowed/),
       caught("screens/offline/screen.js", "render() {", "render( {", /offline\/screen\.js/),
     ]);
   }

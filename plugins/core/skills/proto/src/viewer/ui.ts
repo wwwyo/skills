@@ -46,13 +46,13 @@ export interface Turning { condition: Condition; open: boolean; turn(next: Condi
 /** 画面ごとの条件。見出しの横のボタンから開き、その画面だけを切り替える */
 export const conditions = ({ axes }: Studio, { condition, open, turn, reopen }: Turning) => {
   if (!axes.length) return nothing;
-  const changed = condition.picked.filter((p) => !p.usual).map((p) => p.title).join("・");
-  const label = `この画面の条件を変える（いまは ${condition.picked.map((p) => p.title).join("・")}）`;
+  const changed = condition.picked.filter((p) => !p.usual).map((p) => p.title).join(", ");
+  const label = `Change conditions (now ${condition.picked.map((p) => p.title).join(", ")})`;
   // 中身は開く時に描き、閉じる動きが終わってから消す
   const told = (e: CustomEvent<{ value: boolean }>) => { if (e.detail.value === (e.type === "openchange")) reopen(e.detail.value); };
   return html`<ui-popover @openchange=${told} @openchangecomplete=${told}>
-    <ui-popover-trigger><button class="turn" type="button" aria-label=${label} title="条件を変える">${icon("tune")}${changed ? html`<span>${changed}</span>` : nothing}</button></ui-popover-trigger>
-    <ui-popover-content class="float" side="bottom" align="end" side-offset="6" collision-padding="12" aria-label="この画面の条件">${open ? axes.map(({ id, options }) => html`
+    <ui-popover-trigger><button class="turn" type="button" aria-label=${label} title="Change conditions">${icon("tune")}${changed ? html`<span>${changed}</span>` : nothing}</button></ui-popover-trigger>
+    <ui-popover-content class="float" side="bottom" align="end" side-offset="6" collision-padding="12" aria-label="Conditions">${open ? axes.map(({ id, options }) => html`
       <ui-radio-group class="menu" aria-label=${id} .value=${condition.picked.find((p) => p.id === id)?.key} @valuechange=${(e: Event) => turn(condition.next(id, picked(e)))}>
         ${Object.entries(options).map(([key, { title }]) => html`<label><ui-radio value=${key}><ui-radio-indicator>${icon("check")}</ui-radio-indicator></ui-radio>${title}</label>`)}
       </ui-radio-group>`) : nothing}</ui-popover-content>

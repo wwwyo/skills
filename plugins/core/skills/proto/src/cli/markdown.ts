@@ -41,7 +41,7 @@ export const markdown = (text: string): string[] => {
       const items: string[][] = [];
       for (const l of take((l) => same(l) || /^\s+\S/.test(l))) {
         if (mark.test(l)) items.push([l.replace(mark, "")]);
-        else items.at(-1)?.push(l.replace(/^\s+([-*]|\d+[.)])\s/, "・"));
+        else items.at(-1)?.push(l.replace(/^\s+([-*]|\d+[.)])\s/, "• "));
       }
       out.push(`<${kind}>${items.map((item) => {
         const text = join(item);

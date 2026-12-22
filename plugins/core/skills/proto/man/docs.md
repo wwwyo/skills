@@ -1,27 +1,27 @@
 # docs — screens/<id>/*.md
 
-拡張子が `.md` のファイルは、ファイル名の順に全部パネルへ出る。2 つ以上あれば 1 ファイルが 1 つのタブになり、先頭の `#` の見出し（無ければファイル名）がタブの名前になる。見出しや並べ方に決まりは無い。
+Every `.md` file is shown in the panel, in file name order. With two or more, each file is a tab named after its first `#` heading, or its file name if it has none. Headings and order are up to you.
 
-使えるのは、見出し・段落・箇条書き・番号・引用・表・コード・太字・リンク（http と https）。HTML は文字のまま出る。
+You can use headings, paragraphs, lists, numbered lists, quotes, tables, code, bold and links (http and https). HTML is shown as text.
 
-## 要件
+## Requirements
 
-特別なのは、頭に名前を付けた箇条書きだけ。
+Only a list item that starts with a name is special.
 
 ```md
-- tap: 片手で1回押すだけで消せる
+- tap: One press with one hand checks an item off
 ```
 
-画面の要素に `data-meets="tap"` と書くと、この文が要素の横に出る（`man screen`）。
+Write `data-meets="tap"` on an element of a screen and this sentence appears next to it (`man screen`).
 
-- 名前は小文字の英数字とハイフン。機能の中で重ねない
-- 見る人が「はい・いいえ」で答えられる 1 文にする。「使いやすい」のように答えの割れる文は、何が起きれば満たすかに直す
-- 指す要素が無い要件と、要件の無い名前は `diagnostics` が知らせる
+- Names use lowercase letters, digits and hyphens, and are unique within the feature
+- Write one sentence a viewer can answer yes or no. If people could disagree on the answer, as with "easy to use", say what has to happen instead
+- `diagnostics` reports requirements no element points to, and names with no requirement
 
-## 要件のほかに書くこと
+## What else to write
 
-- 誰が、どんな時に困っているか
-- 案がある時は、案ごとに得るものと失うもの、どれを推すか
-- 決めなかったこと
+- Who has trouble, and when
+- For choices: what each one gains and loses, and which you recommend
+- What was left undecided
 
-秒数や上限のような細かい決まりは、画面の `data-doc` だけに書く。両方に書くと、片方だけ直って食い違う。
+Write detailed rules such as seconds and limits only in `data-doc` on the screen. Written in both places, one gets updated and they disagree.

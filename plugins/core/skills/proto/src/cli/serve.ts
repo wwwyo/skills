@@ -18,39 +18,39 @@ const versionOf = (dir: string): string => readdirSync(dir, { withFileTypes: tru
 const bodyOf = async (req: IncomingMessage): Promise<unknown> => {
   let text = "";
   req.setEncoding("utf8");
-  for await (const part of req) if ((text += part).length > LIMIT) throw new Error("長すぎます");
+  for await (const part of req) if ((text += part).length > LIMIT) throw new Error("Too long");
   return JSON.parse(text);
 };
 
 export const serve = async (dir: string, asked?: string) => {
   const port = asked === undefined ? PORT : Number(asked);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) fail("--port は 65535 までの数で書いてください");
+  if (!Number.isInteger(port) || port < 0 || port > 65535) fail("--port must be a number up to 65535");
   const server = createServer(async (req, res) => {
     const send = (status: number, type: string, body: string) => res.writeHead(status, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" }).end(body);
     const state = () => send(200, "application/json", JSON.stringify({ version: versionOf(dir), notes: notesOf(dir) }));
     try {
       // ほかのサイトの page から読み書きされないように、宛先の名前と、JSON で送ることを確かめる
       const { port: own } = server.address() as AddressInfo;
-      if (![`localhost:${own}`, `127.0.0.1:${own}`].includes(req.headers.host ?? "")) return send(403, "text/plain", "この端末からだけ開けます");
+      if (![`localhost:${own}`, `127.0.0.1:${own}`].includes(req.headers.host ?? "")) return send(403, "text/plain", "Only available on this computer");
       const path = (req.url ?? "/").split("?")[0];
       if (req.method === "GET" && path === "/") return send(200, "text/html", bundle(dir, versionOf(dir)));
       if (req.method === "GET" && path === "/comments") return state();
       if (req.method === "POST" && path === "/comments") {
-        if (req.headers["content-type"] !== "application/json") return send(415, "text/plain", "JSON で送ってください");
+        if (req.headers["content-type"] !== "application/json") return send(415, "text/plain", "Send JSON");
         const note = await bodyOf(req).catch(() => undefined);
-        if (!isNote(note)) return send(400, "text/plain", "id・anchor・text が要ります");
+        if (!isNote(note)) return send(400, "text/plain", "id, anchor and text are required");
         // 文が空なら消す
         if (note.text) put(dir, note); else drop(dir, note.id);
         return state();
       }
-      return send(404, "text/plain", "ありません");
+      return send(404, "text/plain", "Not found");
     } catch (error) { return send(500, "text/plain", error instanceof Error ? error.message : String(error)); }
   });
   const listen = (at: number) => new Promise<void>((done, failed) => { server.once("error", failed).listen(at, "127.0.0.1", () => { server.off("error", failed); done(); }); });
   await listen(port).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "EADDRINUSE") throw error;
     // 番号を頼まれていなければ、空いている所で開く
-    return asked === undefined ? listen(0) : fail(`port ${port} は使われています`);
+    return asked === undefined ? listen(0) : fail(`Port ${port} is in use`);
   });
   ignore(dir, [".comments.json"]);
   console.log(`http://localhost:${(server.address() as AddressInfo).port}/`);

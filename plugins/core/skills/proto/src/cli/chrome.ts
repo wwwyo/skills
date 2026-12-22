@@ -19,7 +19,7 @@ const findChrome = () => {
     ...["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"].map((name) => `/Applications/${name}.app/Contents/MacOS/${name}`),
     ...(process.env.PATH ?? "").split(delimiter).flatMap((dir) => ["google-chrome", "google-chrome-stable", "chromium"].map((name) => join(dir, name))),
     ...downloaded,
-  ].find(usable) ?? fail("Chrome か Chromium が見つかりません。CHROME_PATH に実行ファイルを渡してください");
+  ].find(usable) ?? fail("Chrome or Chromium not found. Set CHROME_PATH to the executable");
 };
 
 interface Thrown { text: string; url?: string; lineNumber: number; exception?: { description?: string } }
@@ -45,7 +45,7 @@ export const browse = async <T>(source: string, work: (page: Page) => Promise<T>
     writeFileSync(join(profile, "index.html"), source);
     const endpoint = await new Promise<string>((done, stop) => {
       let said = "";
-      const refuse = (why = "理由が分かりません") => { try { fail(`Chrome を始められません: ${why}`); } catch (error) { stop(error); } };
+      const refuse = (why = "unknown reason") => { try { fail(`Could not start Chrome: ${why}`); } catch (error) { stop(error); } };
       chrome.stderr.on("data", (chunk) => {
         said += chunk;
         const found = said.match(/DevTools listening on (ws:\S+)/)?.[1];
@@ -53,10 +53,10 @@ export const browse = async <T>(source: string, work: (page: Page) => Promise<T>
       });
       chrome.once("error", (error) => refuse(error.message));
       chrome.once("exit", () => refuse(said.trim().split("\n").at(-1)));
-      setTimeout(() => refuse("30秒待っても返事がありません"), 30_000).unref();
+      setTimeout(() => refuse("no answer after 30 seconds"), 30_000).unref();
     });
     const wire = (socket = new WebSocket(endpoint));
-    await new Promise<void>((done, stop) => { wire.onopen = () => done(); wire.onerror = () => stop(new Error("Chrome につながりません")); });
+    await new Promise<void>((done, stop) => { wire.onopen = () => done(); wire.onerror = () => stop(new Error("Could not connect to Chrome")); });
     const waiting = new Map<number, { done: (value: unknown) => void; stop: (error: Error) => void }>();
     const errors: string[] = [];
     let count = 0;
@@ -68,7 +68,7 @@ export const browse = async <T>(source: string, work: (page: Page) => Promise<T>
         waiting.delete(id);
       } else if (params?.exceptionDetails) {
         const { exception, text, url = "", lineNumber } = params.exceptionDetails;
-        errors.push((/\.js$/.test(url) ? `${url} ${lineNumber + 1}行目: ` : "") + ((exception?.description ?? text).split("\n")[0] ?? ""));
+        errors.push((/\.js$/.test(url) ? `${url} line ${lineNumber + 1}: ` : "") + ((exception?.description ?? text).split("\n")[0] ?? ""));
       } else if (params?.entry?.level === "error") errors.push(`${params.entry.text} ${params.entry.url ?? ""}`.trim());
     };
     const call = (method: string, params: object = {}, sessionId?: string) => new Promise<unknown>((done, stop) => {
@@ -90,7 +90,7 @@ export const browse = async <T>(source: string, work: (page: Page) => Promise<T>
     await send("Page.navigate", { url: pathToFileURL(join(profile, "index.html")).href });
     // navigate の返事のすぐ後は、まだ viewer.js が読まれていないことがある
     for (let n = 0; !(await send("Runtime.evaluate", { expression: "Boolean(window.protoKit)" }) as Evaluated).result.value; n += 1) {
-      if (n > 200) fail(["viewer.js を読めません", ...errors].join("\n"));
+      if (n > 200) fail(["Could not load viewer.js", ...errors].join("\n"));
       await new Promise((done) => setTimeout(done, 25));
     }
     return await work({ kit, send, errors });

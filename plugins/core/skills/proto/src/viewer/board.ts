@@ -272,7 +272,7 @@ export class Board {
       root.style.setProperty("--w", `${W}px`);
       root.style.setProperty("--h", `${H}px`);
       render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>
-        <div class="tail"><a class="turn" href="#${place}${frame.condition.query}" aria-label="ここから触る: ${n.as}" title="ここから触る">${icon("play")}</a>${conditions(studio, {
+        <div class="tail"><a class="turn" href="#${place}${frame.condition.query}" aria-label="Play from here: ${n.as}" title="Play from here">${icon("play")}</a>${conditions(studio, {
           condition: frame.condition, open, turn: (next) => { frame.turn(next); }, reopen: (now) => { open = now; paint(); },
         })}</div>`, cause);
     };

@@ -31,26 +31,26 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
     /** 決まった案だけの、作るのと確かめるのに要ること */
     brief: (id: string) => {
       const model = models.get(id);
-      if (!model) throw new Error(`screens/${id} はありません`);
+      if (!model) throw new Error(`screens/${id} does not exist`);
       const { F, choices } = model;
       const open = choices.filter((c) => !Object.hasOwn(c.options, F.agreed?.[c.id] ?? ""));
-      if (open.length) throw new Error(`案が決まっていません。flow.js に agreed: { ${open.map((c) => `${c.id}: "${c.pick}"`).join(", ")} } のように、決まった案を書いてください`);
+      if (open.length) throw new Error(`No agreed choice yet. Add agreed: { ${open.map((c) => `${c.id}: "${c.pick}"`).join(", ")} } to flow.js`);
       const nodes = [...model.nodes.values()];
-      const did = ({ step, parent }: Node) => `${parent?.id} ${step.click ? `で ${step.click} を押す` : step.type ? `で ${step.type} に「${step.text}」と打つ` : step.wait ? `で ${step.wait / 1000}秒待つ` : "の後に、外から起きる"}`;
+      const did = ({ step, parent }: Node) => `${parent?.id}: ${step.click ? `press ${step.click}` : step.type ? `type "${step.text}" in ${step.type}` : step.wait ? `wait ${step.wait / 1000}s` : "happens from outside"}`;
       const rules = new Map<string, Set<string>>();
       for (const [text, name] of nodes.flatMap((n) => n.docs)) rules.set(text, new Set([...(rules.get(text) ?? []), ...(name ? [name] : [])]));
       return {
         title: F.title,
-        choices: choices.map((c) => `${c.options[c.pick]}（見送り: ${Object.entries(c.options).filter(([o]) => o !== c.pick).map(([, title]) => title).join("、")}）`),
+        choices: choices.map((c) => `${c.options[c.pick]} (not chosen: ${Object.entries(c.options).filter(([o]) => o !== c.pick).map(([, title]) => title).join(", ")})`),
         items: Object.entries(F.items).map(([item, text]) => {
           const done = nodes.find((n) => n.proves.includes(item));
           const shown = nodes.find((n) => n.meets.includes(item));
-          return `${item}: ${text} → ${done ? `${did(done)} → ${done.id}` : shown ? `${shown.id} で見える` : "この案では満たさない"}`;
+          return `${item}: ${text} → ${done ? `${did(done)} → ${done.id}` : shown ? `seen in ${shown.id}` : "not met by this choice"}`;
         }),
-        rules: [...rules].map(([text, [name, ...more]]) => [name, more.length > 0 && "など", name && ": ", text].filter(Boolean).join("")),
+        rules: [...rules].map(([text, [name, ...more]]) => [name, more.length > 0 && " etc.", name && ": ", text].filter(Boolean).join("")),
         flow: nodes.map((n) => {
           const before = n.parent?.lines ?? [];
-          const head = `${n.id}: ${n.as}${n.step.doc ? `。${n.step.doc}` : ""}${n.parent ? `（${did(n)}）` : ""}`;
+          const head = `${n.id}: ${n.as}${n.step.doc ? `. ${n.step.doc}` : ""}${n.parent ? ` (${did(n)})` : ""}`;
           return [head, ...(n.parent ? [...before.filter((l) => !n.lines.includes(l)).map((l) => `- ${l}`), ...n.lines.filter((l) => !before.includes(l)).map((l) => `+ ${l}`)] : n.lines)].join("\n  ");
         }),
       };
@@ -60,8 +60,8 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
       const [place = "", ...rest] = ref.split(" ");
       const [path = "", own] = place.split("?");
       const [id = "", ...inside] = path.split("/");
-      if (!id) throw new Error("撮る画面の ref がありません");
-      if (!models.has(id)) throw new Error(`screens/${id} はありません`);
+      if (!id) throw new Error("Missing ref");
+      if (!models.has(id)) throw new Error(`screens/${id} does not exist`);
       const condition = conditionOf([own, query].filter(Boolean).join("&"), id);
       document.body.classList.add("bare");
       if (!inside.length) {
@@ -74,14 +74,14 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
       }
       const model = await make(id, condition);
       const node = model.nodes.get(inside.join("/"));
-      if (!node) throw new Error(`「${path}」という画面はありません`);
+      if (!node) throw new Error(`No screen "${path}"`);
       const screen = device(id, condition);
       document.body.replaceChildren(screen);
       give(screen, node.state);
       await settle(screen);
       await document.fonts.ready;
       const target = rest.length ? screen.shadowRoot.querySelector(rest.join(" ")) : screen;
-      if (!target) throw new Error(`「${path}」に ${rest.join(" ")} の要素はありません`);
+      if (!target) throw new Error(`No element ${rest.join(" ")} in "${path}"`);
       const { x, y, width, height } = target.getBoundingClientRect();
       return { x, y, width, height };
     },

@@ -5,7 +5,9 @@ import type { Studio } from "./studio.ts";
 type Kind = "color" | "text" | "round" | "size" | "shadow" | "font" | "other";
 interface Value { title: string; value: string; scheme: string }
 interface Token { name: string; kind: Kind; alias?: string; values: Value[] }
-const HEADINGS: Record<Kind, string> = { color: "色", text: "文字の大きさ", font: "書体", round: "角の丸み", size: "長さ", shadow: "影", other: "そのほか" };
+/** 文字の見本は、そのアプリの言葉で見せる */
+const specimen = () => `${window.APP?.title ?? ""} Aa 123`;
+const HEADINGS: Record<Kind, string> = { color: "Colors", text: "Text sizes", font: "Fonts", round: "Corner radius", size: "Lengths", shadow: "Shadows", other: "Other" };
 
 const FILES = window.protoFiles ?? {};
 const under = (path: string) => (path.endsWith("/") ? Object.keys(FILES).filter((file) => file.startsWith(path)) : [path]);
@@ -60,7 +62,6 @@ const read = (path: string, { axes }: Studio) => {
   return { tokens, faces, family: measured(usual, (style) => style.fontFamily) };
 };
 
-const SAMPLE = "あのイーハトーヴォの風 Aa 123";
 const shown = (kind: Kind, { value, scheme }: Value, family: string) => {
   const style = scheme && scheme !== "normal" ? `color-scheme:${scheme};` : "";
   switch (kind) {
@@ -68,8 +69,8 @@ const shown = (kind: Kind, { value, scheme }: Value, family: string) => {
     case "round": return html`<i style="border-top-left-radius:${value}"></i>`;
     case "size": return html`<i style="width:${value}"></i>`;
     case "shadow": return html`<i style="${style}box-shadow:${value}"></i>`;
-    case "text": return html`<span style="font-size:${value};font-family:${family}">${SAMPLE}</span>`;
-    case "font": return html`<span style="font-family:${value}">${SAMPLE}</span>`;
+    case "text": return html`<span style="font-size:${value};font-family:${family}">${specimen()}</span>`;
+    case "font": return html`<span style="font-family:${value}">${specimen()}</span>`;
     case "other": return nothing;
   }
 };
@@ -78,7 +79,7 @@ export const samples = (path: string, studio: Studio) => {
   const { tokens, faces, family } = read(path, studio);
   const kinds = (Object.keys(HEADINGS) as Kind[]).map((kind) => ({ kind, all: tokens.filter((t) => t.kind === kind) })).filter(({ all }) => all.length);
   return html`<div class="samples" tabindex="0">
-    ${faces.map((f) => html`<section class="face"><p style="font-family:${f.family};font-weight:${f.weight}">${SAMPLE}</p><small>${f.size} / ${f.line}・${f.family}</small></section>`)}
+    ${faces.map((f) => html`<section class="face"><p style="font-family:${f.family};font-weight:${f.weight}">${specimen()}</p><small>${f.size} / ${f.line} · ${f.family}</small></section>`)}
     ${kinds.map(({ kind, all }) => html`<section class=${kind}><h3>${HEADINGS[kind]}</h3><ul>${all.map((t) => html`<li>
       ${kind === "other" ? nothing : html`<div class="shown">${t.values.map((v) => shown(kind, v, family))}</div>`}
       <b>${t.name.slice(2)}</b>

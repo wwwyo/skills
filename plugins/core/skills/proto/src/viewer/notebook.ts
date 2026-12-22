@@ -132,7 +132,7 @@ export class Notebook extends LitElement implements CommentsShell {
     this.open = { id: note.id, anchor: note.anchor, at: this.points[note.id] ?? { x: innerWidth / 2, y: innerHeight / 3 } };
   }
   /** 渡す形。宛先は、そのまま render の ref になる */
-  get #letter() { return [`# コメント: ${this.#title}`, "", ...this.left.map((n) => `- \`${n.anchor}\`: ${n.text.replace(/\s*\n\s*/g, "\n  ")}`), ""].join("\n"); }
+  get #letter() { return [`# Comments: ${this.#title}`, "", ...this.left.map((n) => `- \`${n.anchor}\`: ${n.text.replace(/\s*\n\s*/g, "\n  ")}`), ""].join("\n"); }
   async #copy() {
     const text = this.#letter;
     try { await navigator.clipboard.writeText(text); } catch {
@@ -155,12 +155,12 @@ export class Notebook extends LitElement implements CommentsShell {
         if (!at) return nothing;
         const nth = stacked.get(n.anchor) ?? 0;
         stacked.set(n.anchor, nth + 1);
-        return html`<button type="button" class="pin ${n.done ? "done" : ""}" style="left:${at.x - nth * 14}px;top:${at.y}px" aria-label="${n.done ? "対応済みの" : ""}コメント ${i + 1}: ${n.text}" aria-expanded=${open?.id === n.id ? "true" : "false"} @click=${() => this.#show(n)}>${n.done ? icon("check") : i + 1}</button>`;
+        return html`<button type="button" class="pin ${n.done ? "done" : ""}" style="left:${at.x - nth * 14}px;top:${at.y}px" aria-label="${n.done ? "Resolved comment" : "Comment"} ${i + 1}: ${n.text}" aria-expanded=${open?.id === n.id ? "true" : "false"} @click=${() => this.#show(n)}>${n.done ? icon("check") : i + 1}</button>`;
       })}
       ${open ? this.#card(open) : nothing}
-      ${listed && notes.length ? html`<section id="notebook" class="float" aria-label="コメントの一覧" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.listed = false; } }}>
-        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); }}><span>${n.text}</span><small>${n.done ? "対応済み・" : ""}${n.anchor}</small></button></li>`)}</ol>
-        <footer><small role="status">${this.waiting.length ? "serve が止まっています。動いたら保存します" : window.protoServed === undefined ? "このブラウザにだけ残ります" : "置き場に保存しました"}</small><button type="button" class="solid" ?disabled=${!this.left.length} @click=${this.#copy}>${this.copied ? "コピーしました" : "全部コピー"}</button></footer>
+      ${listed && notes.length ? html`<section id="notebook" class="float" aria-label="Comments" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.listed = false; } }}>
+        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); }}><span>${n.text}</span><small>${n.done ? "Resolved · " : ""}${n.anchor}</small></button></li>`)}</ol>
+        <footer><small role="status">${this.waiting.length ? "serve is not running. Saves when it is back" : window.protoServed === undefined ? "Saved in this browser only" : "Saved to the project"}</small><button type="button" class="solid" ?disabled=${!this.left.length} @click=${this.#copy}>${this.copied ? "Copied" : "Copy all"}</button></footer>
       </section>` : nothing}`;
   }
   #card({ id, anchor, at }: { id: string; anchor: string; at: Point }) {
@@ -168,16 +168,16 @@ export class Notebook extends LitElement implements CommentsShell {
     const left = Math.max(10, Math.min(now.x + 14, innerWidth - CARD.width - 10));
     const top = Math.max(10, Math.min(now.y, innerHeight - CARD.height - 10));
     const written = id !== COMPOSER;
-    return html`<form class="card float" style="left:${left}px;top:${top}px" aria-label="コメント"
+    return html`<form class="card float" style="left:${left}px;top:${top}px" aria-label="Comment"
       @submit=${(e: Event) => { e.preventDefault(); this.#save(); }}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === "Escape") { e.stopPropagation(); this.#close(); }
         // 日本語の変換を確定する Enter では送らない
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing) { e.preventDefault(); this.#save(); }
       }}>
-      <textarea aria-label="コメントの文" placeholder="気になったこと" .value=${this.#draft} @input=${(e: Event) => { this.#draft = (e.target as HTMLTextAreaElement).value; this.requestUpdate(); }}></textarea>
+      <textarea aria-label="Comment text" placeholder="Add a comment" .value=${this.#draft} @input=${(e: Event) => { this.#draft = (e.target as HTMLTextAreaElement).value; this.requestUpdate(); }}></textarea>
       <small>${anchor}</small>
-      <footer>${written ? html`<button type="button" @click=${() => this.#drop(id)}>消す</button>` : nothing}<i></i><button type="button" @click=${this.#close}>やめる</button><button class="solid" ?disabled=${!this.#draft.trim()}>残す</button></footer>
+      <footer>${written ? html`<button type="button" @click=${() => this.#drop(id)}>Delete</button>` : nothing}<i></i><button type="button" @click=${this.#close}>Cancel</button><button class="solid" ?disabled=${!this.#draft.trim()}>Save</button></footer>
     </form>`;
   }
 }

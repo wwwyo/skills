@@ -35,7 +35,7 @@ export const linesOf = (screen: Screen) => {
       close();
       const field = n as HTMLInputElement;
       const told = ["pressed", "checked", "expanded", "disabled"].filter((name) => n.getAttribute(`aria-${name}`) === "true" || Reflect.get(n, name) === true);
-      out.push([`[${tidy(words(n)) || field.value || n.getAttribute("aria-label") || ""}]`, own && `#${own}`, !field.value && field.placeholder && `例: ${field.placeholder}`, ...told].filter(Boolean).join(" "));
+      out.push([`[${tidy(words(n)) || field.value || n.getAttribute("aria-label") || ""}]`, own && `#${own}`, !field.value && field.placeholder && `e.g. ${field.placeholder}`, ...told].filter(Boolean).join(" "));
       return;
     }
     const first = out.length;
