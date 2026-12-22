@@ -64,12 +64,13 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 /* ---- パネル。一覧・要件・ファイルが、同じ場所で入れ替わる */
 #panel { position: fixed; z-index: 3; inset: var(--proto-away) auto var(--proto-away) var(--proto-away); display: flex; flex-direction: column; width: var(--proto-side); overflow: hidden; }
 #panel > header { display: flex; flex: none; align-items: center; gap: 2px; padding: 8px 8px 6px 16px; }
-#panel h1 { flex: 1; overflow-wrap: anywhere; font-size: 14px; font-weight: 400; line-height: 1.35; letter-spacing: -.005em; }
+#panel h1 { flex: 1; min-width: 0; font-size: 14px; font-weight: 400; line-height: 1.35; letter-spacing: -.005em; }
 #panel .app { display: flex; align-items: center; gap: 8px; }
 #panel .app img { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
 #panel .up { display: flex; align-items: center; gap: 2px; max-width: 100%; min-height: 32px; margin-left: -8px; padding: 4px 8px 4px 2px; border-radius: 9px; text-align: start; }
 @media (hover: hover) { #panel .up:hover { background: var(--proto-hover); } }
-#panel .up span { word-break: auto-phrase; }
+/* パネルの名前は1行にし、入らない分は省く */
+#panel h1 span, .list a, .list .go span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .body { flex: 1; min-height: 0; padding: 4px 16px 24px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 8px calc(100% - 20px), transparent); }
 .body::-webkit-scrollbar { display: none; }
 .body:not(.prose) { padding-inline: 8px; }
@@ -90,9 +91,10 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
 .list ul ul { margin: 0 0 4px; }
-.list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; word-break: auto-phrase; }
+.list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
 .list .mark + .go { padding-left: 0; }
-.list .no { flex: none; width: 16px; margin: 0; text-align: center; }
+.list li > .go { gap: 0; }
+.list .no { flex: none; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 
@@ -174,8 +176,8 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
-/* 画面の番号。見出しより薄く */
-.no { margin-right: .5em; color: var(--proto-quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* 画面の番号の後の空白を、行の端でも残す */
+.no { white-space: pre; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
 /* 再生と、初期状態に戻すボタンは、画面に乗せるか Tab で移ると、右上の角に枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }

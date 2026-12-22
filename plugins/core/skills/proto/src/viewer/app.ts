@@ -27,6 +27,11 @@ const branchOf = (paths: string[], at = ""): Branch[] => {
 };
 const tree = branchOf(Object.keys(FILES).sort());
 const folders = (branches: Branch[]): string[] => branches.flatMap(({ path, children }) => (children ? [path, ...folders(children)] : []));
+/** 1行に入らず省いた名前だけ、指した時に全文を出す */
+const whole = (e: Event) => {
+  const name = e.target instanceof Element ? e.target.closest<HTMLElement>("h1 span, .list a, .list .go span:last-child") : null;
+  if (name) name.title = name.scrollWidth > name.clientWidth ? name.textContent.trim() : "";
+};
 /** 種類ごとのファイルのアイコン */
 const kindOf = (name: string): IconName => {
   const end = name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -302,7 +307,7 @@ export class ProtoApp extends LitElement {
     const { model, pane, folded } = this;
     const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1 class="app">${this.#face ? html`<img src=${this.#face} alt="">` : nothing}<span>${this.studio.APP.title}</span></h1>`;
-    return html`<aside id="panel" class="float" aria-label="Features and requirements" ?hidden=${folded}>
+    return html`<aside id="panel" class="float" aria-label="Features and requirements" ?hidden=${folded} @pointerover=${whole}>
       <header>${head}
         ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}
       </header>
@@ -326,11 +331,11 @@ export class ProtoApp extends LitElement {
         this.pane = "spec";
         if (!here) location.hash = id;
       }, side: "right" }) : nothing}</div>${this.shut.includes(id) ? nothing : html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
-        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}><span class="no">${n.no}</span><span>${n.as || n.id}</span></button></li>`);
+        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}><span class="no">${n.no}. </span><span>${n.as || n.id}</span></button></li>`);
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;
-        return html`<li><div class="row">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}>${title}</button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
+        return html`<li><div class="row">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
       })}</ul>`}`;
     })}</nav>`;
   }

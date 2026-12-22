@@ -313,7 +313,7 @@ export class Board {
     render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
-    const no = el("span", { className: "no" }, String(n.no));
+    const no = el("span", { className: "no" }, `${n.no}. `);
     const title = inside?.top ? el("h3", {}, no, n.as) : undefined;
     const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
