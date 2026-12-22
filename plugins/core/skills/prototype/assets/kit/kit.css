@@ -121,16 +121,17 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .lit .edge { stroke: var(--ring); stroke-width: 2.5; }
 .lit .head { fill: var(--ring); }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
-.cause { display: flex; align-self: end; gap: 0 5px; min-height: 24px; width: calc(var(--w) * var(--k)); padding-bottom: 6px; font-size: 12px; line-height: 1.5; }
+.cause { display: flex; align-items: flex-start; align-self: end; gap: 0 5px; min-height: 24px; width: calc(var(--w) * var(--k)); padding-bottom: 6px; font-size: 12px; line-height: 1.5; }
 .cause:has(.changed) { flex-wrap: wrap; }
 .lead { display: grid; align-self: end; gap: 10px; }
 
-/* 案を選ぶ枠。中のラジオで選ぶと、機能の全部の画面がその案になる */
-.group { position: absolute; border: 1px solid var(--ink); border-radius: 22px; background: var(--panel); }
+/* 案で違う画面を縦に積む枠。ラジオで選んだ案の続きが、枠の右に出る */
+.group { position: absolute; border: 1px solid var(--ink); border-radius: 22px; pointer-events: none; }
+.title { width: max-content; margin: 0 0 var(--group) calc(-1 * var(--group)); font-size: 12px; line-height: 1.5; }
 .choosing .notes { margin-right: var(--group); }
-.options { display: grid; gap: 6px; width: calc(var(--w) * var(--k)); margin: 0; padding: 0; border: 0; font-size: 12px; line-height: 1.4; }
-.options label { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; cursor: pointer; }
-.options input { width: 14px; height: 14px; margin: 1px 0 0; accent-color: var(--ink); }
+.options { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.option { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; line-height: 1.5; cursor: pointer; }
+.option input { width: 14px; height: 14px; margin: 1px 0 0; accent-color: var(--ink); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 40px; }
 .shot { --ring-width: 4px; position: relative; display: block; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
@@ -159,7 +160,6 @@ figcaption .turn { min-height: 28px; padding: 0 6px; }
 figcaption .turn svg { width: 16px; }
 .stage figcaption { margin-left: 200px; }
 .picks { flex: none; display: grid; align-content: start; gap: 16px; width: 200px; padding-left: 20px; }
-.picks .options { width: auto; gap: 10px; font-size: 13px; }
 .fit { position: relative; flex: none; overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1px var(--line), 0 16px 48px rgb(0 0 0 / .18); }
 .fit > .device { transform-origin: 0 0; }
 .stage .note { font-size: 13px; }

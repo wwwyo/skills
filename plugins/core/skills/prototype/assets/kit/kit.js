@@ -109,7 +109,7 @@
       return [{ ...kept, ...first, state: { ...base.state, ...first.state } }, ...rest, ...more];
     }, [told]);
 
-    // 最初に書いた続きは同じ段に並べ、2つ目からは下の段に枝分かれさせる
+    // 最初に書いた続きは同じ流れに並べ、2つ目からは枝分かれさせる
     const nodes = new Map();
     const chains = [];
     // その名前の最後の画面。この案に無い名前なら、手前の画面
@@ -277,7 +277,7 @@
       return made.get(key);
     };
     const usual = conditionOf("");
-    // 案で姿が変わる画面には、その場で案を選べる枠を付ける
+    // 案で姿が変わる画面は、枠に入れて案ごとに並べる
     const splitsOf = async (model) => {
       if (model.splits) return model.splits;
       const splits = new Map([...model.looks.keys()].map((name) => [name, []]));
@@ -285,6 +285,9 @@
         const { looks } = await make(model.id, model.condition.next(c.id, o));
         for (const [name, look] of model.looks) if (look && looks.get(name) && look !== looks.get(name) && !splits.get(name).includes(c)) splits.get(name).push(c);
       }
+      // 枠の中に縦に積む、案ごとの画面
+      model.stacks = new Map(await Promise.all([...splits].map(async ([name, choices]) => [name, await Promise.all(choices.flatMap((c) => Object.keys(c.options).map(async (o) =>
+        ({ c, o, model: await make(model.id, model.condition.next(c.id, o)) }))))])));
       return (model.splits = splits);
     };
     // 推しと、選ぶ所を1つだけ別の案に替えたもの
@@ -565,51 +568,82 @@
       const pairs = [...model.splits.get(n.name).map((c) => `${c.id}=${set[c.id]}`), ...looks ? [looks] : []];
       return pairs.length ? `?${pairs.join("&")}` : "";
     };
-    // 案を選ぶラジオ。1行に1つずつ、いつも縦に並べる。どこで選んでも、機能の全部の画面がその案になる
-    const optionsOf = (choices, condition, name, go) => choices.map((c) => el("fieldset", { className: "options" }, ...Object.entries(c.options).map(([o, title]) => {
-      const input = el("input", { type: "radio", name: `${name}/${c.id}`, value: o, checked: condition.set[c.id] === o, onchange: () => go(c, o) });
-      return el("label", {}, input, el("b", { textContent: o }), el("span", { textContent: title }));
-    })));
+    // 案を選ぶラジオ。どこで選んでも、続きの流れがその案になる
+    const optionOf = (c, o, condition, name, go) => el("label", { className: "option" },
+      el("input", { type: "radio", name: `${name}/${c.id}`, value: o, checked: condition.set[c.id] === o, onchange: go }), el("b", { textContent: o }), el("span", { textContent: c.options[o] }));
     const board = (model, root) => {
       const grid = el("div", { className: "grid" });
       const edges = [];
       const again = [];
       const placed = new Map();
-      let row = 0;
+      // その画面の続きを置く列。枠の中の画面なら、枠の右
+      const ends = new Map();
       const aimAt = (e) => { e.source = e.step.click || e.step.type ? e.from.screen.shadowRoot.querySelector(e.step.click ?? e.step.type) : null; };
-      const lay = (chain) => {
-        row += 1;
+      // 1つの流れを1段に置く。案で違う画面は枠にまとめ、案ごとの画面を縦に積む。空いている所があれば、段を詰める
+      const taken = new Set();
+      const lay = (chain, above) => {
+        const start = chain.nodes[0].parent ? ends.get(chain.nodes[0].parent) : 0;
+        const runs = [];
         for (const n of chain.nodes) {
-          placed.set(n, frame(n));
-          if (n.parent) edges.push({ from: placed.get(n.parent), to: placed.get(n), step: n.step });
+          const last = runs.at(-1);
+          if (last?.rows && last.name === n.name) continue;
+          const at = last ? last.at + last.wide : start;
+          const rows = n.id === n.name && model.stacks.get(n.name).map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length);
+          runs.push(rows?.length ? { name: n.name, at, rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { n, at, wide: 1 });
         }
-        model.chains.filter((c) => c.parent === chain).forEach(lay);
+        const cells = runs.flatMap(({ at, wide, rows }) => Array.from({ length: wide * (rows?.length ?? 1) }, (_, i) => [Math.floor(i / wide), at + i % wide]));
+        let row = above + 1;
+        while (cells.some(([down, across]) => taken.has(`${row + down},${across}`))) row += 1;
+        for (const [down, across] of cells) taken.add(`${row + down},${across}`);
+        for (const { n, at, rows, wide, name } of runs) {
+          if (!rows) {
+            placed.set(n, frame(n, row, at));
+            ends.set(n, at + 1);
+            continue;
+          }
+          const group = { box: grid.appendChild(el("div", { className: "group" })), frames: [] };
+          for (const [down, { c, o, own, frames }] of rows.entries()) for (const [i, x] of frames.entries()) {
+            const node = frame(x, row + down, at + i, { c, o, own, group, first: i === 0, top: down === 0 && i === 0 });
+            group.frames.push(node);
+            // 続きの流れは、選んでいる案の画面から出る
+            const mine = own.condition.set[c.id] === model.condition.set[c.id] && model.nodes.get(x.id);
+            if (mine) { placed.set(mine, node); ends.set(mine, at + wide); }
+            if (i) edges.push({ from: group.frames.at(-2), to: node, step: x.step });
+          }
+          placed.set(name, group.frames[0]);
+        }
+        for (const { n, name } of runs) {
+          const to = n ?? model.nodes.get(name);
+          if (to.parent) edges.push({ from: placed.get(to.parent), to: placed.get(n ?? name), step: to.step });
+        }
+        model.chains.filter((c) => c.parent === chain).forEach((c) => lay(c, row));
       };
-      const frame = (n) => {
+      const frame = (n, row, column, { c, o, own = model, group, first, top } = {}) => {
         const { as, state, step } = n;
-        const screen = device(model.id, model.condition);
+        const screen = device(model.id, own.condition);
         screen.inert = !document.body.classList.contains("commenting");
         const place = placeOf(model, n);
         const shot = el("div", { className: "shot", role: "img" }, screen);
         shot.setAttribute("aria-label", as);
         const start = tool("play", "ここから触る", "#");
         const side = el("div", { className: "notes" });
-        const options = n.id === n.name ? optionsOf(model.splits.get(n.name), model.condition, n.name, (c, o) => { location.hash = `#${model.id}${model.condition.next(c.id, o).query}`; }) : [];
-        const cause = el("div", { className: "cause" }, el("span", { className: "name", textContent: as }), el("span", { className: "tail" }, start));
-        const node = el("div", { className: "node" }, el("div", { className: "lead" }, ...options, cause), el("div", { className: "hold" }, side, shot));
-        const box = options.length ? grid.appendChild(el("div", { className: "group" })) : null;
+        const name = first ? optionOf(c, o, model.condition, n.name, () => { location.hash = `#${model.id}${model.condition.next(c.id, o).query}`; }) : el("span", { textContent: as });
+        name.classList.add("name");
+        const cause = el("div", { className: "cause" }, name, el("span", { className: "tail" }, start));
+        const node = el("div", { className: "node" }, el("div", { className: "lead" }, top && el("div", { className: "title", textContent: as }), cause), el("div", { className: "hold" }, side, shot));
         const size = () => {
           const { W, H, query } = node.condition;
           node.style.setProperty("--w", `${W}px`);
           node.style.setProperty("--h", `${H}px`);
           start.href = `#${place}${query}`;
         };
-        const own = turned.has(place) ? conditionOf([model.condition.chosen, turned.get(place)].filter(Boolean).join("&"), model.id) : model.condition;
-        Object.assign(node, { screen, place, shot, side, box, model, state, doc: step.doc, column: n.column, condition: own, query: () => queryOf(model, n, node.condition), async turn(next) {
+        const key = group ? `${place}?${c.id}=${o}` : place;
+        const mine = turned.has(key) ? conditionOf([own.condition.chosen, turned.get(key)].filter(Boolean).join("&"), model.id) : own.condition;
+        Object.assign(node, { screen, place, shot, side, cause, group, model, state, doc: step.doc, column, condition: mine, query: () => queryOf(model, n, node.condition), async turn(next) {
           const same = (await make(model.id, next)).nodes.get(n.id);
           banner();
           if (!same) return;
-          turned.set(place, next.looks);
+          turned.set(key, next.looks);
           node.condition = next;
           dress(screen, next);
           give(screen, same.state);
@@ -621,16 +655,15 @@
         } });
         size();
         cause.append(switchOf(node) ?? "");
-        if (own !== model.condition) again.push(() => node.turn(own));
-        node.classList.toggle("choosing", Boolean(box));
-        node.group = n.name;
-        node.style.gridColumn = n.column + 1;
+        if (mine !== own.condition) again.push(() => node.turn(mine));
+        node.classList.toggle("choosing", Boolean(first));
+        node.style.gridColumn = column + 1;
         node.style.gridRow = `${row * 2 - 1} / span 2`;
         nodes.push(node);
         grid.append(node);
         return node;
       };
-      lay(root);
+      lay(root, 0);
       const svg = drawn("svg", "edges", grid);
       svg.setAttribute("aria-hidden", "true");
       for (const e of edges) {
@@ -644,7 +677,7 @@
           e.source?.toggleAttribute("data-lit", on);
         };
         // 矢印と、その先の画面の見出しは、同じ出来事を指す
-        for (const node of [e.reach, e.to.querySelector(".cause")]) {
+        for (const node of [e.reach, e.to.querySelector(".title") ?? e.to.cause]) {
           node.addEventListener("pointerenter", () => light(true));
           node.addEventListener("pointerleave", () => light(false));
         }
@@ -716,18 +749,20 @@
           svg.setAttribute("height", grid.offsetHeight);
           const wide = {};
           for (const n of nodes) if (grid.contains(n)) wide[n.column] = Math.max(wide[n.column] ?? 0, n.side.offsetWidth);
-          for (const { box, group, shot, firstChild: lead } of nodes) if (box && grid.contains(box)) {
-            const [top, from] = [lead.getBoundingClientRect().top, shot.getBoundingClientRect().left];
-            const inside = nodes.filter((n) => n.group === group).map((n) => n.shot.getBoundingClientRect());
+          for (const { box, frames } of new Set(nodes.filter((n) => n.group && grid.contains(n)).map((n) => n.group))) {
+            const [top, from] = [frames[0].cause.getBoundingClientRect().top, frames[0].shot.getBoundingClientRect().left];
+            const inside = frames.map((n) => n.shot.getBoundingClientRect());
             const [right, bottom] = [Math.max(...inside.map((r) => r.right)), Math.max(...inside.map((r) => r.bottom))];
             box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;
           }
           for (const e of edges) {
             const a = e.from.shot.getBoundingClientRect();
             const b = e.to.shot.getBoundingClientRect();
-            const x1 = (a.right - base.left) / z;
+            // 枠から出る線は枠の右の端から始まり、枠に入る線は枠の左の端で終わる
+            const inner = e.from.group && e.from.group === e.to.group;
+            const x1 = ((e.from.group && !inner ? e.from.group.box.getBoundingClientRect() : a).right - base.left) / z;
             const y1 = (a.top - base.top) / z + leaves(e);
-            const x2 = (b.left - base.left) / z - 2 - (e.to.box ? EDGE : 0);
+            const x2 = (b.left - base.left) / z - 2 - (e.to.group && !inner ? EDGE : 0);
             const level = straight(e);
             const y2 = (b.top - base.top) / z + enters(e);
             const mid = x2 - wide[e.to.column] - GAP / 2;
@@ -765,7 +800,7 @@
           tool("back", back ? `前へ: ${back.as}` : "前の手順はない", back && to(back)), where,
           tool("next", next ? `次へ: ${next.as}` : "次の手順はない", next && to(next)),
           tool("again", "やり直す", () => play(model, node)));
-        picks.replaceChildren(...optionsOf(choices, condition, "play", (c, o) => { location.hash = to(n, condition.next(c.id, o)); }));
+        picks.replaceChildren(...choices.map((c) => el("fieldset", { className: "options" }, ...Object.keys(c.options).map((o) => optionOf(c, o, condition, "play", () => { location.hash = to(n, condition.next(c.id, o)); })))));
       };
       steer(node);
 
