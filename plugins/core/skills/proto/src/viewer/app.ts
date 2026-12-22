@@ -48,7 +48,7 @@ export class ProtoApp extends LitElement {
   static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
-  /** 一覧で use case を畳んだ機能 */
+  /** 一覧で flow を畳んだ機能 */
   declare shut: string[];
   /** 全部の画面を見る条件 */
   declare view: View;
@@ -301,10 +301,10 @@ export class ProtoApp extends LitElement {
     // 行は図を替えるだけにし、パネルの中身は、隣のボタンを押した時だけ要件に替える
     return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F, flows }) => {
       const here = id === this.model?.id;
-      const cases = flows.some((f) => f.title);
+      const named = flows.some((f) => f.title);
       const shut = this.shut.includes(id);
-      return html`<div class="row ${here ? "here" : ""}">${cases
-        ? html`<button type="button" class="mark" aria-label="Use cases: ${F.title}" aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== id) : [...this.shut, id]; }}>${icon("feature")}${icon("next")}</button>`
+      return html`<div class="row ${here ? "here" : ""}">${named
+        ? html`<button type="button" class="mark" aria-label="Flows: ${F.title}" aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== id) : [...this.shut, id]; }}>${icon("feature")}${icon("next")}</button>`
         : html`<span class="mark">${icon("feature")}</span>`}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         // いま図に出ている機能なら、図はそのままにする
@@ -313,12 +313,12 @@ export class ProtoApp extends LitElement {
       }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
         this.pane = "spec";
         if (!here) location.hash = id;
-      }, side: "right" }) : nothing}</div>${cases && !shut ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
-        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${title}</button></li>` : nothing)}</ul>` : nothing}`;
+      }, side: "right" }) : nothing}</div>${named && !shut ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
+        ? html`<li><button type="button" @click=${() => this.#flow(id, nth)}>${title}</button></li>` : nothing)}</ul>` : nothing}`;
     })}</nav>`;
   }
   /** その機能の図の、nth 番目の場面へ動かす */
-  async #scene(id: string, nth: number) {
+  async #flow(id: string, nth: number) {
     if (narrow()) this.folded = true;
     if (this.model?.id !== id || this.file || this.playing) {
       history.pushState(null, "", `#${id}`);
@@ -326,7 +326,7 @@ export class ProtoApp extends LitElement {
     }
     await this.updateComplete;
     await this.board.drawn();
-    if (this.model?.id === id) this.board.scene(nth);
+    if (this.model?.id === id) this.board.flow(nth);
   }
   #spec({ F }: Model) {
     const [only] = F.docs;

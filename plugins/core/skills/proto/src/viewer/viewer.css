@@ -151,7 +151,9 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 #board.dragging { cursor: grabbing; }
 .world { position: absolute; top: 0; left: 0; width: max-content; padding: 0 20px 20px; transform-origin: 0 0; }
 .flow { padding: 12px 0 44px; }
-.flow > h2 { font-size: 14px; font-weight: 650; }
+/* 見出しは、図の倍率が変わっても読める大きさに保つ。場所は取り直さないので、並びも線も動かない。伸びた分は右と上の余白に出る */
+.flow > h2, .lead h3, .cause, .which { --most: 1.4; scale: min(1 / var(--z, 1), var(--most)); transform-origin: 0 100%; }
+.flow > h2 { --most: 2.4; width: max-content; font-size: 14px; font-weight: 650; }
 .grid { position: relative; display: grid; grid-auto-columns: max-content; justify-content: start; justify-items: end; gap: 0 var(--gap); width: max-content; padding: 14px 0; }
 .row { display: contents; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
@@ -161,7 +163,7 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
 .lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
-.cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: calc(var(--w) * var(--k)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
+.cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
 /* 再生は、画面に乗せるか Tab で移ると右上の角に、枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }
@@ -174,7 +176,7 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 44px; }
 .stack { display: grid; flex: none; align-content: start; justify-items: start; width: calc(var(--wide) * var(--k)); }
-.which { margin: 6px 0 16px; color: var(--proto-quiet); font-size: 11px; line-height: 1.5; }
+.which { transform-origin: 0 0; margin: 6px 0 16px; color: var(--proto-quiet); font-size: 11px; line-height: 1.5; }
 .which:last-child { margin-bottom: 0; }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }

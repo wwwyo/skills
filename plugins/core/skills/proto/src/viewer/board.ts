@@ -95,8 +95,8 @@ export class Board {
   /** 見え始めの位置 */
   #start() { return { x: this.room().left + (innerWidth > 760 ? 40 : 4), y: innerWidth > 760 ? 28 : 68 }; }
   home() { this.camera.set({ ...this.#start(), z: 1 }); }
-  /** nth 番目の場面の見出しを、見え始めの位置に合わせる */
-  scene(nth: number) {
+  /** nth 番目の流れの見出しを、見え始めの位置に合わせる */
+  flow(nth: number) {
     const top = this.#world.children[nth]?.getBoundingClientRect().top;
     if (top === undefined) return;
     const { x, y } = this.#start();
@@ -337,7 +337,8 @@ export class Board {
     for (const { box, frames: inside } of new Set(frames.flatMap((f) => f.group ?? []))) {
       const [first] = inside;
       if (!first) continue;
-      const [top, from] = [first.cause.getBoundingClientRect().top, first.shot.getBoundingClientRect().left];
+      // 見出しは倍率で伸び縮みするので、動かない下の端から測る
+      const [top, from] = [first.cause.getBoundingClientRect().bottom - first.cause.offsetHeight * z, first.shot.getBoundingClientRect().left];
       const boxes = inside.map((f) => f.stack.getBoundingClientRect());
       const [right, bottom] = [Math.max(...boxes.map((r) => r.right)), Math.max(...boxes.map((r) => r.bottom))];
       box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;

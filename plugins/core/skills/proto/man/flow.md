@@ -28,7 +28,7 @@ Each one is a screen. Its name becomes the ref (`strike/struck`).
 | `doc` | About the screen as a whole: what situation it shows |
 | `state` | The properties given to the screen. With `from`, write only what changes from the previous screen |
 | `from` | The previous screen. What follows is placed to the right. If several screens follow, they are ordered top to bottom by where their press happens, so that lines do not cross |
-| `flow` | A screen without `from` starts a new flow, and this is its name: one use case, which starts from a different situation. It heads that part of the diagram and is listed under the feature |
+| `flow` | A screen without `from` starts a new flow, and this is its name. Each flow starts from a different situation. It heads that part of the diagram and is listed under the feature |
 
 Write one of these for what was done on the previous screen.
 
