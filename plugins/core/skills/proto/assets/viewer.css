@@ -109,11 +109,15 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list :is(.go.on, .on .go) { color: var(--proto-ink); }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-[data-slot="tabs-list"] { position: relative; display: flex; flex: none; gap: 2px; margin: 0 8px 6px; padding: 2px 0; overflow: auto hidden; isolation: isolate; scrollbar-width: none; }
-[data-slot="tabs-tab"] { flex: none; min-height: 28px; padding: 0 9px; border-radius: 8px; color: var(--proto-quiet); white-space: nowrap; }
-[data-slot="tabs-tab"]:hover, [data-slot="tabs-tab"][data-selected] { color: var(--proto-ink); }
-[data-slot="tabs-indicator"] { position: absolute; z-index: -1; top: var(--active-tab-top); left: var(--active-tab-left); width: var(--active-tab-width); height: var(--active-tab-height); border-radius: 8px; background: var(--proto-fill); transition: left .32s var(--proto-spring), width .32s var(--proto-spring); }
-[data-slot="tabs-indicator"][data-activation-direction="none"] { transition: none; }
+/* 1つ選ぶ物は、案の切り替えもタブも同じ形にする。溝の上を、白い印が滑る */
+.segments, [data-slot="tabs-list"] { position: relative; display: flex; isolation: isolate; width: max-content; padding: 2px; border-radius: 9px; background: var(--proto-fill); }
+:is([data-slot="segmented-control-item"], [data-slot="tabs-tab"]) { flex: none; border-radius: 7px; color: var(--proto-quiet); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+:is([data-slot="segmented-control-item"], [data-slot="tabs-tab"]):is(:hover, [data-checked], [data-selected]) { color: var(--proto-ink); }
+:is([data-slot="segmented-control-indicator"], [data-slot="tabs-indicator"]) { position: absolute; z-index: -1; border-radius: 7px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left var(--proto-slide), width var(--proto-slide); }
+:is([data-slot="segmented-control-indicator"], [data-slot="tabs-indicator"])[data-activation-direction="none"] { transition: none; }
+[data-slot="tabs-list"] { flex: none; max-width: calc(100% - 32px); margin: 0 16px 10px; overflow: auto hidden; scrollbar-width: none; }
+[data-slot="tabs-tab"] { min-height: 24px; padding: 0 12px; }
+[data-slot="tabs-indicator"] { top: var(--active-tab-top); left: var(--active-tab-left); width: var(--active-tab-width); height: var(--active-tab-height); }
 
 .prose { font-size: 13.5px; line-height: 1.75; word-break: auto-phrase; overflow-wrap: anywhere; }
 .prose > * + * { margin-top: 12px; }
@@ -234,11 +238,9 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 /* 案で違う画面をまとめる面。画面を囲む線と紛れないように、線は引かない。選んだ案の続きが、面の右に出る */
 .group { position: absolute; border-radius: 26px; background: var(--proto-hover); pointer-events: none; }
 .other .cause { color: var(--proto-quiet); }
-.segments { position: relative; display: flex; isolation: isolate; width: max-content; margin-bottom: 8px; padding: 2px; border-radius: 9px; background: var(--proto-fill); }
-[data-slot="segmented-control-item"] { display: grid; place-items: center; min-width: 32px; height: 22px; border-radius: 7px; color: var(--proto-quiet); font-size: 12px; font-weight: 600; cursor: pointer; }
-[data-slot="segmented-control-item"]:is(:hover, [data-checked]) { color: var(--proto-ink); }
-[data-slot="segmented-control-indicator"] { position: absolute; z-index: -1; top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); border-radius: 7px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left var(--proto-slide); }
-[data-slot="segmented-control-indicator"][data-activation-direction="none"] { transition: none; }
+.segments { margin-bottom: 8px; }
+[data-slot="segmented-control-item"] { display: grid; place-items: center; min-width: 32px; height: 22px; }
+[data-slot="segmented-control-indicator"] { top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); }
 .option { display: grid; grid-template-columns: 16px auto 1fr; gap: 0 6px; padding: 6px 10px 6px 7px; border-radius: 8px; line-height: 20px; cursor: pointer; }
 .option .icon { margin-top: 2px; }
 .option:not([data-checked]) .icon { visibility: hidden; }
