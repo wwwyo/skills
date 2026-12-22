@@ -11,7 +11,7 @@ Elyx（デザインツール）の代わりになる道具として、proto を�
 - リポジトリ: wwwyo/skills。今の版は branch `claude/project-thread-ga3s3u` の `443fc40`、`plugins/core/skills/proto/` と `tests/proto.test.sh`。PR はまだ無い
 - skills の checkout は `~/src/github.com/wwwyo/skills`（pi・Devin などが直接読む本番なので、そこで branch を替えず worktree を切る）。先に me・skills の AGENTS.md を読む
 - 今の見本: https://claude.ai/artifact/3H8GH37j99ZtfkzDmywkdW
-- 「vercel の uisdk」は、GitHub の vercel-labs/ui（https://ui-sdk.dev、npm は `@ui-sdk/*`、Apache-2.0、ベータ）を指すと見てよい。公式の README が UI SDK と名乗り、エージェント用のスキル `ui-sdk` を配っていて、jarvish でも使っている。名前の似た AI SDK UI（`@ai-sdk/react`）はチャットの画面向けで、合わない
+- UI SDK は https://ui-sdk.dev/docs のもの（オーナーに確認済み）。GitHub は vercel-labs/ui、npm は `@ui-sdk/*`、Apache-2.0、ベータ
 - スキルの元は `packages/core/skills/ui-sdk/`（SKILL.md と references）。公式の入れ方は `npx skills@latest add vercel-labs/ui --skill ui-sdk` だが、skills repo の決まりに合わせて `skillctrl` で取り込む。12/18 公開の 0.1.0-beta.26 が最新。依存は exact pin と公開から7日待つ決まりなので、12/25 までは beta.25
 - Elyx のスキル: `elyx` plugin の `skills/elyx/SKILL.md`。構成（find・tree、Author、Render、Check と、`man` で文法を引く形）を参考にする
 
