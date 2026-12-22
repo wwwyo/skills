@@ -1,7 +1,0 @@
-li { border-bottom: 1px solid var(--line); animation: arrive .28s ease-out; }
-li > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 0; text-align: start; }
-.box { flex: none; width: 26px; height: 26px; border: 2px solid var(--quiet); border-radius: 8px; transition: background .18s, border-color .18s, transform .18s; }
-.name { background: linear-gradient(currentColor, currentColor) 0 55% / 0 2px no-repeat; transition: background-size .28s ease-out, color .28s; }
-.done .box { background: var(--leaf); border-color: var(--leaf); transform: scale(.86); }
-.done .name { color: var(--quiet); background-size: 100% 2px; }
-@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }

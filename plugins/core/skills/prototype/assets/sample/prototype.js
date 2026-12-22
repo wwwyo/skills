@@ -11,7 +11,7 @@ window.APP = {
       usual: { title: "ふつうの文字" },
       long: {
         title: "長い文字",
-        start: (s) => {
+        state: (s) => {
           s.items = s.items.map((i) => ({ ...i, name: { 牛乳: "低脂肪の牛乳（赤いパックのほう、1リットルを2本）", 卵: "卵 10個入り、割れていないか見てから" }[i.name] ?? i.name }));
         },
       },

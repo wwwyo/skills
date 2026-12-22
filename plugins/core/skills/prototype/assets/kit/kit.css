@@ -65,7 +65,9 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 #tools, .bar { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--panel); box-shadow: var(--float); }
 #tools > *, .bar > :is(a, button) { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; }
 #tools { position: fixed; z-index: 2; top: var(--edge); right: var(--edge); }
-.playing #tools { display: none; }
+.playing #tools > :not([aria-pressed]) { display: none; }
+#tools:empty, .playing #tools:not(:has([aria-pressed])) { display: none; }
+#tools > [aria-pressed="true"] { background: var(--ink); color: var(--panel); }
 .switch { display: flex; flex: none; gap: 2px; }
 .switch > * { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; }
 .switch > :hover, #tools > :hover, .bar > :is(a, button:enabled):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -92,22 +94,28 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .grid { position: relative; display: grid; justify-items: end; grid-auto-columns: max-content; justify-content: start; gap: 0 var(--gap); width: max-content; padding: 12px 0; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .edge { fill: none; stroke: var(--ink); stroke-width: 1; }
-.other .edge { stroke-dasharray: 5 5; }
 .head { fill: var(--ink); stroke: none; }
 .reach { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
 .lit .edge { stroke: var(--ring); stroke-width: 2.5; }
 .lit .head { fill: var(--ring); }
-.node { display: grid; grid-template-rows: subgrid; justify-items: end; }
+.node { position: relative; display: grid; grid-template-rows: subgrid; justify-items: end; }
 .cause { display: flex; align-self: end; gap: 0 5px; min-height: 24px; width: calc(var(--w) * var(--k)); padding-bottom: 6px; font-size: 12px; line-height: 1.5; }
 .cause:has(.changed) { flex-wrap: wrap; }
-.cause .tag { width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; font-size: 11px; }
+.lead { display: grid; align-self: end; gap: 10px; }
+
+/* 案を選ぶ枠。中のラジオで選ぶと、機能の全部の画面がその案になる */
+.group { position: absolute; border: 1px solid var(--ink); border-radius: 22px; background: var(--panel); }
+.choosing .notes { margin-right: var(--group); }
+.options { display: grid; gap: 6px; width: calc(var(--w) * var(--k)); margin: 0; padding: 0; border: 0; font-size: 12px; line-height: 1.4; }
+.options label { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; cursor: pointer; }
+.options input { width: 14px; height: 14px; margin: 1px 0 0; accent-color: var(--ink); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 40px; }
 .shot { --ring-width: 4px; position: relative; display: block; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
-.node.broken .shot { outline: 3px dashed var(--ring); outline-offset: 2px; }
 .device { display: block; background: #fff; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
+.rehearsal { position: fixed; inset: 0 auto auto 0; z-index: 99; transform-origin: 0 0; }
 
 /* 要件と説明。画面の左に、要素と同じ高さで右寄せに出す */
 .notes { position: relative; flex: none; width: 0; }
@@ -125,7 +133,7 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .stage figure { display: grid; flex: none; justify-items: end; }
 figcaption { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-bottom: 8px; font-size: 13px; font-weight: 600; }
 figcaption .turn { min-height: 28px; padding: 0 6px; }
-figcaption .turn svg, .picks svg { width: 16px; }
+figcaption .turn svg { width: 16px; }
 .picks { display: flex; flex: none; gap: 2px; margin-left: auto; }
 .picks ~ .turn { margin-left: 0; }
 .picks > * { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--quiet); font-size: 12px; }
@@ -148,13 +156,13 @@ figcaption .turn svg, .picks svg { width: 16px; }
   .folded #fold { position: static; order: -1; margin: 12px 12px 0; }
   .playing #fold { display: none; }
   #tools { inset: auto 12px 12px auto; }
+  .playing #tools { inset: 4px 8px auto auto; z-index: 4; }
   #problems { padding: 12px; }
   #map { width: 100%; padding: 16px 0 24px; overflow-x: auto; }
   .canvas { padding: 0 16px; }
   .playing #player { position: fixed; inset: 0; z-index: 3; padding: 4px 0 0; }
   .bar { margin-bottom: 8px; }
-  .stage { padding: 0 12px; scroll-snap-type: x mandatory; }
-  .stage figure { scroll-snap-align: center; }
+  .stage { padding: 0 12px; }
   .stage .notes { display: none; }
   .stage.full { padding: 0; }
   .full .fit { border-radius: 0; box-shadow: none; }

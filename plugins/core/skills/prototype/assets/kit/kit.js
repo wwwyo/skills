@@ -3,23 +3,14 @@
   const $ = (id) => document.getElementById(id);
   const problems = (window.prototypeProblems ??= []);
 
-  // ---- html`` : 値を escape して文字列を組む
-  const raw = (v) => Object.assign(Object.create({ toString() { return this.raw; } }), { raw: v });
-  const put = (v) =>
-    v === null || v === undefined || v === false || v === true ? ""
-    : Array.isArray(v) ? v.map(put).join("")
-    : v.raw !== undefined ? v.raw
-    : String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  window.html = (parts, ...values) => raw(parts.reduce((out, part, i) => out + put(values[i - 1]) + part));
-
-  // images/ の画像。<img src="${image("milk.jpg")}"> のように使う
+  // images/ の画像。<img src=${image("milk.jpg")}> のように使う
   window.image = (name) => window.prototypeImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
 
-  // .md から作った docs を先に受け取り、続く screen.js の prototype({…}) と合わせる
+  // .md から作った docs を先に受け取り、続く flow.js の flow({…}) と合わせる
   const features = new Map();
   let reading = null;
   window.prototypeDocs = (docs) => features.set(docs.id, (reading = docs));
-  window.prototype = (screen) => Object.assign(reading, screen);
+  window.flow = (told) => Object.assign(reading, told);
 
   // ---- DOM の小道具
   const el = (tag, props = {}, ...children) => {
@@ -33,104 +24,128 @@
     return t.content;
   };
 
-  // ---- 差分だけ直す。要素を残すので CSS の transition と入力中の文字が切れない
-  const keyOf = (n) => (n.nodeType === 1 ? n.dataset.key : undefined);
-  const morph = (live, next) => {
-    const keyed = new Map([...live.children].filter(keyOf).map((n) => [keyOf(n), n]));
-    let at = live.firstChild;
-    for (const n of [...next.childNodes]) {
-      let hit = keyOf(n) ? keyed.get(keyOf(n)) : at && !keyOf(at) ? at : null;
-      if (hit?.nodeName !== n.nodeName) hit = null;
-      if (!hit) { live.insertBefore(n, at); continue; }
-      if (hit === at) at = at.nextSibling;
-      else live.insertBefore(hit, at);
-      if (n.nodeType !== 1) { if (hit.data !== n.data) hit.data = n.data; continue; }
-      for (const { name } of [...hit.attributes]) if (!n.hasAttribute(name)) hit.removeAttribute(name);
-      for (const { name, value } of n.attributes) if (hit.getAttribute(name) !== value) hit.setAttribute(name, value);
-      if ("value" in n && /^(INPUT|TEXTAREA|SELECT)$/.test(n.nodeName)) {
-        if (hit.value !== n.value) hit.value = n.value;
-        if (hit.checked !== n.checked) hit.checked = n.checked;
-      }
-      if (n.nodeName !== "TEXTAREA") morph(hit, n);
+  // ---- screen.js と components/*.js が使う Lit。どの要素にも components/ の CSS が入り、画面には tokens/ の CSS も入る
+  const { LitElement, directive, AsyncDirective, ...lit } = window.Lit;
+  const sheet = (css) => { const made = new CSSStyleSheet(); made.replaceSync(css); return made; };
+  const { tokens = "", shared = "" } = window.prototypeCss ?? {};
+  const SHARED = sheet(`:host{display:block}*{box-sizing:border-box}${shared}`);
+  const TOKENS = sheet(`:host{position:relative;overflow:hidden;contain:layout paint;container-type:size;text-align:start}${tokens}`);
+  const MARKS = sheet(":is([data-lit],[data-aim]){outline:var(--ring-width) solid var(--ring)!important;outline-offset:var(--ring-width)!important}[data-aim]{cursor:crosshair}");
+  const STILL = sheet(":host,*,*::before,*::after{transition:none!important;animation:none!important}");
+  const framed = new WeakSet();
+  const stilled = new WeakSet();
+  class Base extends LitElement {
+    createRenderRoot() {
+      const root = super.createRenderRoot();
+      if (stilled.has(this.getRootNode().host)) stilled.add(this);
+      const mine = framed.has(this) ? [TOKENS, SHARED, ...root.adoptedStyleSheets, MARKS] : [SHARED, ...root.adoptedStyleSheets];
+      root.adoptedStyleSheets = stilled.has(this) ? [...mine, STILL] : mine;
+      return root;
     }
-    while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+  }
+  const partsOf = (one) => [...one.shadowRoot?.querySelectorAll("*") ?? []].filter((n) => n instanceof LitElement).flatMap((n) => [n, ...partsOf(n)]);
+  // 部品の中の部品まで描き終わるのを待つ
+  const settle = async (screen) => {
+    do for (const one of [screen, ...partsOf(screen)]) await one.updateComplete;
+    while ([screen, ...partsOf(screen)].some((one) => one.isUpdatePending));
   };
 
-  // ---- 1つの prototype から、案ごとの画面を全部作り、宣言どおりに辿れるかを確かめる
-  const build = (id, F, look, prepare) => {
+  // ${after(4000, () => { this.toast = false; }, this.last)} を付けた要素が出ている間だけ待つ。3つ目が変わったら数え直す。
+  // 図の画面では待たない
+  const waits = new WeakMap();
+  const after = directive(class extends AsyncDirective {
+    render() {}
+    update({ element, options }, [ms, run, about]) {
+      const again = ms !== this.ms || about !== this.about;
+      Object.assign(this, { element, ms, about, host: options.host, run: () => run.call(options.host) });
+      waits.set(element, this);
+      if (again) this.reconnected();
+    }
+    reconnected() {
+      clearTimeout(this.timer);
+      waits.set(this.element, this);
+      if (!stilled.has(this.host)) this.timer = setTimeout(() => this.run(), this.ms);
+    }
+    disconnected() {
+      clearTimeout(this.timer);
+      waits.delete(this.element);
+    }
+  });
+  // 図では止めておいた画面を、触れるように動かす
+  const wake = (screen) => {
+    for (const one of [screen, ...partsOf(screen)]) {
+      stilled.delete(one);
+      one.shadowRoot.adoptedStyleSheets = one.shadowRoot.adoptedStyleSheets.filter((css) => css !== STILL);
+      for (const n of one.shadowRoot.querySelectorAll("*")) waits.get(n)?.reconnected();
+    }
+  };
+  Object.assign(window, lit, { LitElement: Base, after });
+
+  // ---- flow.js の nodes を、選んだ案の画面にする。state は、前の画面から変わる所だけが書かれている
+  const choicesOf = (F) => Object.entries(F?.choices ?? {}).map(([id, options]) => ({ id, options, pick: Object.keys(options)[0] }));
+  const same = (a, b) => a === b || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && Array.isArray(a) === Array.isArray(b)
+    && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((name) => Object.hasOwn(b, name) && same(a[name], b[name])));
+  const ACTIONS = ["click", "type", "wait"];
+  const KNOWN = ["from", "flow", "as", "doc", "state", "text", ...ACTIONS];
+  const build = async (id, F, look, { set, chosen, prepare }) => {
+    const about = chosen && `（${chosen}）`;
     const report = (text) => problems.push(`screens/${id}: ${text}`);
-    const choices = Object.entries(F.choices ?? {}).map(([id, options]) => ({ id, options, pick: Object.keys(options)[0] }));
-    const picks = Object.fromEntries(choices.map((c) => [c.id, c.pick]));
-    // 決める所の先頭の案が推し。残りは、決める所を1つだけ別の案に替えたもの
-    const variants = [{ set: picks }, ...choices.flatMap((c) =>
-      Object.keys(c.options).filter((o) => o !== c.pick).map((o) => ({ choice: c, option: o, set: { ...picks, [c.id]: o } })))];
+    const choices = choicesOf(F);
+    const cases = choices.flatMap((c) => Object.keys(c.options).map((o) => `${c.id}=${o}`));
 
-    const act = (state, name, arg, later = () => {}) => {
-      if (!F.act[name]) throw new Error(`act に「${name}」がありません`);
-      const draft = structuredClone(state);
-      return F.act[name](draft, arg, later) ?? draft;
-    };
-    const control = (dom, step) =>
-      step.do
-        ? [...dom.querySelectorAll("[data-do]")].find((n) => n.dataset.do === step.do && (step.arg === undefined || n.dataset.arg === String(step.arg)))
-        : dom.querySelector(`[data-bind="${Object.keys(step.set)[0]}"]`);
-    const frame = (state, step) => {
-      const markup = put(F.view(state));
-      for (const n of parse(markup).querySelectorAll("[data-do]"))
-        if (!F.act[n.dataset.do]) report(`押しても動かない所があります（data-do="${n.dataset.do}" が act に無い）`);
-      return { state, markup, ...look(markup), as: step.as ?? "", step };
-    };
+    // 案ごとの違い（"undo=B": {…}）を重ねる。画面が何枚か続く案は配列で書き、2枚目からはその案だけの画面になる。
+    // null なら、その案にこの画面は無い
+    const stepsOf = (told) => choices.reduce((steps, c) => {
+      const own = told[`${c.id}=${set[c.id]}`];
+      if (own === null || !steps.length) return [];
+      if (!own) return steps;
+      const [first, ...more] = [own].flat();
+      const [base, ...rest] = steps;
+      const kept = ACTIONS.some((name) => name in first) ? Object.fromEntries(Object.entries(base).filter(([name]) => !ACTIONS.includes(name))) : base;
+      return [{ ...kept, ...first, state: { ...base.state, ...first.state } }, ...rest, ...more];
+    }, [told]);
 
-    const flows = [];
-    for (const flow of F.flows) {
-      const everyStep = flow.steps.flatMap((s) => (s.choice ? choices.flatMap((c) => Object.keys(c.options)).map((o) => s[o]).filter(Boolean) : s));
-      const headed = flow.from ? everyStep : [flow, ...everyStep];
-      if (headed.some((s) => !s.as)) report(`「${flow.title}」に、見出し（as）の無い画面があります`);
-      const [parentId, at] = flow.from?.split("/") ?? [];
-      const parent = flows.find((f) => f.id === parentId);
-      const origin = parent ? parent.names.indexOf(at) : 0;
-      if (flow.from && !(origin >= 0 && parent)) { report(`from の「${flow.from}」が、先に書いた流れにありません`); continue; }
-      const names = [flow.from ? "" : "start", ...flow.steps.map((s) => s.id ?? "")];
-      const runs = variants.map((variant) => {
-        const first = parent ? parent.runs[variants.indexOf(variant)][origin] : frame(prepare({ ...structuredClone(flow.start), ...variant.set }), flow);
-        const frames = [first];
-        let last = first;
-        for (const entry of flow.steps) {
-          const step = entry.choice ? entry[variant.set[entry.choice]] : entry;
-          if (!step || !last) { frames.push(null); continue; }
-          const where = `「${flow.title}」の「${step.as ?? "?"}」${variant.option ? `（案${variant.option}）` : ""}`;
-          try {
-            if (!step.do && !step.set) throw new Error("何をするか（do か set）がありません");
-            const typed = { ...structuredClone(last.state), ...structuredClone(step.set ?? {}) };
-            // 入力してから押す手順は、入力した後の画面に押す所があるかを見る
-            if (!step.auto && !control(parse(put(F.view(step.do ? typed : last.state))), step)) {
-              report(`${where}で使う所が画面にありません（${step.do ? `data-do="${step.do}"` : `data-bind="${Object.keys(step.set)[0]}"`}）`);
-              last.broken = true;
-            }
-            const next = frame(step.do ? act(typed, step.do, step.arg) : typed, step);
-            frames.push(next);
-            last = next;
-          } catch (error) {
-            report(`${where}: ${error.message}`);
-            last.broken = true;
-            last = null;
-            frames.push(null);
-          }
+    // 最初に書いた続きは同じ段に並べ、2つ目からは下の段に枝分かれさせる
+    const nodes = new Map();
+    const chains = [];
+    // その名前の最後の画面。この案に無い名前なら、手前の画面
+    const ends = new Map();
+    const at = (from) => nodes.get(from.replace(/\/1$/, "")) ?? ends.get(from.split("/")[0]);
+    for (const [name, told] of Object.entries(F.nodes)) {
+      if (!/^[a-z][\w-]*$/.test(name)) report(`画面の名前「${name}」は、小文字の英字で始まる英数字にしてください`);
+      for (const key of [told, ...cases.flatMap((c) => told[c])].flatMap((part) => Object.keys(part ?? {}))) if (![...KNOWN, ...cases].includes(key)) report(`「${name}」の ${key} は使えません（使えるのは ${[...KNOWN, ...cases].join("・")}）`);
+      const steps = stepsOf(told);
+      const from = steps[0]?.from ?? told.from;
+      if (from && !ends.has(from.split("/")[0])) { report(`「${name}」の from「${from}」が、先に書いた画面にありません`); continue; }
+      // 「struck」は枠の最後の画面、「struck/1」はその1枚目
+      let parent = from && (/\//.test(from) ? at(from) : ends.get(from));
+      ends.set(name, parent);
+      for (const [i, step] of steps.entries()) {
+        const id = i ? `${name}/${i + 1}` : name;
+        if (!step.as) report(`「${id}」に、見出し（as）がありません`);
+        const raw = { ...(parent ? parent.raw : set), ...structuredClone(step.state ?? {}) };
+        try {
+          const state = prepare(structuredClone(raw));
+          const node = { id, name, parent, children: [], column: parent ? parent.column + 1 : 0, raw, state, step, as: step.as ?? "", ...await look(state) };
+          if (parent?.children.length === 0) node.chain = parent.chain;
+          else chains.push((node.chain = { title: told.flow, parent: parent?.chain, nodes: [] }));
+          node.chain.nodes.push(node);
+          parent?.children.push(node);
+          nodes.set(id, node);
+          ends.set(name, (parent = node));
+        } catch (error) {
+          report(`「${id}」${about}を描けません: ${error.message}`);
+          break;
         }
-        return frames;
-      });
-      flows.push({ ...flow, names, runs, parent, origin });
+      }
     }
 
-    const met = new Set(flows.flatMap((f) => f.runs[0].filter(Boolean).flatMap((x) => x.meets)));
-    const claimed = new Set(flows.flatMap((f) => f.runs.flat().filter(Boolean).flatMap((x) => x.meets)));
-    for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`文書の「${item}: ${words}」を指す要素が、どの画面にもありません（data-meets="${item}"）`);
-    for (const m of claimed) if (!F.items[m]) report(`data-meets の「${m}」が、どの .md の項目にもありません`);
-    for (const c of choices) {
-      const differs = (v) => flows.some((f) => f.runs[v].some((x, n) => x?.look !== f.runs[0][n]?.look));
-      variants.forEach((v, n) => { if (v.choice === c && !differs(n)) report(`案${v.option}「${c.options[v.option]}」が、どの画面でも案${c.pick}と同じです`); });
-    }
-    return { id, F, choices, variants, flows, act, control };
+    const met = new Set([...nodes.values()].flatMap((n) => n.meets));
+    if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`文書の「${item}: ${words}」を指す要素が、どの画面にもありません（data-meets="${item}"）`);
+    for (const m of met) if (!F.items[m]) report(`data-meets の「${m}」が、どの .md の項目にもありません`);
+    // 名前ごとの姿。案どうしを比べるのに使う
+    const looks = new Map(Object.keys(F.nodes).map((name) => [name, [...nodes.values()].filter((n) => n.name === name).map((n) => n.look).join("\n")]));
+    return { id, F, choices, nodes, chains, looks, at };
   };
 
   const start = async () => {
@@ -144,11 +159,10 @@
       banner();
       throw new Error(problems.join("\n"));
     }
-    const STILL = "*,*::before,*::after{transition:none!important;animation:none!important}";
 
-    // ---- 条件（明るさ・幅・文字の長さなど）。先頭の選択肢がふだんの姿
+    // ---- 画面の姿。query で、条件（明るさ・幅・文字の長さなど）と、機能ごとの案を選ぶ。先頭の選択肢がふだんの姿
     const axes = Object.entries(APP.conditions ?? {}).map(([id, options]) => ({ id, options }));
-    const conditionOf = (query) => {
+    const conditionOf = (query, feature) => {
       const asked = new URLSearchParams(query);
       const picked = axes.map(({ id, options }) => {
         const name = asked.get(id);
@@ -156,18 +170,19 @@
         return { id, key, usual: key === Object.keys(options)[0], ...options[key] };
       });
       const [W, H] = picked.findLast((p) => p.size)?.size ?? APP.size;
-      const changed = picked.filter((p) => !p.usual);
-      const next = (id, key) => {
-        const all = new URLSearchParams(changed.filter((p) => p.id !== id).map((p) => [p.id, p.key]));
-        if (key !== Object.keys(APP.conditions[id])[0]) all.set(id, key);
-        return all.size ? `?${all}` : "";
-      };
+      const set = Object.fromEntries(choicesOf(features.get(feature)).map(({ id, options, pick }) => [id, Object.hasOwn(options, asked.get(id) ?? "") ? asked.get(id) : pick]));
+      const text = (pairs) => pairs.map((pair) => pair.join("=")).join("&");
+      const looks = picked.filter((p) => !p.usual).map((p) => [p.id, p.key]);
+      const taken = choicesOf(features.get(feature)).filter((c) => set[c.id] !== c.pick).map((c) => [c.id, set[c.id]]);
+      const whole = text([...taken, ...looks]);
       return {
-        W, H, picked, next,
-        query: changed.length ? `?${new URLSearchParams(changed.map((p) => [p.id, p.key]))}` : "",
-        prepare: (state) => picked.reduce((s, p) => p.start?.(s) ?? s, state),
-        // 始める状態まで変わる条件。これが同じなら、触っている途中の状態のまま見た目だけを替えられる
-        begins: picked.filter((p) => p.start).map((p) => `${p.id}=${p.key}`).join(),
+        W, H, picked, set, looks: text(looks), chosen: text(taken),
+        query: whole && `?${whole}`,
+        // 条件か案を1つ替えた姿
+        next: (id, key) => conditionOf(text([[id, key], ...[...taken, ...looks].filter(([other]) => other !== id)]), feature),
+        prepare: (state) => picked.reduce((s, p) => p.state?.(s) ?? s, state),
+        // state まで変わる条件。これが同じなら、触っている途中の state のまま見た目だけを替えられる
+        begins: picked.filter((p) => p.state).map((p) => `${p.id}=${p.key}`).join(),
       };
     };
     const dress = (host, { picked, W, H }) => {
@@ -175,42 +190,40 @@
       host.style.cssText = `width:${W}px;height:${H}px`;
     };
 
-    // 1画面。アプリの CSS を外に漏らさないよう shadow root に描く
-    const device = ({ F, condition }, markup, ready) => {
-      const host = el("div", { className: "device" });
-      const root = host.attachShadow({ mode: "open" });
-      root.innerHTML = `<style>:host{display:block;position:relative;overflow:hidden;contain:layout paint;container-type:size;text-align:start}
-        *{box-sizing:border-box}#app{height:100%}[data-lit],[data-aim]{outline:var(--ring-width) solid var(--ring)!important;outline-offset:var(--ring-width)!important}[data-aim]{cursor:crosshair}</style>
-        <style>${window.APP_CSS ?? ""}</style><style>${F.css ?? ""}</style><style id="still">${STILL}</style><div id="app"></div>`;
-      queueMicrotask(ready);
-      const app = root.getElementById("app");
-      app.append(parse(markup));
-      dress(host, condition);
-      return { host, app, moving: () => root.getElementById("still").remove() };
+    // 1画面。screen.js が <screen-<id>> として定義したものに、state をプロパティとして渡す
+    const device = (id, condition) => {
+      const screen = document.createElement(`screen-${id}`);
+      screen.classList.add("device");
+      framed.add(screen);
+      stilled.add(screen);
+      dress(screen, condition);
+      return screen;
     };
+    const give = (screen, state) => Object.assign(screen, structuredClone(state));
+    const take = (screen) => Object.fromEntries([...screen.constructor.elementProperties.keys()].filter((key) => screen[key] !== undefined).map((key) => [key, screen[key]]));
     const seen = (n) => n.checkVisibility({ visibilityProperty: true, opacityProperty: true });
 
-    const meetsOf = (dom) => [...dom.querySelectorAll("[data-meets]")].flatMap((n) => n.dataset.meets.split(" ").filter(Boolean));
-
-    // 案どうしを、隠れている要素を除いた見た目で比べる
-    const looker = async (F, condition) => {
-      let probe;
-      await new Promise((ready) => {
-        probe = device({ F, condition }, "", ready);
-        probe.host.classList.add("probe");
-        document.body.append(probe.host);
-      });
-      const trim = (from, to) => [...from.children].forEach((n, i) => (seen(n) ? trim(n, to.children[i]) : (to.children[i].hidden = true)));
-      const look = (markup) => {
-        probe.app.replaceChildren(parse(markup));
-        const copy = probe.app.cloneNode(true);
-        trim(probe.app, copy);
-        for (const n of copy.querySelectorAll("[hidden]")) n.remove();
-        const meets = meetsOf(copy);
-        for (const n of copy.querySelectorAll("*")) for (const name of ["data-meets", "data-doc"]) n.removeAttribute(name);
-        return { look: copy.innerHTML.replace(/\s+/g, " "), meets };
-      };
-      return Object.assign(look, { done: () => probe.host.remove() });
+    // 見た目は、隠れている要素を除いた中身で比べる
+    const read = (n) => {
+      if (n.nodeType !== 1) return n.nodeType === 3 ? n.data.replace(/\s+/g, " ").trim() : "";
+      if (!seen(n)) return "";
+      const told = [...n.attributes].filter(({ name }) => !["data-meets", "data-doc"].includes(name)).map(({ name, value }) => ` ${name}="${value}"`);
+      return `<${n.localName}${told.join("")}>${[...n.shadowRoot?.childNodes ?? [], ...n.childNodes].map(read).join("")}</>`;
+    };
+    const lookOf = (screen) => [...screen.shadowRoot.childNodes].map(read).join("");
+    const looker = (id, condition) => async (state) => {
+      const screen = device(id, condition);
+      const holder = document.body.appendChild(el("div", { className: "probe" }, screen));
+      const report = (text) => problems.push(`screens/${id}/screen.js: ${text}`);
+      for (const key of Object.keys(state)) {
+        if (!screen.constructor.elementProperties.has(key)) report(`state の「${key}」が static properties にありません`);
+        else if (Object.hasOwn(screen, key)) report(`「${key}」をクラスの中で初期化しないでください。値は flow.js の state から渡します`);
+      }
+      try {
+        give(screen, state);
+        await settle(screen);
+        return { look: lookOf(screen), meets: [...screen.shadowRoot.querySelectorAll("[data-meets]")].filter(seen).flatMap((n) => n.dataset.meets.split(" ").filter(Boolean)) };
+      } finally { holder.remove(); }
     };
 
     const made = new Map();
@@ -218,32 +231,50 @@
       const key = id + condition.query;
       if (!made.has(key)) made.set(key, (async () => {
         const F = features.get(id);
-        const look = await looker(F, condition);
-        try { return Object.assign(build(id, F, look, condition.prepare), { condition }); } finally { look.done(); }
+        return Object.assign(await build(id, F, looker(id, condition), condition), { condition });
       })());
       return made.get(key);
     };
     const usual = conditionOf("");
+    // 案で姿が変わる画面には、その場で案を選べる枠を付ける
+    const splitsOf = async (model) => {
+      if (model.splits) return model.splits;
+      const splits = new Map([...model.looks.keys()].map((name) => [name, []]));
+      for (const c of model.choices) for (const o of Object.keys(c.options)) {
+        const { looks } = await make(model.id, model.condition.next(c.id, o));
+        for (const [name, look] of model.looks) if (look && looks.get(name) && look !== looks.get(name) && !splits.get(name).includes(c)) splits.get(name).push(c);
+      }
+      return (model.splits = splits);
+    };
+    // 推しと、選ぶ所を1つだけ別の案に替えたもの
+    const others = (model) => model.choices.flatMap((c) => Object.keys(c.options).filter((o) => o !== c.pick).map((o) => ({ c, o, condition: conditionOf(`${c.id}=${o}`, model.id) })));
     const models = new Map();
     for (const [id, F] of features) {
-      if (!F.view || !F.flows) { problems.push(`screens/${id}/screen.js を読めないか、prototype({ title, view, act, flows }) がありません`); continue; }
-      if (!F.title) problems.push(`screens/${id}/screen.js: title がありません`);
-      try { models.set(id, await make(id, usual)); } catch (error) { problems.push(`screens/${id}/screen.js: ${error.message}`); }
+      const made = customElements.get(`screen-${id}`);
+      if (!F.nodes) problems.push(`screens/${id}/flow.js を読めないか、flow({ title, nodes }) がありません`);
+      if (!(made?.prototype instanceof LitElement)) problems.push(`screens/${id}/screen.js を読めないか、customElements.define("screen-${id}", class extends LitElement {…}) がありません`);
+      if (!F.nodes || !(made?.prototype instanceof LitElement)) continue;
+      if (!F.title) problems.push(`screens/${id}/flow.js: title がありません`);
+      const model = await make(id, conditionOf("", id));
+      models.set(id, model);
+      for (const { c, o, condition } of others(model)) {
+        const other = await make(id, condition);
+        if ([...model.looks].every(([name, look]) => look === other.looks.get(name))) problems.push(`screens/${id}: 案${o}「${c.options[o]}」が、どの画面でも案${c.pick}と同じです`);
+      }
     }
     if (!features.size) problems.push("screens/ に機能がまだありません");
     banner();
 
     // ---- 要素の名前。コメントの宛先と、同じ要素を何度も説明しないための目印に使う
-    const NAMED = ["key", "do", "bind", "doc"];
-    const nameOf = (target, app) => {
+    const nameOf = (target, screen) => {
       const path = [];
       const quote = (v) => `"${v.replace(/["\\]/g, "\\$&")}"`;
-      for (let n = target; n && n !== app; n = n.parentElement) {
-        const by = NAMED.find((d) => n.dataset[d] !== undefined);
-        if (by) return [`[data-${by}=${quote(n.dataset[by])}]${by === "do" && n.dataset.arg !== undefined ? `[data-arg=${quote(n.dataset.arg)}]` : ""}`, ...path].join(">");
+      for (let n = target; n && n !== screen; n = n.parentElement) {
+        if (n.id) return [`#${CSS.escape(n.id)}`, ...path].join(">");
+        if (n.dataset.doc) return [`[data-doc=${quote(n.dataset.doc)}]`, ...path].join(">");
         path.unshift(`:nth-child(${[...n.parentNode.children].indexOf(n) + 1})`);
       }
-      return ["#app", ...path].join(">");
+      return [":host", ...path].join(">");
     };
 
     // ---- 要件と説明。data-meets と data-doc を書いた要素と同じ高さで、画面の左に出す
@@ -253,8 +284,8 @@
       node.setAttribute("class", className);
       return node;
     };
-    const notesOn = (F, app, doc) => {
-      const found = [...(doc ? [{ text: doc }] : []), ...[...app.querySelectorAll("[data-meets],[data-doc]")].filter(seen).flatMap((node) => [
+    const notesOn = (F, screen, doc) => {
+      const found = [...(doc ? [{ text: doc }] : []), ...[...screen.shadowRoot.querySelectorAll("[data-meets],[data-doc]")].filter(seen).flatMap((node) => [
         ...(node.dataset.meets ?? "").split(" ").filter((item) => F.items[item]).map((item) => ({ node, text: F.items[item] })),
         ...(node.dataset.doc ? [{ node, text: node.dataset.doc }] : []),
       ])];
@@ -331,7 +362,7 @@
         const choose = el("button", { type: "button", textContent: option.title });
         choose.setAttribute("aria-pressed", String(frame.condition.picked.some((p) => p.id === id && p.key === key)));
         choose.onclick = async () => {
-          await frame.turn(conditionOf(frame.condition.next(id, key)));
+          await frame.turn(frame.condition.next(id, key));
           label();
           open();
         };
@@ -355,12 +386,12 @@
       tune: "M2 5h6M12 5h2M2 11h2M8 11h6M10 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M6 9a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
       less: "M3 8h10",
       more: "M3 8h10M8 3v10",
+      comment: "M2.5 3h11v8h-6l-3 2.5V11h-2z",
       whole: "M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10",
       up: "M7 3.5L2.5 8L7 12.5M2.5 8h11",
       back: "M10 3L5 8l5 5",
       next: "M6 3l5 5l-5 5",
       again: "M3.5 8a4.8 4.8 0 1 0 1.6-3.6M5 1.8v3h3",
-      beside: "M2.5 3h4.5v10h-4.5zM9 3h4.5v10h-4.5z",
     };
     const icon = (name) => {
       const svg = document.createElementNS(LINE, "svg");
@@ -378,17 +409,20 @@
     };
     $("tools").replaceChildren(tool("less", "小さくする", () => zoom(z / 1.25, center())), tool("more", "大きくする", () => zoom(z * 1.25, center())), tool("whole", "全体を入れる", () => whole()));
 
-    // ---- 流れの図。1つの流れを左から右へ、別案と枝分かれをその下に置き、押す所から次の画面へ線を引く
+    // ---- 流れの図。1つの流れを左から右へ、枝分かれをその下に置き、押す所から次の画面へ線を引く
     let boards = [];
     let nodes = [];
-    let styled = 0;
+    let drawnMap = false;
     let noted = false;
     const k = Math.min(320, APP.size[0] * 0.4513) / APP.size[0];
     let z = 1;
     const GAP = 72;
+    // 案を選ぶ枠の、中の画面からの余白
+    const EDGE = 12;
     const size = document.documentElement.style;
     size.setProperty("--gap", `${GAP}px`);
     size.setProperty("--k", k);
+    size.setProperty("--group", `${EDGE}px`);
     // at を渡すと、その点の下にある物を動かさずに大きさを変える
     const zoom = (next, at) => {
       const canvas = $("map").querySelector(".canvas");
@@ -430,85 +464,85 @@
       zoom(Math.min(1, ($("view").clientWidth - parseFloat(paddingLeft)) / canvas.offsetWidth, narrow ? 1 : ($("view").clientHeight - parseFloat(paddingTop)) / canvas.offsetHeight));
       if (!narrow) $("view").scrollTo(0, 0);
     };
-    // 画面ごとに替えた条件。別の prototype を見て戻っても残す
+    // 画面ごとに替えた条件。別の機能を見て戻っても、案を替えても残す
     const turned = new Map();
-    const placeOf = (model, flow, n, variant) => `${model.id}/${flow.id}/${n + 1}${variant.option ? `/${variant.choice.id}=${variant.option}` : ""}`;
+    // コメントの宛先と render の ref。案で変わる画面には、選んでいる案も書く
+    const placeOf = (model, n) => `${model.id}/${n.id}`;
+    const queryOf = (model, n, { set, looks }) => {
+      const pairs = [...model.splits.get(n.name).map((c) => `${c.id}=${set[c.id]}`), ...looks ? [looks] : []];
+      return pairs.length ? `?${pairs.join("&")}` : "";
+    };
+    // 案を選ぶ枠の上に出すラジオ。どの枠で選んでも、機能の全部の画面がその案になる
+    const radios = (model, n) => model.splits.get(n.name).map((c) => el("fieldset", { className: "options" }, ...Object.entries(c.options).map(([o, title]) => {
+      const input = el("input", { type: "radio", name: `${n.name}/${c.id}`, value: o, checked: model.condition.set[c.id] === o });
+      input.onchange = () => { location.hash = `#${model.id}${model.condition.next(c.id, o).query}`; };
+      return el("label", {}, input, el("b", { textContent: o }), el("span", { textContent: title }));
+    })));
     const board = (model, root) => {
-      const { flows, variants, control } = model;
       const grid = el("div", { className: "grid" });
       const edges = [];
       const again = [];
+      const placed = new Map();
       let row = 0;
-      const aimAt = (e) => {
-        const target = e.step.auto ? null : control(e.from.app, e.step);
-        e.source = target?.nodeName === "FORM" ? target.querySelector("[type=submit]") ?? target : target;
+      const aimAt = (e) => { e.source = e.step.click || e.step.type ? e.from.screen.shadowRoot.querySelector(e.step.click ?? e.step.type) : null; };
+      const lay = (chain) => {
+        row += 1;
+        for (const n of chain.nodes) {
+          placed.set(n, frame(n));
+          if (n.parent) edges.push({ from: placed.get(n.parent), to: placed.get(n), step: n.step });
+        }
+        model.chains.filter((c) => c.parent === chain).forEach(lay);
       };
-      const lay = (flow, offset) => {
-        const placed = [];
-        flow.runs.forEach((run, v) => {
-          const variant = variants[v];
-          const fresh = run.map((x, n) => (n > 0 || !flow.parent) && x && (v === 0 || x.look !== flow.runs[0][n]?.look));
-          if (fresh.some(Boolean)) row += 1;
-          placed[v] = run.map((x, n) => {
-            if (!fresh[n]) return n === 0 && flow.parent ? flow.parent.placed[v][flow.origin] : v === 0 ? undefined : placed[0][n];
-            const { host, app } = device({ F: model.F, condition: model.condition }, x.markup, () => { styled += 1; redraw(); });
-            host.inert = true;
-            const place = placeOf(model, flow, n, variant);
-            const shot = el("div", { className: "shot", role: "img" }, host);
-            shot.setAttribute("aria-label", `${flow.title}: ${x.as}${variant.option ? `（案${variant.option}）` : ""}`);
-            const start = tool("play", "ここから触る", "#");
-            const splits = v === 0 && variants.find((o, i) => o.choice && flow.runs[i][n] && flow.runs[i][n].look !== x.look)?.choice;
-            const letter = variant.option ?? splits?.pick;
-            const side = el("div", { className: "notes" });
-            const node = el("div", { className: `node${x.broken ? " broken" : ""}` },
-              el("div", { className: "cause" }, letter && el("b", { className: "tag", textContent: letter }), el("span", { className: "name", textContent: x.as }),
-                el("span", { className: "tail" }, start, splits && tool("beside", `${Object.keys(splits.options).join("・")} を並べて触る`, `#${model.id}/${flow.id}/${n + 1}/${splits.id}`))),
-              el("div", { className: "hold" }, side, shot));
-            const size = () => {
-              const { W, H, query } = node.condition;
-              node.style.setProperty("--w", `${W}px`);
-              node.style.setProperty("--h", `${H}px`);
-              start.href = `#${place}${query}`;
-            };
-            Object.assign(node, { app, host, place, shot, side, variant, model, doc: x.step.doc, column: offset + n, condition: turned.get(place) ?? model.condition, async turn(next) {
-              const same = (await make(model.id, next)).flows.find((f) => f.id === flow.id).runs[v][n];
-              banner();
-              if (!same) return;
-              turned.set(place, next);
-              node.condition = next;
-              morph(app, parse(same.markup));
-              dress(host, next);
-              size();
-              for (const e of edges) if (e.from === node) aimAt(e);
-              noted = false;
-              redraw();
-            } });
-            size();
-            node.querySelector(".cause").append(switchOf(node) ?? "");
-            if (node.condition !== model.condition) again.push(() => node.turn(node.condition));
-            node.style.gridColumn = offset + n + 1;
-            node.style.gridRow = `${row * 2 - 1} / span 2`;
-            nodes.push(node);
-            grid.append(node);
-            return node;
-          });
-          // 案の道が、前の画面からどう分かれて、どこで戻るか
-          const path = run.map((x, n) => x && { x, node: placed[v][n] }).filter((p) => p?.node);
-          path.slice(1).forEach((to, i) => {
-            const from = path[i];
-            if (from.node === to.node || edges.some((e) => e.from === from.node && e.to === to.node)) return;
-            edges.push({ from: from.node, to: to.node, step: to.x.step, other: v > 0, channel: v === 0 ? 0.5 : fresh[run.indexOf(to.x)] ? 0.28 : 0.72 });
-          });
-        });
-        flow.placed = placed;
-        for (const child of flows.filter((f) => f.parent === flow)) lay(child, offset + child.origin);
+      const frame = (n) => {
+        const { as, state, step } = n;
+        const screen = device(model.id, model.condition);
+        screen.inert = !document.body.classList.contains("commenting");
+        const place = placeOf(model, n);
+        const shot = el("div", { className: "shot", role: "img" }, screen);
+        shot.setAttribute("aria-label", as);
+        const start = tool("play", "ここから触る", "#");
+        const side = el("div", { className: "notes" });
+        const options = n.id === n.name ? radios(model, n) : [];
+        const cause = el("div", { className: "cause" }, el("span", { className: "name", textContent: as }), el("span", { className: "tail" }, start));
+        const node = el("div", { className: "node" }, el("div", { className: "lead" }, ...options, cause), el("div", { className: "hold" }, side, shot));
+        const box = options.length ? grid.appendChild(el("div", { className: "group" })) : null;
+        const size = () => {
+          const { W, H, query } = node.condition;
+          node.style.setProperty("--w", `${W}px`);
+          node.style.setProperty("--h", `${H}px`);
+          start.href = `#${place}${query}`;
+        };
+        const own = turned.has(place) ? conditionOf([model.condition.chosen, turned.get(place)].filter(Boolean).join("&"), model.id) : model.condition;
+        Object.assign(node, { screen, place, shot, side, box, model, state, doc: step.doc, column: n.column, condition: own, query: () => queryOf(model, n, node.condition), async turn(next) {
+          const same = (await make(model.id, next)).nodes.get(n.id);
+          banner();
+          if (!same) return;
+          turned.set(place, next.looks);
+          node.condition = next;
+          dress(screen, next);
+          give(screen, same.state);
+          await settle(screen);
+          size();
+          for (const e of edges) if (e.from === node) aimAt(e);
+          noted = false;
+          redraw();
+        } });
+        size();
+        cause.append(switchOf(node) ?? "");
+        if (own !== model.condition) again.push(() => node.turn(own));
+        node.classList.toggle("choosing", Boolean(box));
+        node.group = n.name;
+        node.style.gridColumn = n.column + 1;
+        node.style.gridRow = `${row * 2 - 1} / span 2`;
+        nodes.push(node);
+        grid.append(node);
+        return node;
       };
-      lay(root, 0);
+      lay(root);
       const svg = drawn("svg", "edges", grid);
       svg.setAttribute("aria-hidden", "true");
-      for (const e of edges.sort((a, b) => b.other - a.other)) {
-        aimAt(e);
-        const line = drawn("g", `line${e.other ? " other" : ""}`, svg);
+      for (const e of edges) {
+        const line = drawn("g", "line", svg);
         e.path = drawn("path", "edge", line);
         e.head = drawn("path", "head", line);
         // 細い線でも乗せられるように、見えない太い線を重ねる
@@ -523,19 +557,31 @@
           node.addEventListener("pointerleave", () => light(false));
         }
       }
-      boards.push({ grid, svg, edges });
-      again.forEach((run) => run());
-      return el("section", { className: "flow" }, el("h3", { textContent: root.title }), grid);
+      boards.push({ grid, svg, edges, aimAt, again });
+      return el("section", { className: "flow" }, root.title && el("h3", { textContent: root.title }), grid);
     };
     const drawMap = (model) => {
       boards = [];
       nodes = [];
-      styled = 0;
+      drawnMap = false;
       noted = false;
-      $("map").replaceChildren(el("div", {}, el("div", { className: "canvas" }, ...model.flows.filter((f) => !f.parent).map((root) => board(model, root)))));
+      // 案を替えて描き直しても、押したラジオにいたままにする
+      const { name, value } = document.activeElement?.type === "radio" ? document.activeElement : {};
+      $("map").replaceChildren(el("div", {}, el("div", { className: "canvas" }, ...model.chains.filter((c) => !c.parent).map((root) => board(model, root)))));
+      if (name) $("map").querySelector(`[name="${name}"][value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+      const mine = nodes;
+      for (const node of mine) give(node.screen, node.state);
+      Promise.all(mine.map((node) => settle(node.screen))).then(() => {
+        if (mine !== nodes) return;
+        for (const { edges, aimAt, again } of boards) {
+          edges.forEach(aimAt);
+          again.forEach((run) => run());
+        }
+        drawnMap = true;
+        redraw();
+      });
       // 線は今の大きさで測るので、測る前に新しい図へ同じ大きさを付ける
       zoom(z);
-      redraw();
     };
     // 線の高さ。画面の上の端から測る。同じ段の画面へはまっすぐ、上下の段へは縦の真ん中へ入る
     const leaves = (e) => {
@@ -545,17 +591,16 @@
     };
     const straight = (e) => Math.abs(e.from.shot.getBoundingClientRect().top - e.to.shot.getBoundingClientRect().top) < 4;
     const enters = (e) => (straight(e) ? leaves(e) : e.to.shot.offsetHeight / 2);
-    // 同じ要素の同じ文は、流れの中で最初に見える画面にだけ出す。別案では、推しに無い要素の文だけを出す
+    // 同じ要素の同じ文は、流れの中で最初に見える画面にだけ出す
     const explainMap = () => {
       for (const { edges, grid } of boards) {
         const told = new Set();
         for (const node of nodes.filter((n) => grid.contains(n))) {
-          const { app, side, model, variant } = node;
-          const fresh = notesOn(model.F, app, node.doc).filter((note) => {
-            const same = `${note.node ? nameOf(note.node, app) : node.place} ${note.text}`;
-            const line = `${variant.option ?? ""} ${note.text}`;
-            if (told.has(same) || told.has(line)) return false;
-            told.add(same).add(line);
+          const { screen, side, model } = node;
+          const fresh = notesOn(model.F, screen, node.doc).filter((note) => {
+            const same = `${note.node ? nameOf(note.node, screen) : node.place} ${note.text}`;
+            if (told.has(same) || told.has(note.text)) return false;
+            told.add(same).add(note.text);
             return true;
           });
           side.replaceChildren();
@@ -566,10 +611,10 @@
     };
     let waiting = 0;
     const redraw = () => {
-      if ($("map").hidden) return;
+      if ($("map").hidden || !drawnMap) return;
       cancelAnimationFrame(waiting);
       waiting = requestAnimationFrame(() => {
-        if (!noted && styled === nodes.length) {
+        if (!noted) {
           noted = true;
           explainMap();
         }
@@ -579,15 +624,21 @@
           svg.setAttribute("height", grid.offsetHeight);
           const wide = {};
           for (const n of nodes) if (grid.contains(n)) wide[n.column] = Math.max(wide[n.column] ?? 0, n.side.offsetWidth);
+          for (const { box, group, shot, firstChild: lead } of nodes) if (box && grid.contains(box)) {
+            const [top, from] = [lead.getBoundingClientRect().top, shot.getBoundingClientRect().left];
+            const inside = nodes.filter((n) => n.group === group).map((n) => n.shot.getBoundingClientRect());
+            const [right, bottom] = [Math.max(...inside.map((r) => r.right)), Math.max(...inside.map((r) => r.bottom))];
+            box.style.cssText = `left:${(from - base.left) / z - EDGE}px;top:${(top - base.top) / z - EDGE}px;width:${(right - from) / z + EDGE * 2}px;height:${(bottom - top) / z + EDGE * 2}px`;
+          }
           for (const e of edges) {
             const a = e.from.shot.getBoundingClientRect();
             const b = e.to.shot.getBoundingClientRect();
             const x1 = (a.right - base.left) / z;
             const y1 = (a.top - base.top) / z + leaves(e);
-            const x2 = (b.left - base.left) / z - 2;
+            const x2 = (b.left - base.left) / z - 2 - (e.to.box ? EDGE : 0);
             const level = straight(e);
             const y2 = (b.top - base.top) / z + enters(e);
-            const mid = x2 - wide[e.to.column] - GAP * (1 - e.channel);
+            const mid = x2 - wide[e.to.column] - GAP / 2;
             const turn = Math.sign(y2 - y1) * 8;
             e.path.setAttribute("d", level ? `M${x1} ${y1}H${x2 - 6}` : `M${x1} ${y1}H${mid - 8}Q${mid} ${y1} ${mid} ${y1 + turn}V${y2 - turn}Q${mid} ${y2} ${mid + 8} ${y2}H${x2 - 6}`);
             e.reach.setAttribute("d", e.path.getAttribute("d"));
@@ -598,164 +649,122 @@
       });
     };
 
-    // ---- 触る。1つだけでも、案を並べても、同じ所から始める
-    let live = [];
-    const stop = () => {
-      for (const pane of live) pane.timers.forEach(clearTimeout);
-      live = [];
-    };
-    const play = (model, flow, n, mode) => {
-      stop();
-      const { F, choices, variants, act, condition } = model;
-      const lane = (o) => (o && choice ? Math.max(0, index(choice, o)) : 0);
-      const [choiceId, option] = mode?.split("=") ?? [];
-      const choice = choices.find((c) => c.id === choiceId);
-      const index = (c, o) => (o === c.pick ? 0 : variants.findIndex((v) => v.choice === c && v.option === o));
-      const shown = choice ? (option ? [option] : Object.keys(choice.options)) : [null];
-      const at = (run) => run[n - 1] ?? run.slice(0, n).findLast(Boolean) ?? run[0];
-      const here = `${model.id}/${flow.id}`;
-      const run = flow.runs[lane(option)];
-      const to = (i, how = mode) => `#${here}/${i}${how ? `/${how}` : ""}${condition.query}`;
+    // ---- 触る。図の画面から、その state のまま始める
+    let live = null;
+    const play = (model, node) => {
+      const { F, choices, condition } = model;
+      // ここまでの道と、この先で最初に書いた続き
+      const path = [];
+      for (let n = node; n; n = n.parent) path.unshift(n);
+      for (let n = node.children[0]; n; n = n.children[0]) path.push(n);
+      const to = (n, { query } = condition) => `#${placeOf(model, n)}${query}`;
       const where = el("span", { className: "where" });
       const heading = el("span", { className: "heading" });
+      const picks = el("span", { className: "picks" });
       const bar = el("div", { className: "bar" });
       // いま見えている手順と、その前後へ動く帯
-      const steer = (i) => {
-        const back = run.findLastIndex((x, k) => x && k < i);
-        const next = run.findIndex((x, k) => x && k > i);
-        where.textContent = `${i + 1} / ${run.length}`;
-        heading.textContent = run[i].as;
+      const steer = (n) => {
+        const i = path.indexOf(n);
+        const [back, next] = [path[i - 1], path[i + 1]];
+        where.textContent = `${i + 1} / ${path.length}`;
+        heading.textContent = n.as;
         bar.replaceChildren(
-          tool("up", "流れに戻る", `#${model.id}`),
-          tool("back", back < 0 ? "前の手順はない" : `前へ: ${run[back].as}`, back >= 0 && to(back + 1)), where,
-          tool("next", next < 0 ? "次の手順はない" : `次へ: ${run[next].as}`, next >= 0 && to(next + 1)),
-          tool("again", "やり直す", () => play(model, flow, n, mode)));
-      };
-      steer(Math.max(0, run.indexOf(at(run))));
-      const pickers = shown.length > 1 ? [] : choices.map((c) => {
-        const now = choice === c ? option : c.pick;
-        return el("span", { className: "picks" }, ...Object.entries(c.options).map(([o, title]) => {
-          const a = tool("", `${o} ${title}`, to(n, `${c.id}=${o}`), o);
-          a.toggleAttribute("aria-current", o === now);
+          tool("up", "流れに戻る", `#${model.id}${condition.chosen && `?${condition.chosen}`}`),
+          tool("back", back ? `前へ: ${back.as}` : "前の手順はない", back && to(back)), where,
+          tool("next", next ? `次へ: ${next.as}` : "次の手順はない", next && to(next)),
+          tool("again", "やり直す", () => play(model, node)));
+        picks.replaceChildren(...choices.flatMap((c) => Object.entries(c.options).map(([o, title]) => {
+          const a = tool("", `${o} ${title}`, to(n, condition.next(c.id, o)), o);
+          a.toggleAttribute("aria-current", o === condition.set[c.id]);
           return a;
-        }), tool("beside", `${Object.keys(c.options).join("・")} を並べる`, to(n, c.id)));
-      });
-      const stage = el("div", { className: "stage" });
-      $("player").replaceChildren(bar, stage);
+        })));
+      };
+      steer(node);
 
-      live = shown.map((o) => {
-        const pane = { timers: [], condition, runs: flow.runs, state: structuredClone(at(flow.runs[lane(o)]).state) };
-        const { host, app, moving } = device(model, put(F.view(pane.state)), () => requestAnimationFrame(() => { moving(); if (live.includes(pane)) paint(); }));
-        const fit = el("div", { className: "fit" }, host);
-        const side = el("div", { className: "notes" });
-        pane.turn = async (next) => {
-          const { flows } = await make(model.id, next);
-          banner();
-          const begins = next.begins !== pane.condition.begins;
-          Object.assign(pane, { condition: next, runs: flows.find((f) => f.id === flow.id).runs });
-          if (begins) {
-            pane.timers.forEach(clearTimeout);
-            pane.state = structuredClone(at(pane.runs[lane(o)]).state);
-          }
-          dress(host, next);
-          fitAll();
-          paint();
-        };
-        const head = el("figcaption", {}, ...(shown.length > 1
-          ? [el("b", { className: "tag", textContent: o }), el("span", { className: "heading", textContent: choice.options[o] })]
-          : [heading, ...pickers]), switchOf(pane));
-        stage.append(el("figure", {}, head, el("div", { className: "hold" }, shown.length === 1 && side, fit)));
-        const paint = () => {
-          const markup = put(F.view(pane.state));
-          morph(app, parse(markup));
-          pins();
-          if (shown.length > 1) return;
-          const i = pane.runs[lane(o)].findIndex((x) => x?.markup === markup);
-          if (i >= 0) steer(i);
-          explain();
-        };
-        // 触っている間も、いま見えている要素の要件と説明を横に出す
-        const explain = () => {
-          pins();
-          if (innerWidth <= 760 || shown.length > 1) return;
-          side.replaceChildren();
-          callouts(side, notesOn(F, app));
-        };
-        app.addEventListener("transitionend", explain);
-        const go = (name, arg) => {
-          if (!live.includes(pane)) return;
-          const later = (ms, next, nextArg) => pane.timers.push(setTimeout(() => go(next, nextArg), ms));
-          pane.state = act(pane.state, name, arg, later);
-          paint();
-        };
-        app.addEventListener("click", (e) => {
-          const hit = e.target.closest("[data-do]");
-          if (hit && hit.nodeName !== "FORM") go(hit.dataset.do, hit.dataset.arg);
-        });
-        app.addEventListener("submit", (e) => {
-          e.preventDefault();
-          if (e.target.dataset.do) go(e.target.dataset.do, e.target.dataset.arg);
-        });
-        app.addEventListener("input", (e) => {
-          const name = e.target.dataset.bind;
-          if (!name) return;
-          pane.state = { ...pane.state, [name]: e.target.type === "checkbox" ? e.target.checked : e.target.value };
-          if (!e.isComposing) paint();
-        });
-        app.addEventListener("compositionend", paint);
-        F.mount?.(app, { act: go, state: () => pane.state });
-        return Object.assign(pane, {
-          app, host, fit, head, paint,
-          // いま見えているのが流れのどの画面か。流れに無い姿なら、始めた画面として扱う
-          place: () => {
-            const markup = put(F.view(pane.state));
-            const hit = pane.runs[lane(o)].findIndex((x) => x?.markup === markup);
-            return `${here}/${hit < 0 ? n : hit + 1}${choice && o && o !== choice.pick ? `/${choice.id}=${o}` : ""}`;
-          },
-        });
+      const screen = device(model.id, condition);
+      const fit = el("div", { className: "fit" }, screen);
+      const side = el("div", { className: "notes" });
+      const pane = { screen, fit, condition, model };
+      const begin = () => give(screen, pane.model.nodes.get(node.id).state);
+      pane.turn = async (next) => {
+        const begins = next.begins !== pane.condition.begins;
+        Object.assign(pane, { model: await make(model.id, next), condition: next });
+        banner();
+        dress(screen, next);
+        fitAll();
+        begins ? begin() : drawn();
+      };
+      // いま見えているのが流れのどの画面か。流れに無い姿なら、始めた画面として扱う
+      const here = () => path.find((n) => same(pane.model.nodes.get(n.id)?.state, take(screen)));
+      Object.assign(pane, {
+        get place() { return placeOf(model, here() ?? node); },
+        query: () => queryOf(model, here() ?? node, pane.condition),
+        head: el("figcaption", {}, heading, choices.length > 0 && picks, switchOf(pane)),
       });
+      const drawn = async () => {
+        await settle(screen);
+        if (live !== pane) return;
+        const n = here();
+        if (n) steer(n);
+        explain();
+      };
+      // 触っている間も、いま見えている要素の要件と説明を横に出す
+      const explain = () => {
+        pins();
+        if (innerWidth <= 760) return;
+        side.replaceChildren();
+        callouts(side, notesOn(F, screen));
+      };
+
+      live = pane;
+      $("player").replaceChildren(bar, el("div", { className: "stage" }, el("figure", {}, pane.head, el("div", { className: "hold" }, side, fit))));
       $("map").hidden = true;
       $("player").hidden = false;
       document.body.classList.add("playing");
       fitAll();
-      live.forEach((pane) => pane.paint());
+      begin();
+      settle(screen).then(() => {
+        if (live !== pane) return;
+        screen.shadowRoot.addEventListener("transitionend", explain);
+        screen.addController({ hostUpdated: drawn });
+        requestAnimationFrame(() => { wake(screen); drawn(); });
+      });
     };
     // 狭い画面では実機として全面に出し、広い画面では実寸を上限に収める
     const fitAll = () => {
+      if (!live) return;
+      const { screen, fit, head, condition: { W, H, picked } } = live;
       const stage = $("player").querySelector(".stage");
-      if (!stage || !live.length) return;
-      const narrow = innerWidth <= 760;
-      const full = narrow && live.length === 1 && live[0].condition.W <= 600 && live[0].condition.picked.every((p) => p.usual || !p.size);
+      const full = innerWidth <= 760 && W <= 600 && picked.every((p) => p.usual || !p.size);
       stage.classList.toggle("full", full);
       const box = stage.getBoundingClientRect();
-      const caption = Math.max(...live.map((pane) => pane.head.offsetHeight));
-      const room = narrow && live.length > 1 ? box.width * 0.84 : (box.width - 24 * (live.length + 1)) / live.length;
-      for (const { host, fit, head, condition: { W, H } } of live) {
-        const [w, h] = full ? [box.width, box.height - caption] : [W, H];
-        const scale = full ? 1 : Math.min(1, room / W, (box.height - caption - 40) / H);
-        host.style.cssText = `width:${w}px;height:${h}px;transform:scale(${scale})`;
-        fit.style.cssText = `width:${w * scale}px;height:${h * scale}px`;
-        head.style.width = `${w * scale}px`;
-      }
+      const caption = head.offsetHeight;
+      const [w, h] = full ? [box.width, box.height - caption] : [W, H];
+      const scale = full ? 1 : Math.min(1, (box.width - 48) / W, (box.height - caption - 40) / H);
+      screen.style.cssText = `width:${w}px;height:${h}px;transform:scale(${scale})`;
+      fit.style.cssText = `width:${w * scale}px;height:${h * scale}px`;
+      head.style.width = `${w * scale}px`;
       pins();
     };
 
     // ---- コメント。claude.ai の Comment を、押した要素の名前で受け取り、その要素の所にピンを出す
-    // 名前は「<prototype>/<流れ>/<何番目>/<案>?<条件> <要素の selector>」か「<prototype> <要件や決める所>」
+    // 名前は「<機能>/<画面>?<案>&<条件> <要素の selector>」か「<機能> <文書の塊か項目>」
     let comments = null;
     let threads = [];
     let composing = null;
-    const screens = () => ($("map").hidden ? live.map((p) => ({ place: p.place(), app: p.app, host: p.host, condition: p.condition, turn: p.turn, relabel: p.relabel })) : nodes);
+    const screens = () => ($("map").hidden ? [live] : nodes);
+    // 案の付いた宛先は、その案を選んでいる時だけ出す
+    const standing = (path, query) => screens().find((s) => s.place === path && Object.entries(s.condition.set).every(([id, o]) => [null, o].includes(new URLSearchParams(query).get(id))));
     const find = (anchor) => {
       const [place, ...rest] = anchor.split(" ");
       const name = rest.join(" ");
-      const [path] = place.split("?");
+      const [path, query] = place.split("?");
       if (!path.includes("/")) return path !== current?.model.id ? null :  [...$("side").querySelectorAll("[data-spot]")].find((n) => n.dataset.spot === name);
-      const screen = screens().find((s) => s.place === path);
-      if (!screen) return null;
+      const at = standing(path, query);
+      if (!at) return null;
       let hit = null;
-      try { hit = screen.app.getRootNode().querySelector(name); } catch { /* 昔の版の名前 */ }
-      return hit && seen(hit) ? hit : screen.host;
+      try { hit = at.screen.shadowRoot.querySelector(name); } catch { /* 昔の版の名前 */ }
+      return hit && seen(hit) ? hit : at.screen;
     };
     const pointOf = (node) => {
       const at = node.getBoundingClientRect();
@@ -784,12 +793,12 @@
       const side = e.target.closest?.("[data-spot]");
       if (side) return { node: side, anchor: `${current.model.id} ${side.dataset.spot}` };
       for (const s of screens()) {
-        const box = s.host.getBoundingClientRect();
+        const box = s.screen.getBoundingClientRect();
         if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) continue;
         if (e.target.closest?.("#side, #fold, #tools, #switcher, .bar")) return null;
-        const node = s.app.getRootNode().elementFromPoint(e.clientX, e.clientY) ?? s.app;
-        const inside = s.app.contains(node) ? node : s.app;
-        return { node: inside, anchor: `${s.place}${s.condition.query} ${nameOf(inside, s.app)}` };
+        const node = s.screen.shadowRoot.elementFromPoint(e.clientX, e.clientY);
+        const inside = s.screen.shadowRoot.contains(node) ? node : s.screen;
+        return { node: inside, anchor: `${s.place}${s.query()} ${nameOf(inside, s.screen)}` };
       }
       return null;
     };
@@ -801,6 +810,20 @@
       aimed = node;
     };
     const commenting = () => document.body.classList.contains("commenting");
+    // 右上のボタンからも、claude.ai の側からも、コメントを始められる
+    const talk = tool("comment", "コメントする要素を選ぶ", () => {
+      const on = !commenting();
+      comment(on);
+      if (!on) comments.exitMode();
+    });
+    talk.setAttribute("aria-pressed", "false");
+    const comment = (on) => {
+      document.body.classList.toggle("commenting", on);
+      talk.setAttribute("aria-pressed", String(on));
+      for (const node of nodes) node.screen.inert = !on;
+      if (!on) aim(null);
+    };
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && commenting()) talk.click(); });
     addEventListener("pointermove", (e) => { if (commenting()) aim(hitAt(e)?.node ?? null); });
     for (const kind of ["pointerdown", "click"]) addEventListener(kind, (e) => {
       if (!commenting() || e.target.closest?.("#fold, #tools, #switcher, .bar")) return;
@@ -810,7 +833,7 @@
       e.stopPropagation();
       if (kind === "pointerdown") return;
       const long = new TextEncoder().encode(hit.anchor).length > 256;
-      const anchor = long ? `${hit.anchor.split(" ")[0]} #app` : hit.anchor;
+      const anchor = long ? `${hit.anchor.split(" ")[0]} :host` : hit.anchor;
       composing = anchor;
       comments.compose(anchor, { x: e.pageX, y: e.pageY }).then(({ opened }) => { if (!opened) composing = null; }, () => { composing = null; });
     }, true);
@@ -819,9 +842,8 @@
       if (!shell) return;
       comments = await shell.customAnchors({
         mode: (on) => {
-          document.body.classList.toggle("commenting", on);
-          for (const node of nodes) node.host.inert = !on;
-          if (!on) { aim(null); threads = []; }
+          comment(on);
+          if (!on) threads = [];
         },
         threads: (all) => { threads = all; pins(); },
         reveal: (id) => {
@@ -830,11 +852,13 @@
           const [path, query = ""] = place.split("?");
           const owner = path.split("/")[0];
           if (!models.has(owner)) return;
-          const screen = () => screens().find((s) => s.place === path);
+          const wanted = conditionOf(query, owner);
           const show = async () => {
-            const at = screen();
-            const next = conditionOf(query);
-            if (at && at.condition.query !== next.query) { await at.turn(next); at.relabel(); }
+            const at = standing(path, query);
+            if (at && at.condition.looks !== wanted.looks) {
+              await at.turn(conditionOf([at.condition.chosen, wanted.looks].filter(Boolean).join("&"), owner));
+              at.relabel();
+            }
             if (!path.includes("/")) {
               fold(false);
               // 宛先の塊があるタブを開く
@@ -847,44 +871,42 @@
             pins();
           };
           if (find(anchor)) return show();
-          location.hash = `#${owner}`;
+          location.hash = `#${owner}${wanted.chosen && `?${wanted.chosen}`}`;
           setTimeout(show, 400);
         },
         composing: (open) => { if (!open) composing = null; aim(null); pins(); },
       });
+      $("tools").append(talk);
       pins();
     }).catch(() => {});
 
-    // ---- #<prototype>/<流れ>/<何番目>/<決める所>(=<案>)?<条件>
+    // ---- #<機能>/<画面>?<案>&<条件>
     let current = null;
     let asked = 0;
     const route = async () => {
       const mine = (asked += 1);
       const [path, query = ""] = decodeURIComponent(location.hash.slice(1)).split("?");
-      const [id, flowId, n, mode] = path.split("/");
-      const condition = conditionOf(query);
+      const [asks, ...rest] = path.split("/");
       if (!models.size) return;
-      const model = await make(models.has(id) ? id : [...models.keys()][0], condition);
+      const id = models.has(asks) ? asks : [...models.keys()][0];
+      const model = await make(id, conditionOf(query, id));
+      await splitsOf(model);
       banner();
       if (mine !== asked) return;
-      const flow = model.flows.find((f) => f.id === flowId);
-      const inside = flow && n >= 1 && n <= flow.names.length;
+      // その案に無い画面なら、手前の画面から始める
+      const node = asks === id && rest.length > 0 && model.at(rest.join("/"));
       if (current?.model !== model) {
-        const moved = current?.model.id !== model.id;
+        const moved = current?.model.id !== id;
         current = { model };
         document.title = `${model.F.title} | ${APP.title}`;
         // 一覧を開いている間は一覧のまま。要件を開いている間は、図のページの要件にする
-        if (listing || !models.has(id)) list(model);
-        else spec(model);
-        stop();
-        $("map").hidden = false;
-        $("player").hidden = true;
-        document.body.classList.remove("playing");
+        if (listing || asks !== id) list(model);
+        else if (moved) spec(model);
         drawMap(model);
         if (moved) $("view").scrollTo(0, 0);
       }
-      if (inside) return play(model, flow, Number(n), mode);
-      stop();
+      if (node) return play(model, node);
+      live = null;
       document.body.classList.remove("playing");
       $("player").hidden = true;
       $("map").hidden = false;
@@ -894,57 +916,113 @@
     addEventListener("resize", () => { fitAll(); redraw(); });
     await route();
 
+    // ---- 前の画面に state を渡し、書いてある操作をして、次の画面に書いた state と比べる
+    const act = (screen, { click, type, text, wait }) => {
+      const root = screen.shadowRoot;
+      if (wait) {
+        const due = [...root.querySelectorAll("*")].filter((n) => seen(n) && waits.get(n)?.ms === wait);
+        if (!due.length) throw new Error(`${wait} ミリ秒を待っている要素がありません（\${after(${wait}, …)}）`);
+        return due.forEach((n) => waits.get(n).run());
+      }
+      const target = root.querySelector(click ?? type);
+      if (!target) throw new Error(`${click ?? type} の要素がありません`);
+      if (!seen(target)) throw new Error(`${click ?? type} が見えていません`);
+      target.scrollIntoView({ block: "center", inline: "center" });
+      const box = target.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      let hit = root.elementFromPoint(x, y);
+      if (!target.contains(hit)) throw new Error(hit && root.contains(hit) ? `${click ?? type} の上に ${nameOf(hit, screen)} が重なっていて押せません` : `${click ?? type} が画面の外にあって押せません`);
+      if (type) {
+        target.value = text;
+        return target.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+      }
+      for (let inner = hit.shadowRoot?.elementFromPoint(x, y); inner && inner !== hit && hit.shadowRoot.contains(inner); inner = hit.shadowRoot?.elementFromPoint(x, y)) hit = inner;
+      hit.click();
+    };
+    const rehearse = async (model) => {
+      const { condition } = model;
+      const say = (v) => JSON.stringify(v) ?? "無し";
+      for (const x of model.nodes.values()) {
+        if (!x.parent || !ACTIONS.some((name) => name in x.step)) continue;
+        const start = x.parent.state;
+        const where = `screens/${model.id}: 「${x.id}」${condition.query && `（${condition.query.slice(1)}）`}`;
+        const screen = device(model.id, condition);
+        const holder = document.body.appendChild(el("div", { className: "rehearsal" }, screen));
+        holder.style.scale = Math.min(1, innerWidth / condition.W, innerHeight / condition.H);
+        // 操作の中で起きた誤りは、投げられずに window に届く
+        const thrown = [];
+        const caught = (e) => { e.preventDefault(); thrown.push(e.message.replace(/^Uncaught (Error: )?/, "")); };
+        addEventListener("error", caught);
+        try {
+          give(screen, start);
+          await settle(screen);
+          act(screen, x.step);
+          await settle(screen);
+          if (thrown.length) throw new Error(thrown[0]);
+          // 文字の長さのように state を替えた姿では、打った文字までは替わらないので、押せるかだけを見る
+          if (condition.begins !== usual.begins) continue;
+          const now = take(screen);
+          const wrong = [...new Set([...Object.keys(x.state), ...Object.keys(now)])].filter((key) => !same(x.state[key], now[key]));
+          if (wrong.length) problems.push(`${where}に書いた state と、操作した結果が違います: ${wrong.map((key) => `${key} は、書いたのが ${say(x.state[key])}、結果が ${say(now[key])}`).join("、")}`);
+          else if (lookOf(screen) !== x.look) problems.push(`${where}は、state は合っているのに画面が変わっていません。this.done = [...this.done, id] のように、新しい値を代入してください`);
+        } catch (error) {
+          problems.push(`${where}の操作ができません: ${error.message}`);
+        } finally {
+          removeEventListener("error", caught);
+          holder.remove();
+        }
+      }
+    };
+
     // ---- scripts/prototype.mjs が使う口
     return {
-      // ふだんの姿と、条件を1つずつ替えた姿の全部で、流れを辿り直す
+      // 全部の画面で書いてある操作を本当に行い、書いてある state になるかを見る。案と条件も1つずつ替える
       check: async () => {
-        for (const id of models.keys()) for (const axis of axes) for (const key of Object.keys(axis.options)) await make(id, conditionOf(`${axis.id}=${key}`));
+        const looks = ["", ...axes.flatMap(({ id, options }) => Object.keys(options).slice(1).map((key) => `${id}=${key}`))];
+        for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) for (const look of looks)
+          await rehearse(await make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id)));
         return [...new Set(problems)];
       },
-      tree: () => ({
+      tree: async () => ({
         title: APP.title,
         conditions: Object.fromEntries(axes.map(({ id, options }) => [id, Object.keys(options)])),
-        prototypes: [...models.values()].map((model) => ({
+        prototypes: await Promise.all([...models.values()].map(async (model) => ({
           id: model.id,
           title: model.F.title,
           items: model.F.items,
           choices: Object.fromEntries(model.choices.map((c) => [c.id, Object.keys(c.options)])),
-          flows: model.flows.map((flow) => ({
-            id: flow.id,
-            title: flow.title,
-            from: flow.from,
-            screens: flow.runs.flatMap((run, v) => run.flatMap((x, n) => (x && (n > 0 || !flow.parent) && (v === 0 || x.look !== flow.runs[0][n]?.look)
-              ? [{ ref: placeOf(model, flow, n, model.variants[v]), as: x.as, meets: [...new Set(x.meets)] }] : []))),
-          })),
-        })),
+          screens: await (async () => {
+            const all = [model, ...await Promise.all(others(model).map((o) => make(model.id, o.condition)))];
+            return [...model.looks].flatMap(([name, look]) => all.filter((m) => m === model || m.looks.get(name) !== look).flatMap((m) => [...m.nodes.values()].filter((n) => n.name === name)
+              .map((n) => ({ ref: `${placeOf(m, n)}${m.condition.query}`, as: n.as, from: n.parent?.id, meets: [...new Set(n.meets)] }))));
+          })(),
+        }))),
       }),
       // ref の画面だけ、または流れの図だけにして、撮る範囲を返す
       show: async (ref = "", query = "") => {
         const [place, ...rest] = ref.split(" ");
         const [path, own] = place.split("?");
-        const [id, flowId, n, mode] = path.split("/");
-        const condition = conditionOf(own ?? query);
+        const [id, ...inside] = path.split("/");
+        const condition = conditionOf([own, query].filter(Boolean).join("&"), id);
         if (id && !models.has(id)) throw new Error(`screens/${id} はありません`);
         document.body.classList.add("bare");
-        if (!flowId) {
+        if (!inside.length) {
           if (!id) throw new Error("撮る画面の ref がありません");
           location.hash = `#${id}${condition.query}`;
           await route();
-          while (!noted || styled !== nodes.length) await new Promise(requestAnimationFrame);
+          while (!noted) await new Promise(requestAnimationFrame);
           const { offsetWidth: width, offsetHeight: height } = $("map").querySelector(".canvas");
           return { x: 0, y: 0, width, height };
         }
         const model = await make(id, condition);
-        const [choiceId, option] = mode?.split("=") ?? [];
-        const v = mode ? model.variants.findIndex((o) => o.choice?.id === choiceId && o.option === option) : 0;
-        const x = model.flows.find((f) => f.id === flowId)?.runs[v]?.[n - 1];
+        const x = model.nodes.get(inside.join("/"));
         if (!x) throw new Error(`「${path}」という画面はありません`);
-        const { host, app } = await new Promise((ready) => {
-          const made = device(model, x.markup, () => ready(made));
-          document.body.replaceChildren(made.host);
-        });
+        const screen = device(id, condition);
+        document.body.replaceChildren(screen);
+        give(screen, x.state);
+        await settle(screen);
         await document.fonts.ready;
-        const target = rest.length ? app.getRootNode().querySelector(rest.join(" ")) : host;
+        const target = rest.length ? screen.shadowRoot.querySelector(rest.join(" ")) : screen;
         if (!target) throw new Error(`「${path}」に ${rest.join(" ")} の要素はありません`);
         const { x: left, y: top, width, height } = target.getBoundingClientRect();
         return { x: left, y: top, width, height };

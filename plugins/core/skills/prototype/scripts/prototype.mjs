@@ -13,16 +13,16 @@ const HELP = `使い方: prototype.mjs <command> [options]
                         --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
   add <id>            機能を screens/<id>/ に足す（1フォルダ = 1ページ）
                         --title <機能の名前>
-  tree [id]           文書の項目・流れ・画面の ref を出す
+  tree [id]           文書の項目と、画面の ref を出す
                         --json
-  diagnostics         条件を1つずつ替えながら全部の流れを辿り、問題を出す。あれば exit 1
+  diagnostics         flow に書いた操作を条件を替えながら行い、書いた state になるかなどを見る。問題があれば exit 1
   render <ref>        PNG を撮る
-                        -o, --output <file>  --context <軸>=<値>（何度でも）  --scale <倍率>（既定 1）
+                        -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
   build               1つの HTML にする
                         -o, --output <file>（既定 .build/index.html）
 
-  ref は、流れの図なら strike、画面なら strike/wrong/2、別案の画面なら strike/wrong/2/undo=B。
-  要素だけなら後ろに selector を足す: 'strike/wrong/2 [data-do="undo"]'（コメントの宛先と同じ形）
+  ref は、流れの図なら strike、画面なら strike/struck、別の案の画面なら strike/struck?undo=B。
+  要素だけなら後ろに selector を足す: 'strike/struck #restore'（コメントの宛先と同じ形）
 
   init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
   Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
@@ -61,22 +61,27 @@ TODO: 誰がどんな時に困っているか
 
 - first: TODO はい・いいえで答えられる1文
 `;
-const SCREEN_JS = (title) => `prototype({
+const FLOW_JS = (title) => `flow({
   title: ${JSON.stringify(title)},
-  view: (s) => html\`
-    <main>
-      <button data-do="press" data-meets="first">\${s.pressed ? "押した" : "押す"}</button>
-    </main>\`,
-  act: {
-    press: (s) => { s.pressed = true; },
+  nodes: {
+    open: { as: "画面を開く", state: { pressed: false } },
+    pressed: { from: "open", click: "#press", as: "「押す」を押す", state: { pressed: true } },
   },
-  flows: [
-    {
-      id: "main", title: "TODO 流れの名前", as: "画面を開く",
-      start: { pressed: false },
-      steps: [{ do: "press", as: "「押す」を押す" }],
-    },
-  ],
+});
+`;
+const SCREEN_JS = (id) => `customElements.define("screen-${id}", class extends LitElement {
+  static properties = { pressed: {} };
+
+  render() {
+    return html\`
+      <main>
+        <button id="press" data-meets="first" @click=\${() => { this.pressed = true; }}>\${this.pressed ? "押した" : "押す"}</button>
+      </main>\`;
+  }
+
+  static styles = css\`
+    main { padding: 24px; }
+  \`;
 });
 `;
 
@@ -148,8 +153,8 @@ const bundle = (dir) => {
   const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
   const scripts = pages.flatMap((id) => {
     const at = (file) => `screens/${id}/${file}`;
-    const names = list(`screens/${id}`).map((d) => d.name).filter((name) => name !== "screen.js");
-    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `${at(name)}: 読まれません（置けるのは screen.js と *.md。見た目は screen.js の css に書く）`));
+    const names = list(`screens/${id}`).map((d) => d.name).filter((name) => !["screen.js", "flow.js"].includes(name));
+    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `${at(name)}: 読まれません（置けるのは screen.js・flow.js・*.md。見た目は screen.js の static styles に書く）`));
     const items = {};
     const docs = names.filter((name) => name.endsWith(".md")).map((name) => {
       const text = read(join(dir, at(name)));
@@ -164,12 +169,14 @@ const bundle = (dir) => {
     });
     return [
       script(`prototypeDocs(${json({ id, items, docs })})`, `screens/${id}/*.md`),
-      script(`{${read(join(dir, at("screen.js")))}\n}`, at("screen.js")),
+      ...["flow.js", "screen.js"].map((file) => script(`{${read(join(dir, at(file)))}\n}`, at(file))),
     ];
   });
   const kit = (file) => read(join(ASSETS, "kit", file));
+  const css = (path) => files(path, ".css").map((file) => read(join(dir, file))).join("\n");
   return kit("index.html").replace("/* kit.css */", () => kit("kit.css")).replace("<!-- scripts -->", () => [
-    script(`window.prototypeProblems = ${json(problems)}; window.APP_CSS = ${json(["tokens", "components"].flatMap((path) => files(path, ".css")).map((file) => read(join(dir, file))).join("\n"))}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
+    script(`window.prototypeProblems = ${json(problems)}; window.prototypeCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
+    script(kit("lit.js"), "lit.js"),
     script(kit("kit.js"), "kit.js"),
     ...["prototype.js", ...files("components", ".js")].map((file) => script(read(join(dir, file)), file)),
     ...scripts,
@@ -193,7 +200,8 @@ const add = () => {
   if (existsSync(dir)) fail(`${dir} はもうあります`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD);
-  writeFileSync(join(dir, "screen.js"), SCREEN_JS(opt.title ?? target));
+  writeFileSync(join(dir, "flow.js"), FLOW_JS(opt.title ?? target));
+  writeFileSync(join(dir, "screen.js"), SCREEN_JS(target));
   console.log(`足しました: ${dir}`);
 };
 
@@ -296,13 +304,9 @@ const tree = () => browse(async ({ kit }) => {
   console.log(`${app.title}\n条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
   for (const p of shown) {
     console.log(`\n${p.id}  ${p.title}`);
-    const screens = p.flows.flatMap((f) => f.screens);
-    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${screens.find((s) => s.meets.includes(id))?.ref ?? "要素が無い"}`);
+    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${p.screens.find((s) => s.meets.includes(id))?.ref ?? "要素が無い"}`);
     for (const [id, options] of Object.entries(p.choices)) console.log(`  案 ${id}: ${options.join("・")}`);
-    for (const flow of p.flows) {
-      console.log(`  流れ ${flow.id}: ${flow.title}${flow.from ? `（${flow.from} から）` : ""}`);
-      for (const screen of flow.screens) console.log(`    ${screen.ref}  ${screen.as}`);
-    }
+    for (const screen of p.screens) console.log(`  ${screen.ref}  ${screen.as}${screen.from ? `（${screen.from} から）` : ""}`);
   }
 });
 
@@ -315,7 +319,8 @@ const diagnostics = () => browse(async ({ kit, errors }) => {
 
 const render = () => browse(async ({ kit, page }) => {
   if (!target) fail("撮る ref がありません。tree で一覧を見てください");
-  const { conditions } = await kit("tree");
+  const { prototypes, ...app } = await kit("tree");
+  const conditions = { ...app.conditions, ...prototypes.find((p) => p.id === target.split(/[/? ]/)[0])?.choices };
   for (const pair of opt.context) {
     const [axis, name] = pair.split("=");
     if (!conditions[axis]?.includes(name)) fail(`--context ${pair} はありません。使えるのは ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);

@@ -1,6 +1,6 @@
 ---
 name: prototype
-description: 合意の前に、要件と画面の流れを同じ画面で見て、触って確かめる HTML のプロトタイプを、毎回同じ形で作る。1フォルダが1機能のページになり、要件・画面を線でつないだ流れ・A・B・C の案を並べる。CLI で置き場の作成・検査・スクリーンショットができる。
+description: 合意の前に、要件と画面の流れを同じ画面で見て、触って確かめる HTML のプロトタイプを、毎回同じ形で作る。1フォルダが1機能のページになり、要件と、画面を線でつないだ流れを並べ、A・B・C の案をその場で選べる。画面は Lit で書く。CLI で置き場の作成・検査・スクリーンショットができる。
 disable-model-invocation: true
 ---
 
@@ -18,11 +18,12 @@ disable-model-invocation: true
 design/                        無ければ作る。呼び出した playbook が別の場所を決めたらそこ
 ├── prototype.js               アプリの名前・画面の大きさ・条件（window.APP）
 ├── tokens/                    色・文字・余白の値（*.css）
-├── components/                部品（*.js と *.css）
+├── components/                部品（*.js）と、どの画面・部品にも入る CSS（*.css）
 ├── images/                    画像。画面では image("milk.jpg") で使う
 └── screens/<id>/              1フォルダ = 1機能 = 1ページ = パネルの1項目。id は URL と ref にもなる
     ├── *.md                   要件など、パネルに出す文書。名前も中身も自由
-    └── screen.js              prototype({ title, choices, view, act, flows, css })。画面はこの1ファイルに書く
+    ├── flow.js                どんな画面があり、何をすると次の画面になるか
+    └── screen.js              画面。<screen-<id>> という Lit の要素を1つ定義する
 ```
 
 `tokens/`・`components/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
@@ -41,40 +42,66 @@ design/                        無ければ作る。呼び出した playbook が
 
 ### screen.js
 
-- `title`: 機能の名前。パネルの見出しになる
-- `choices`: オーナーに決めてもらう案（任意）。`{ undo: { A: "…", B: "…", C: "…" } }` と書くと、選ばれた案が状態の `s.undo` に入る。先頭が推し
-- `view(s)`: 状態 `s` を受け取り、画面の HTML を返す 1 つの関数。画面ごと・案ごとに分けず、違いは `s` で描き分ける
-- `act`: 押した時などに状態がどう変わるか。時間で進むものは `later(ミリ秒, 名前, 引数)`
-- `flows`: `start` の状態から手順を並べる。枝分かれは `from: "<流れの id>/<手順の id>"`。手順には、何を（`do` か `set`）どの要素に（`arg`）するかを書く。画面には必ず見出しが要るので、流れ（最初の画面の分）とどの手順にも、オーナーが読む言葉で `as` を書く。時間や通信の結果のように押す要素が無いものだけ `auto: true`。案で手順が違う所は `{ choice: "undo", A: {…}, B: {…} }`
-- `css`: この機能だけの見た目（任意）。テンプレート文字列で最後に書く。要素の `style` には書かない
-- `mount(root, { act, state })`: drag などの操作（任意）
+Lit の要素を 1 つ、`customElements.define("screen-<id>", class extends LitElement {…})` で定義する。import は要らず、`html` `css` `svg` `nothing` `repeat` `when` `classMap` `styleMap` がそのまま使える。
+
+- どの姿も、プロパティだけから `render()` で描く。画面ごと・案ごとに分けず、値で描き分ける。プロパティは `static properties` に全部並べ、初期値は書かない（`flow.js` の `state` が入る）
+- 配列や object は中を書き換えず、新しい値を代入する
+- 見た目は `static styles` に書く。`tokens/` の値と `components/*.css` は初めから入っている
+- `flow.js` から操作する要素と、並びや開閉で動く要素には `id` を付ける
+- 時間で変わる所は `setTimeout` を使わず、要素に `${after(4000, () => { this.toast = false; }, this.last)}` と付ける。その要素が出ている間だけ数え、3 つ目の値が変わると数え直す
+
+2 つ以上の画面で使う部品は、`components/` に同じ書き方で置く。
 
 | 要素に書く | 意味 |
 | --- | --- |
-| `data-do` `data-arg` | 押すと動く `act` の名前と引数 |
-| `data-bind` | 入力欄が書き換える状態の名前 |
 | `data-meets` | この要素が満たす、`.md` の項目の名前。空白で区切って並べる |
 | `data-doc` | 見ただけでは分からない決まり（いつ出るか、いつ消えるか、上限）。見れば分かることは書かない |
-| `data-key` | 並びや開閉で動く要素の目印。隠す時は `visibility: hidden` も付ける |
 
-画面そのものの説明は、流れか手順の `doc` に書く。
+### flow.js
+
+```js
+flow({
+  title: "買った物を消す",
+  choices: { undo: { A: "下に「元に戻す」を出す", C: "消す前に聞く" } },
+  nodes: {
+    open: { flow: "押し間違えて、戻す", as: "一覧を開く", state: { items: […], done: [], asking: false } },
+    struck: {
+      from: "open", click: "#卵", as: "「卵」を押す",
+      "undo=A": { state: { done: ["卵"] } },
+      "undo=C": [
+        { state: { asking: true } },
+        { click: "#confirm", as: "「消す」を押す", state: { done: ["卵"], asking: false } },
+      ],
+    },
+  },
+});
+```
+
+`nodes` の 1 つが 1 枚の画面で、名前は ref になる。
+
+- `as`: 画面の見出し。オーナーが読む言葉で、必ず書く。画面そのものの説明は `doc` に書く
+- `state`: 画面に渡すプロパティ。`from` のある画面は、前の画面から変わる所だけを書く
+- `from`: 前の画面。最初に書いた続きが右に並び、2 つ目からは下に枝分かれする。`from` の無い画面から新しい流れが始まり、`flow` がその名前になる
+- 前の画面で何をしたか: `click: "#id"`、`type: "#id"` と `text`、`wait: 4000`（`after` の時間）のどれか。通信の結果のように外から起きることには書かない
+
+`choices` は、オーナーに決めてもらう案（任意）。先頭が推しで、選ばれた案は `undo` のような名前のプロパティにも入る。案で違う所だけを `"undo=C": {…}` で重ねる。何枚か続く案は配列で書き、その案に無い画面は `null` にする。続きの `from: "struck"` は最後の 1 枚、`from: "struck/1"` は 1 枚目につながる。
 
 ### prototype.js と CSS
 
-`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `start(s)` で書く。`tokens/` はアプリの値を写し、`:root` は `:host` に直す。幅で変わる layout は `@container` で書く。
+`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `state(s)` で書く。`tokens/` はアプリの値を写し、`:root` は `:host` に直す。幅で変わる layout は `@container` で書く。
 
 ## 進める
 
 CLI はこの skill の `scripts/prototype.mjs`。Node 22 以上と Chrome か Chromium で動く。使い方は `--help`。
 
 1. `design/prototype.js` が無ければ `init --title <アプリの名前>` で作り、`tokens/` と `components/` をアプリの今の姿に合わせる
-2. `add <id> --title <機能の名前>` で足し、要件の `.md`、`screen.js` の順に書く。流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる。文言・名前・数字は実際にありそうなものにする。案は、決め手が本当に分かれる所にだけ作る
-3. `diagnostics` を「問題はありません」にする。`.md` の項目と画面のずれ、見出しの無い画面、画面に無い要素を使う手順、押しても動かない所、推しと見分けが付かない案を知らせる
-4. `render <id>` で流れの図を、`render <id>/<流れ>/<番号>` で画面を撮って目で見る。ref は `tree` で出る。`--context theme=dark` のように条件も替えて見る
+2. `add <id> --title <機能の名前>` で足し、要件の `.md`、`flow.js`、`screen.js` の順に書く。流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる。文言・名前・数字は実際にありそうなものにする。案は、決め手が本当に分かれる所にだけ作る
+3. `diagnostics` を「問題はありません」にする。案と条件を替えながら、前の画面に `state` を渡して書いてある操作を本当に行い、次の画面に書いた `state` と同じになるかを見る。隠れていて押せない要素、`.md` の項目と画面のずれ、推しと見分けが付かない案も知らせる
+4. `render <id>` で流れの図を、`render <id>/<画面>` で画面を撮って目で見る。ref は `tree` で出る。`--context undo=B`・`--context theme=dark` のように案と条件も替えて見る
 5. `build` した HTML をブラウザで開き、動きを実際に操作して見る
 
 ## 見せる
 
-`build` した `index.html` を Artifact として publish し、リンクを渡す。直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡す。オーナーが要素を押して書いたコメントが `strike/wrong/2?theme=dark [data-do="undo"]` の形の宛先つきで届き、そのまま `render` の ref に渡せる。Artifact の tool が無ければ、HTML の path とスクリーンショットを渡す。
+`build` した `index.html` を Artifact として publish し、リンクを渡す。直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡す。オーナーは右上のコメントのボタンを押してから要素を選ぶ。コメントは `strike/struck?undo=A&theme=dark #restore` の形の宛先つきで届き、そのまま `render` の ref に渡せる。Artifact の tool が無ければ、HTML の path とスクリーンショットを渡す。
 
 オーナーには、触ってほしい流れと、決めてほしい所だけを伝える。

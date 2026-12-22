@@ -1,4 +1,8 @@
+/* どの画面と部品にも入る */
 button, input { font: inherit; color: inherit; border: 0; }
 button { cursor: pointer; background: none; }
+h1, p { margin: 0; }
 :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+.primary { height: 54px; padding: 0 20px; border-radius: 14px; background: var(--tomato); color: #fff; font-weight: 700; }
+.plain { height: 54px; padding: 0 20px; border-radius: 14px; background: var(--field); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

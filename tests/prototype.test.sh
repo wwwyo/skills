@@ -31,6 +31,7 @@ try {
   for (const id of ["first", "Bad Id"]) assert.notEqual(run(fresh, "add", id).status, 0, `add ${id} は断る`);
   const html = readFileSync(ok(fresh, "build").trim(), "utf8");
   assert.match(html, /title: "最初の機能"/);
+  assert.match(html, /define\("screen-first"/);
   assert.match(html, /TODO が残っています/);
   assert.notEqual(run(work, "build").status, 0, "置き場でない所では断る");
 
@@ -55,20 +56,28 @@ try {
     console.log("Chrome が無いので、ブラウザを使う確認は飛ばします");
   } else {
     assert.match(ok(fresh, "diagnostics"), /問題はありません/);
+    // 配列の中を書き換えると、値は合っていても Lit は描き直さない
+    for (const [file, pairs] of [["flow.js", [["pressed: false", "pressed: []"], ["pressed: true", "pressed: [1]"]]], ["screen.js", [["this.pressed = true", "this.pressed.push(1)"], ["this.pressed ?", "this.pressed.length ?"]]]]) {
+      const path = join(fresh, "screens/first", file);
+      writeFileSync(path, pairs.reduce((text, [from, to]) => { assert.ok(text.includes(from), from); return text.replace(from, to); }, readFileSync(path, "utf8")));
+    }
+    assert.match(run(fresh, "diagnostics").out, /「pressed」は、state は合っているのに画面が変わっていません/);
 
     const sample = join(work, "sample");
     cpSync(join(SKILL, "assets/sample"), sample, { recursive: true });
     assert.match(ok(sample, "diagnostics"), /問題はありません/);
     const { prototypes } = JSON.parse(ok(sample, "tree", "--json"));
     assert.deepEqual(prototypes.map((p) => p.id), ["offline", "strike"]);
+    // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
+    assert.deepEqual(prototypes[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/cleared", "strike/restored"]);
 
     const size = (file) => { const png = readFileSync(file); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
     const shot = (...args) => { const file = join(work, "shot.png"); rmSync(file, { force: true }); ok(sample, "render", ...args, "-o", file); return size(file); };
-    assert.deepEqual(shot("strike/wrong/2/undo=B", "--scale", "2"), [780, 1560]);
-    assert.deepEqual(shot("strike/wrong/2", "--context", "width=small"), [320, 568]);
-    assert.ok(shot('strike/wrong/2?theme=dark [data-do="undo"]')[0] < 200, "要素だけを撮る");
+    assert.deepEqual(shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]);
+    assert.deepEqual(shot("strike/struck", "--context", "width=small"), [320, 568]);
+    assert.ok(shot('strike/struck?theme=dark #restore')[0] < 200, "要素だけを撮る");
     assert.ok(shot("strike")[0] > 1000, "流れの図を撮る");
-    for (const args of [["strike/wrong/9"], ["none"], ["strike", "--context", "theme=none"]]) assert.equal(run(sample, "render", ...args).status, 1);
+    for (const args of [["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]]) assert.equal(run(sample, "render", ...args).status, 1);
 
     // 要件と画面のずれを知らせる
     const change = (file, from, to) => {
@@ -83,13 +92,23 @@ try {
     };
     assert.match(change("screens/strike/requirements.md", "- tidy:", "- neat:"), /「neat: 消した物をまとめて片付けられる」を指す要素[^]*「tidy」が、どの \.md の項目にもありません/);
     assert.match(change("screens/strike/requirements.md", "- tap: ", "- left: "), /「left:」という項目が、screens\/strike\/ に2つあります/);
-    assert.match(change("screens/strike/screen.js", 'do: "undo", as', 'do: "undone", as'), /undone/);
     writeFileSync(join(sample, "screens/strike/screen.css"), ".a {}");
     assert.match(run(sample, "diagnostics").out, /screens\/strike\/screen\.css: 読まれません/);
     rmSync(join(sample, "screens/strike/screen.css"));
-    assert.match(change("screens/strike/screen.js", ', as: "一覧を開く"', ""), /見出し（as）の無い画面/);
-    assert.match(change("screens/strike/screen.js", 'do: "cancel", as: "「やめる」を押す"', 'do: "cancel"'), /見出し（as）の無い画面/);
-    assert.match(change("screens/offline/screen.js", "prototype({", "prototype({ ("), /offline\/screen\.js/);
+
+    // 書いた操作を本当に行い、書いた state と比べる
+    const flow = "screens/strike/flow.js";
+    const screen = "screens/strike/screen.js";
+    assert.match(change(flow, 'click: "#restore"', 'click: "#none"'), /「restored」の操作ができません: #none の要素がありません/);
+    assert.match(change(flow, "wait: 4000", "wait: 3000"), /「struck\/2」の操作ができません: 3000 ミリ秒を待っている要素がありません/);
+    assert.match(change(flow, '{ state: { last: "卵", done: ["卵"] } }', '{ state: { last: "卵", done: ["牛乳"] } }'), /「struck」（undo=B）に書いた state と、操作した結果が違います: done は、書いたのが \["牛乳"\]、結果が \["卵"\]/);
+    assert.match(change(screen, ".back {", "#page::before { content: ''; position: absolute; inset: 0; z-index: 9; } .back {"), /重なっていて押せません|の上に/);
+    assert.match(change(screen, "last: {}, ", ""), /「last」が static properties にありません/);
+
+    assert.match(change(flow, 'as: "一覧を開く", ', ""), /「open」に、見出し（as）がありません/);
+    assert.match(change(flow, 'from: "struck",', 'from: "nowhere",'), /from「nowhere」が、先に書いた画面にありません/);
+    assert.match(change(flow, "wait: 4000", "waits: 4000"), /waits は使えません/);
+    assert.match(change("screens/offline/screen.js", "render() {", "render( {"), /offline\/screen\.js/);
   }
 } finally {
   if (existsSync(work)) rmSync(work, { recursive: true, force: true });
