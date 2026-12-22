@@ -5,7 +5,7 @@ import { Board, type Shown } from "./board.ts";
 import { Comments } from "./comments.ts";
 import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
-import { lineOf, type Studio } from "./studio.ts";
+import { type Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
 import { faceOf, icon, type IconName } from "./icons.ts";
@@ -55,11 +55,13 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, chosen: { state: true }, view: { state: true }, tuning: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
   /** 一覧で flow を畳んだ機能 */
   declare shut: string[];
+  /** 選んでいる画面。触っている間は、いま触っている画面 */
+  declare chosen: string;
   /** 全部の画面を見る条件 */
   declare view: View;
   declare tuning: boolean;
@@ -92,7 +94,7 @@ export class ProtoApp extends LitElement {
     this.studio = studio;
     this.#face = faceOf(studio.APP.icon);
     const { pane, shut, view } = kept();
-    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, commentable: false, wrong: [] });
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], chosen: "", view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -114,9 +116,13 @@ export class ProtoApp extends LitElement {
     this.board = new Board(board, this.studio, () => {
       this.zoom = Math.round(this.board?.camera.pose.z * this.board?.k * 100) || 0;
       this.#comments?.pins();
-    }, () => this.gripping || this.commenting);
+    }, () => this.gripping || this.commenting, (key) => { this.chosen = key; });
     this.#player = new Player(player, this.studio, {
-      moved: () => this.#comments.pins(),
+      moved: () => {
+        this.#comments.pins();
+        const { live } = this.#player;
+        if (live) this.board.choose(this.studio.keyOf(live.model, live.now));
+      },
       from: (place) => this.board.frames.find((f) => f.place === place)?.shot.getBoundingClientRect(),
       commentable: () => this.commentable,
       conditions: () => (narrow() ? this.#conditions() : nothing),
@@ -150,6 +156,7 @@ export class ProtoApp extends LitElement {
     if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
     if (changed.has("pane") || changed.has("shut") || changed.has("view")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut, view: this.view })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
+    if (changed.has("chosen") || changed.has("pane")) this.querySelector(".list .on")?.scrollIntoView({ block: "nearest" });
   }
 
   #key(e: KeyboardEvent) {
@@ -159,6 +166,7 @@ export class ProtoApp extends LitElement {
       if (this.commenting) this.#comments.turn(false);
       else if (this.gripping && !this.playing) this.gripping = false;
       else if ((this.playing || this.file) && this.model) location.hash = homeOf(this.model);
+      else this.board.choose("");
       return;
     }
     if (this.#player.live) return;
@@ -331,11 +339,14 @@ export class ProtoApp extends LitElement {
         this.pane = "spec";
         if (!here) location.hash = id;
       }, side: "right" }) : nothing}</div>${this.shut.includes(id) ? nothing : html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
-        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}><span class="no">${n.no}. </span><span>${n.as || n.id}</span></button></li>`);
+        const rows = [...this.studio.rowsOf(model, first)];
+        const screens = rows.map(({ key, no, as }) => html`<li><button type="button" class="go ${key === this.chosen ? "on" : ""}" aria-current=${key === this.chosen ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button></li>`);
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;
-        return html`<li><div class="row">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
+        // 畳んでいる間は、中の画面を選んでいることを flow の行で示す
+        const on = this.shut.includes(key) && rows.some((one) => one.key === this.chosen);
+        return html`<li><div class="row ${on ? "on" : ""}">${this.#fold(key, `Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>${this.shut.includes(key) ? nothing : html`<ul aria-label=${title}>${screens}</ul>`}</li>`;
       })}</ul>`}`;
     })}</nav>`;
   }

@@ -46,8 +46,11 @@ export const nextOf = (inside: Node[]) => {
   const height = (x: Node) => x.parent?.heights[x.step.click ?? x.step.type ?? ""] ?? (x === main ? -Infinity : Infinity);
   return inside.flatMap((x) => x.children).filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y)).map(({ x }) => x);
 };
+/** 案で違う画面なら、案ごとの画面。選んでいない案の物も入る */
+export const stackOf = (model: Model, n: Node) => (n.id === n.name ? model.stacks.get(n.name) ?? [] : [])
+  .map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length);
 /** 流れの画面を、図に並ぶ順に */
-export function* lineOf(n: Node): Generator<Node> {
+function* lineOf(n: Node): Generator<Node> {
   const inside = insideOf(n);
   yield* inside;
   for (const next of nextOf(inside)) yield* lineOf(next);
@@ -104,7 +107,6 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
     }
   }
 
-  for (const [i, n] of flows.flatMap(({ first }) => [...lineOf(first)]).entries()) n.no = i + 1;
   const met = new Set([...nodes.values()].flatMap((n) => n.meets));
   if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`no screen has an element for "${item}: ${words}" (data-meets="${item}")`);
   for (const m of met) if (!F.items[m]) report(`data-meets "${m}" is not an item in any .md`);
@@ -207,7 +209,32 @@ export const createStudio = (APP: AppConfig) => {
     model.stacks = new Map(await Promise.all([...splits].map(async ([name, choices]) => [name, await Promise.all(choices.flatMap((c) => Object.keys(c.options).map(async (o) =>
       ({ c, o, model: await make(model.id, model.condition.next(c.id, o)) }))))] as const)));
     model.splits = splits;
+    // 案で違う画面を別に数えるので、案を替えても、ほかの画面の番号は変わらない
+    for (const { flows } of new Set([model, ...[...model.stacks.values()].flat().map((one) => one.model)])) {
+      let next = { own: 1, shared: 1 };
+      for (const { title, first } of flows) {
+        // 名前の無い流れは、一覧で続けて並ぶので、続きから数える
+        if (title) next = { own: 1, shared: 1 };
+        for (const n of lineOf(first)) n.no = next[splits.get(n.name)?.length ? "own" : "shared"]++;
+      }
+    }
   };
+  /** 見出しの前に付ける番号。案で違う画面は A.1、ほかは 1. */
+  const noOf = (model: Model, n: Node, set = model.condition.set) => {
+    const split = model.splits.get(n.name) ?? [];
+    const c = split.find(({ id }) => set[id] !== model.condition.set[id]) ?? split[0];
+    return c ? `${set[c.id]}.${n.no}` : `${n.no}.`;
+  };
+  /** 図と一覧で、同じ画面を指す名前。条件が違っても同じ */
+  const keyOf = (model: Model, n: Node, condition = model.condition) => `${placeOf(model, n)}${queryOf(model, n, { ...condition, looks: "" })}`;
+  /** 図に出ている画面の全部を、図に並ぶ順に。案で違う画面は、どの案の物も並べる */
+  function* rowsOf(model: Model, first: Node): Generator<{ key: string; no: string; as: string }> {
+    const inside = insideOf(first);
+    const stack = stackOf(model, first);
+    if (stack.length) for (const { o, own, frames } of stack) for (const n of frames) yield { key: keyOf(model, n, own.condition), no: `${o}.${n.no}`, as: n.as || n.id };
+    else for (const n of inside) yield { key: keyOf(model, n), no: noOf(model, n), as: n.as || n.id };
+    for (const next of nextOf(inside)) yield* rowsOf(model, next);
+  }
   /** 推しから、選ぶ所を1つだけ別の案に替えたもの */
   const others = (model: Model) => model.choices.flatMap((c) => Object.keys(c.options).filter((o) => o !== c.pick).map((o) => ({ c, o, condition: conditionOf(`${c.id}=${o}`, model.id) })));
 
@@ -225,6 +252,7 @@ export const createStudio = (APP: AppConfig) => {
       models.set(id, model);
       const rest = await Promise.all(others(model).map(async (one) => ({ ...one, model: await make(id, one.condition) })));
       for (const { c, o, model: other } of rest) if ([...model.looks].every(([name, look]) => look === other.looks.get(name))) problems.push(`screens/${id}: choice ${o} "${c.options[o]}" looks the same as ${c.pick} on every screen`);
+      await compare(model);
       // 押す要素に付けた要件は、押した先まで描いて初めて、確かめる手順になる
       const all = [model, ...rest.map((one) => one.model)].flatMap((m) => [...m.nodes.values()]);
       const proven = new Set(all.flatMap((n) => n.proves));
@@ -239,5 +267,5 @@ export const createStudio = (APP: AppConfig) => {
     const pairs = [...(model.splits.get(n.name) ?? []).map((c) => `${c.id}=${set[c.id]}`), ...(looks ? [looks] : [])];
     return pairs.length ? `?${pairs.join("&")}` : "";
   };
-  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf };
+  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf, noOf, keyOf, rowsOf };
 };

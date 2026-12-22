@@ -3,7 +3,7 @@ import { html, nothing, render } from "lit";
 import { settle, wake } from "./author.ts";
 import { Camera } from "./camera.ts";
 import { elementOf, nameOf, notesOn, type Note } from "./look.ts";
-import { device, give, nextOf, type Studio } from "./studio.ts";
+import { device, give, nextOf, stackOf, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
 import { icon } from "./icons.ts";
 import { option, picked } from "./ui.ts";
@@ -48,7 +48,7 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
 /** コメントを付けられる、いま見えている画面 */
 export interface Shown { screen: Screen; place: string; condition: Condition; query(): string }
 interface Group { box: HTMLElement; frames: Frame[] }
-export interface Frame extends Shown { root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
+export interface Frame extends Shown { key: string; root: HTMLElement; node: Node; model: Model; shot: HTMLElement; /** 条件ごとの画面を縦に積んだ物。shot はその1つ目で、線はここから出入りする */ stack: HTMLElement; side: HTMLElement; cause: HTMLElement; title?: HTMLElement; column: number; group?: Group; notes: { note: Note; name: string }[] }
 /** out は、同じ所から分かれる線の全部 */
 interface Edge { out: Edge[]; from: Frame; to: Frame; step: Step; source?: Element | null; /** 触る前の画面で測った、線の高さ */ leaves?: number; path?: SVGElement; head?: SVGElement; reach?: SVGElement }
 interface Flow { grid: HTMLElement; svg: SVGElement; edges: Edge[]; frames: Frame[] }
@@ -64,15 +64,19 @@ export class Board {
   readonly #world: HTMLElement;
   readonly #studio: Studio;
   readonly #moved: () => void;
+  /** 選んでいる画面 */
+  #chosen = "";
+  readonly #chose: (key: string) => void;
   #flows: Flow[] = [];
   #noted = false;
   #waiting = 0;
   #view: View = {};
 
-  constructor(host: HTMLElement, studio: Studio, moved: () => void, grips: () => boolean) {
+  constructor(host: HTMLElement, studio: Studio, moved: () => void, grips: () => boolean, chose: (key: string) => void) {
     this.host = host;
     this.#studio = studio;
     this.#moved = moved;
+    this.#chose = chose;
     this.#world = host.appendChild(el("div", { className: "world" }));
     const { W } = studio.conditionOf();
     this.k = Math.min(320, W * 0.4513) / W;
@@ -86,6 +90,13 @@ export class Board {
       if (!this.camera.dragged || !e.detail || !(e.target instanceof Element) || !e.target.closest(".face")) return;
       e.preventDefault();
       e.stopPropagation();
+    }, true);
+    // 画面か見出しを押すと選び、何も無い所を押すと外す。画面の中の操作は止めない
+    host.addEventListener("click", (e) => {
+      if (this.camera.dragged || grips() || !(e.target instanceof Element)) return;
+      const { target } = e;
+      const frame = target.closest(".face, .cause, .lead h3, .note") && this.frames.find(({ root }) => root.contains(target));
+      this.choose(frame ? frame.key : "");
     }, true);
   }
 
@@ -107,10 +118,13 @@ export class Board {
     const { x, y } = this.#start();
     this.camera.glide({ x, y: y - (top - this.#world.getBoundingClientRect().top) });
   }
-  /** その画面を真ん中に出す。案で違う画面なら、選んでいる案の物 */
-  screen(id: string) {
-    const frame = this.frames.find((f) => f.node.id === id && f.condition.chosen === f.model.condition.chosen);
-    if (frame) this.reveal(frame.shot, true);
+  /** その画面を選ぶ。show なら、真ん中に出す */
+  choose(key: string, show = false) {
+    this.#chosen = key;
+    for (const f of this.frames) f.root.toggleAttribute("data-chosen", f.key === key);
+    const frame = this.frames.find((f) => f.key === key);
+    if (show && frame) this.reveal(frame.shot, true);
+    this.#chose(key);
   }
   /** 全体を入れる */
   whole() {
@@ -183,7 +197,7 @@ export class Board {
     interface Spot { name: string; n: Node; wide: number; rows?: { c: Choice; o: string; own: Model; frames: Node[] }[]; next: Spot[] }
 
     const spot = (n: Node): Spot => {
-      const rows = n.id === n.name ? (model.stacks.get(n.name) ?? []).map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length) : [];
+      const rows = stackOf(model, n);
       const inside = rows.length ? [...model.nodes.values()].filter((x) => x.name === n.name) : [n];
       return { name: n.name, n, next: nextOf(inside).map(spot), ...(rows.length ? { rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { wide: 1 }) };
     };
@@ -313,12 +327,14 @@ export class Board {
     render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
-    const no = el("span", { className: "no" }, `${n.no}. `);
-    const title = inside?.top ? el("h3", {}, no, n.as) : undefined;
+    const no = inside ? `${inside.o}.${n.no}` : studio.noOf(model, n);
+    const title = inside?.top ? el("h3", {}, n.as) : undefined;
     const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
-    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : html`${no}${n.as}`}</div>`, cause);
-    const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group, notes: [] };
+    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o, no) : html`<span class="no">${no} </span>${n.as}`}</div>`, cause);
+    const key = studio.keyOf(model, n, own.condition);
+    root.toggleAttribute("data-chosen", key === this.#chosen);
+    const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
     root.style.gridRow = `${row * 2 - 1} / span 2`;

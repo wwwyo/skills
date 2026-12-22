@@ -4,11 +4,12 @@ import { problems, settle } from "./author.ts";
 import type { ProtoApp } from "./app.ts";
 import { check } from "./rehearse.ts";
 import { device, give, type Studio } from "./studio.ts";
-import type { Node } from "./types.ts";
+import type { Model, Node } from "./types.ts";
 
 export type Kit = ReturnType<typeof createKit>;
 export const createKit = (studio: Studio, app: ProtoApp) => {
   const { APP, axes, models, others, make, conditionOf, placeOf } = studio;
+  const flowOf = (m: Model, n: Node): string | undefined => (n.parent ? flowOf(m, n.parent) : m.flows.find(({ first }) => first === n)?.title);
   const nextFrame = () => new Promise(requestAnimationFrame);
   return {
     check: () => check(studio),
@@ -25,7 +26,7 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
           choices: Object.fromEntries(model.choices.map((c) => [c.id, c.options])),
           agreed: model.F.agreed ?? {},
           screens: [...model.looks].flatMap(([name, look]) => all.filter((m) => m === model || m.looks.get(name) !== look).flatMap((m) => [...m.nodes.values()].filter((n) => n.name === name)
-            .map((n) => ({ ref: `${placeOf(m, n)}${m.condition.query}`, no: n.no, as: n.as, from: n.parent?.id, meets: [...new Set(n.meets)], proves: n.proves })))),
+            .map((n) => ({ ref: `${placeOf(m, n)}${m.condition.query}`, flow: flowOf(m, n), no: studio.noOf(model, n, m.condition.set), as: n.as, from: n.parent?.id, meets: [...new Set(n.meets)], proves: n.proves })))),
         };
       })),
     }),

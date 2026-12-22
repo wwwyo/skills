@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0b144609d91edf54ff884abd42e8f1ed7317f498e6983734779e3b42e50ec4c4
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: ba2f006df2254d40a52a502f9673e121b7340cf1a87be4b5f5eebe30e0325922
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -584,8 +584,13 @@ ${p.id}  ${p.title}`);
       console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "no element"}`);
     for (const [id, options] of Object.entries(p.choices))
       console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
-    for (const screen of p.screens)
-      console.log(`  ${screen.no}. ${screen.ref}  ${screen.as}${screen.from ? ` (from ${screen.from})` : ""}`);
+    for (const flow of new Set(p.screens.map((s) => s.flow))) {
+      if (flow)
+        console.log(`  flow: ${flow}`);
+      for (const s of p.screens)
+        if (s.flow === flow)
+          console.log(`  ${flow ? "  " : ""}${s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+    }
   }
 });
 var brief = () => browse(bundle(place()), async ({ kit }) => {

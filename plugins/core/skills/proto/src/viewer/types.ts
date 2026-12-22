@@ -54,7 +54,7 @@ export interface Look {
 }
 export interface Node extends Look {
   id: string;
-  /** 機能の中の通し番号。見る人が画面を指すのに使い、宛先には使わない（画面を足すと変わる） */
+  /** 流れの中の通し番号。案で違う画面は、ほかの画面と別に数える。見せる形は studio.noOf で作る。画面を足すと変わるので、宛先には使わない */
   no: number;
   name: string;
   parent?: Node;

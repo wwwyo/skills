@@ -128,7 +128,10 @@ const tree = () => browse(bundle(place()), async ({ kit }) => {
     console.log(`\n${p.id}  ${p.title}`);
     for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "no element"}`);
     for (const [id, options] of Object.entries(p.choices)) console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
-    for (const screen of p.screens) console.log(`  ${screen.no}. ${screen.ref}  ${screen.as}${screen.from ? ` (from ${screen.from})` : ""}`);
+    for (const flow of new Set(p.screens.map((s) => s.flow))) {
+      if (flow) console.log(`  flow: ${flow}`);
+      for (const s of p.screens) if (s.flow === flow) console.log(`  ${flow ? "  " : ""}${s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+    }
   }
 });
 const brief = () => browse(bundle(place()), async ({ kit }) => {

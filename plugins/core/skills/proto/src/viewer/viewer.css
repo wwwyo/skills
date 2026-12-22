@@ -96,7 +96,10 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list li > .go { gap: 0; }
 .list .no { flex: none; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
-.list .here { background: var(--proto-fill); font-weight: 600; }
+.list .here { font-weight: 600; }
+/* 画面を選んでいる間は、塗る行をその画面だけにする */
+.list:not(:has(.on)) .here, .list .on { background: var(--proto-fill); }
+.list :is(.go.on, .on .go) { color: var(--proto-ink); }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 [data-slot="tabs-list"] { position: relative; display: flex; flex: none; gap: 2px; margin: 0 8px 6px; padding: 2px 0; overflow: auto hidden; isolation: isolate; scrollbar-width: none; }
@@ -194,6 +197,7 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .which { transform-origin: 0 0; margin: 6px 0 16px; color: var(--proto-quiet); font-size: 11px; line-height: 1.5; }
 .which:last-child { margin-bottom: 0; }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
+.node[data-chosen] .shot { outline: calc(2px * min(1 / var(--z, 1), 3)) solid var(--proto-ring); outline-offset: calc(2px * min(1 / var(--z, 1), 3)); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
