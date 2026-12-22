@@ -210,8 +210,9 @@ const findChrome = () => {
 // ページを開き、kit の口と CDP を渡して work を走らせる
 const browse = async (work) => {
   const source = bundle(place());
+  const program = findChrome();
   const profile = mkdtempSync(join(tmpdir(), "prototype-"));
-  const chrome = spawn(findChrome(), ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars",
+  const chrome = spawn(program, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars",
     ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const gone = new Promise((done) => { chrome.once("exit", done); chrome.once("error", done); });
   let socket;
