@@ -270,7 +270,7 @@ export class ProtoApp extends LitElement {
         this.pane = "spec";
         if (!here) location.hash = id;
       }, side: "right" }) : nothing}</div>${cases && !shut ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
-        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${icon("flow")}<span>${title}</span></button></li>` : nothing)}</ul>` : nothing}`;
+        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${icon("usecase")}<span>${title}</span></button></li>` : nothing)}</ul>` : nothing}`;
     })}</nav>`;
   }
   /** その機能の図の、nth 番目の場面へ動かす */

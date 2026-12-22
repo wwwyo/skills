@@ -1,10 +1,10 @@
 // プロトタイプの置き場を作り、流れを確かめ、画面を撮る。Node 22 以上か Bun と、手元の Chrome か Chromium で動く
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { SKILL, bundle, read } from "./bundle.ts";
+import { SKILL, TYPES, bundle, read } from "./bundle.ts";
 import { browse } from "./chrome.ts";
 import { Refusal, fail } from "./fail.ts";
 import { finish, ignore, notesOf } from "./notes.ts";
@@ -17,6 +17,7 @@ const HELP = `Usage: proto.mjs <command> [options]
 
   init [dir]          Create a prototype (default: design)
                         --title <app name>  --size <width x height> (default: 390x780)
+                        --icon <image file or emoji> (the icon of the browser tab)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 
@@ -43,7 +44,7 @@ const HELP = `Usage: proto.mjs <command> [options]
 const { values: opt, positionals: [command, target, ...rest] } = (() => {
   try {
     return parseArgs({ allowPositionals: true, options: {
-      dir: { type: "string" }, title: { type: "string" }, size: { type: "string", default: "390x780" },
+      dir: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, size: { type: "string", default: "390x780" },
       output: { type: "string", short: "o" }, context: { type: "string", multiple: true, default: [] }, scale: { type: "string", default: "1" }, port: { type: "string" },
       json: { type: "boolean" }, help: { type: "boolean", short: "h" },
     } });
@@ -65,12 +66,26 @@ const man = () => {
   if (!topics.includes(topic)) fail(`No man page for ${topic}. Topics: ${topics.filter((t) => t !== "index").join(", ")}`);
   console.log(readFileSync(join(pages, `${topic}.md`), "utf8").trim());
 };
+/** 画像なら images/ に写して、その名前を返す。ファイルの名前に見えない物は、絵文字としてそのまま使う */
+const iconFor = (dir: string, icon: string) => {
+  const from = resolve(icon);
+  if (!existsSync(from)) return /[./\\]/.test(icon) ? fail(`${icon} does not exist`) : icon;
+  const ext = extname(from).slice(1).toLowerCase();
+  if (!Object.hasOwn(TYPES, ext)) fail(`--icon must be an emoji or one of ${Object.keys(TYPES).join(", ")}`);
+  const name = `icon.${ext}`;
+  const to = join(dir, "images", name);
+  if (existsSync(to) && to !== from) fail(`${to} already exists`);
+  mkdirSync(dirname(to), { recursive: true });
+  if (to !== from) copyFileSync(from, to);
+  return name;
+};
 const init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
   const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("Write --size like 390x780");
   if (existsSync(join(dir, "proto.js"))) fail(`${dir} is already a prototype`);
+  const icon = opt.icon ? iconFor(dir, opt.icon) : undefined;
   mkdirSync(join(dir, "tokens"), { recursive: true });
-  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)]));
+  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)], icon));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);
   console.log(`Created ${dir}\nNext: add <id> --title "<feature name>"`);

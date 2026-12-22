@@ -3,6 +3,7 @@
 ```js
 window.APP = {
   title: "Shopping list",
+  icon: "🛒",
   size: [390, 780],
   conditions: {
     theme: { light: { title: "Light" }, dark: { title: "Dark" } },
@@ -11,6 +12,7 @@ window.APP = {
 };
 ```
 
+- `icon`: the icon of the browser tab: an emoji, or the name of an image in `images/`. Optional. `init --icon` sets it, copying an image file into `images/`
 - `size`: the screen size. `[390, 780]` for a phone, `[1280, 800]` for a desktop
 - `conditions`: ways to view each screen. The first of each is the usual one. Optional. List only what depends on the user's device or settings: theme, width, language. For different content, such as long names or zero items, add a screen to `flow.js`
 

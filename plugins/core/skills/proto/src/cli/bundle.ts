@@ -7,7 +7,8 @@ import { markdown } from "./markdown.ts";
 /** この skill のフォルダ。配布される scripts/proto.mjs から見た場所 */
 export const SKILL = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
-const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
+/** images/ に置ける画像 */
+export const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml", ico: "image/x-icon" };
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 const script = (code: string, name: string) => `<script>${code.replace(/<\/script/gi, "<\\/script")}\n//# sourceURL=${name}</script>`;
 

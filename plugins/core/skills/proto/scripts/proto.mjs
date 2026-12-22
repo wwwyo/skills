@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 5fb25fb5d5647ed425f26047ad15c40258864aab1fae98441516959d491756cd
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: ede9591114cdc9263bafc41d799369fc8fd4548e9a395e5835a19d19b29cc210
 // cli/main.ts
-import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
-import { dirname as dirname2, join as join6, resolve } from "node:path";
+import { dirname as dirname2, extname, join as join6, resolve } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -81,7 +81,7 @@ var markdown = (text) => {
 // cli/bundle.ts
 var SKILL = join2(dirname(fileURLToPath(import.meta.url)), "..");
 var read = (file) => existsSync(file) ? readFileSync(file, "utf8") : "";
-var TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
+var TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml", ico: "image/x-icon" };
 var json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 var script = (code, name) => `<script>${code.replace(/<\/script/gi, "<\\/script")}
 //# sourceURL=${name}</script>`;
@@ -391,9 +391,10 @@ var serve = async (dir, asked) => {
 };
 
 // cli/templates.ts
-var PROJECT_JS = (title, [w, h]) => `// App name, screen size and conditions
+var PROJECT_JS = (title, [w, h], icon) => `// App name, screen size and conditions
 window.APP = {
-  title: ${JSON.stringify(title)},
+  title: ${JSON.stringify(title)},${icon ? `
+  icon: ${JSON.stringify(icon)},` : ""}
   size: [${w}, ${h}],
 
   // Conditions each screen can be viewed under. The first is the usual one. CSS can match the picked name: :host([data-theme="dark"])
@@ -443,6 +444,7 @@ var HELP = `Usage: proto.mjs <command> [options]
 
   init [dir]          Create a prototype (default: design)
                         --title <app name>  --size <width x height> (default: 390x780)
+                        --icon <image file or emoji> (the icon of the browser tab)
   add <id>            Add a feature in screens/<id>/ (1 folder = 1 feature)
                         --title <feature name>
 
@@ -470,6 +472,7 @@ var { values: opt, positionals: [command, target, ...rest] } = (() => {
     return parseArgs({ allowPositionals: true, options: {
       dir: { type: "string" },
       title: { type: "string" },
+      icon: { type: "string" },
       size: { type: "string", default: "390x780" },
       output: { type: "string", short: "o" },
       context: { type: "string", multiple: true, default: [] },
@@ -497,13 +500,30 @@ var man = () => {
     fail(`No man page for ${topic}. Topics: ${topics.filter((t) => t !== "index").join(", ")}`);
   console.log(readFileSync2(join6(pages, `${topic}.md`), "utf8").trim());
 };
+var iconFor = (dir, icon) => {
+  const from = resolve(icon);
+  if (!existsSync3(from))
+    return /[./\\]/.test(icon) ? fail(`${icon} does not exist`) : icon;
+  const ext = extname(from).slice(1).toLowerCase();
+  if (!Object.hasOwn(TYPES, ext))
+    fail(`--icon must be an emoji or one of ${Object.keys(TYPES).join(", ")}`);
+  const name = `icon.${ext}`;
+  const to = join6(dir, "images", name);
+  if (existsSync3(to) && to !== from)
+    fail(`${to} already exists`);
+  mkdirSync(dirname2(to), { recursive: true });
+  if (to !== from)
+    copyFileSync(from, to);
+  return name;
+};
 var init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
   const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("Write --size like 390x780");
   if (existsSync3(join6(dir, "proto.js")))
     fail(`${dir} is already a prototype`);
+  const icon = opt.icon ? iconFor(dir, opt.icon) : undefined;
   mkdirSync(join6(dir, "tokens"), { recursive: true });
-  writeFileSync3(join6(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)]));
+  writeFileSync3(join6(dir, "proto.js"), PROJECT_JS(opt.title ?? "Prototype", [Number(w), Number(h)], icon));
   if (!existsSync3(join6(dir, "tokens/colors.css")))
     writeFileSync3(join6(dir, "tokens/colors.css"), TOKENS_CSS);
   ignore(dir, [".build/", ".comments.json"]);

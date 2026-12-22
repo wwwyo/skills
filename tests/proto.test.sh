@@ -62,6 +62,15 @@ try {
   assert.doesNotMatch(html, /<(script|link|img)[^>]+(src|href)="https?:/, "外から何も読まない");
   assert.notEqual((await run(work, "build")).status, 0, "置き場でない所では断る");
 
+  // タブの絵は、画像なら images/ に写し、絵文字ならそのまま書く。読めない物は、何も作らずに断る
+  writeFileSync(join(work, "logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  for (const [dir, icon, expected] of [["pictured", "logo.svg", "icon.svg"], ["emoji", "🛒", "🛒"]]) {
+    await ok(work, "init", dir, "--icon", icon);
+    assert.ok(text(join(work, dir, "proto.js")).includes(`icon: "${expected}"`));
+  }
+  assert.ok((await built(join(work, "pictured"))).includes('"icon.svg":"data:image/svg+xml;base64,'));
+  for (const icon of ["none.png", "proto.test"]) { assert.equal((await run(work, "init", "refused", "--icon", icon)).status, 1); assert.ok(!readdirSync(work).includes("refused")); }
+
   // serve で書いたコメントを comments で読み、対応済みにできる。ほかのサイトからは書けない
   const server = spawn(process.execPath, [join(SKILL, "scripts/proto.mjs"), "serve", "--port", "0"], { cwd: fresh });
   try {
