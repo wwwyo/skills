@@ -291,16 +291,17 @@ try {
       // コメントの中と class の名前は、決めている所にも使っている所にも数えない。文字の中の /* や // は、コメントではない
       async () => {
         const dir = sample();
-        writeFileSync(join(dir, "components/extra.css"), '/* --ghost: red; */\n.a { color: var(--ghost); content: "/*"; top: var(--late); }\n/* var(--no) */\n.b--wide:hover { color: var(--wide); }\n.c[data-kind="--kind: x"] { color: var(--kind); }\n');
+        writeFileSync(join(dir, "components/extra.css"), '/* --ghost: red; */\n.a { color: var(--ghost); content: "/*"; top: var(--late); }\n/* var(--no) */\n.b--wide:hover { color: var(--wide); }\n.c[data-kind="--kind: x"] { color: var(--kind); }\n.d[data-kind="x; --semi: x"] { color: var(--semi); }\n');
         writeFileSync(join(dir, "components/extra.js"), [
           "// var(--no) --late: 1px",
           "/* var(--no) --late: 1px */",
           'const kinds = "image/*", from = "https://example.com"; const real = css`:host { top: var(--real); }`;',
           "const inner = css`/* var(--no) --late: 1px */ p { left: var(--inner); }`; const page = html`<!-- var(--no) --><p class=b--${1}>don't</p>`;",
+          "const picky = css`.e[data-kind=\"--first: x\"] { top: var(--first); } .f[data-kind='x; --second: x'] { top: var(--second); }`;",
         ].join("\n"));
         const { out } = await run(dir, "diagnostics");
         const found = [...out.matchAll(/^components\/(extra\.\w+): line (\d+): (--[\w-]+) is not defined/gm)].map((m) => m.slice(1).join(" "));
-        assert.deepEqual(found, ["extra.css 2 --ghost", "extra.css 2 --late", "extra.css 4 --wide", "extra.css 5 --kind", "extra.js 3 --real", "extra.js 4 --inner"]);
+        assert.deepEqual(found, ["extra.css 2 --ghost", "extra.css 2 --late", "extra.css 4 --wide", "extra.css 5 --kind", "extra.css 6 --semi", "extra.js 3 --real", "extra.js 4 --inner", "extra.js 5 --first", "extra.js 5 --second"]);
       },
       // 外と通信しようとしたら知らせる
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),

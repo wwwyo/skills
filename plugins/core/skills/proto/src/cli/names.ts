@@ -19,8 +19,10 @@ const uncommented = (file: string, text: string) => (file.endsWith(".css")
  * 名前を決めている所。宣言が始まる所（{ と ; の後ろか、前の } から空けた所）だけを数え、セレクターや値の中の名前は数えない。
  * JS では、style="--x: …"・setProperty("--x", …)・--tone-${n} のように、文字の始まりにある名前も数える
  */
-const defined = (file: string, text: string) => {
+const defined = (file: string, code: string) => {
   const js = file.endsWith(".js");
+  // 文字の中の ; や { を宣言の始まりと間違えないように、CSS は文字を全部、JS は [data-x="…"] の条件だけを空ける
+  const text = code.replace(js ? /\[\s*[\w-]+\s*[~|^$*]?=\s*(?:"[^"\n]*"|'[^'\n]*')[^\]\n]*\]/g : /"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g, blank);
   const from = `(?<=(?:^|[{;${js ? "\"'`" : ""}]|\\}\\s)\\s*)`;
   return {
     names: [...text.matchAll(new RegExp(`${from}(${NAME})(?:\\s*:${js ? "|[\"'`]" : ""})|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]!),

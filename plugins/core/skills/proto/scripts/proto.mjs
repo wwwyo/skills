@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: e001946b5f5d06113c1e2fc26880e1765d8eea6fdb239d638ad13a47e740896a
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: f766f56e1138398ffd399e0fe5fb66d6768f033338c966efac383585d8da2ee6
 /*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
 The MIT License (MIT)
 
@@ -566,8 +566,9 @@ var apart = (a, b) => {
 };
 var blank = (text) => text.replace(/[^\n]/g, " ");
 var uncommented = (file, text) => file.endsWith(".css") ? text.replace(/"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|\/\*[\s\S]*?\*\//g, (part) => part.startsWith("/*") ? blank(part) : part) : [...js_tokens_default(text)].map(({ type, value }) => type.endsWith("Comment") ? blank(value) : type.includes("Template") ? value.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, blank) : value).join("");
-var defined = (file, text) => {
+var defined = (file, code) => {
   const js = file.endsWith(".js");
+  const text = code.replace(js ? /\[\s*[\w-]+\s*[~|^$*]?=\s*(?:"[^"\n]*"|'[^'\n]*')[^\]\n]*\]/g : /"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g, blank);
   const from = `(?<=(?:^|[{;${js ? "\"'`" : ""}]|\\}\\s)\\s*)`;
   return {
     names: [...text.matchAll(new RegExp(`${from}(${NAME})(?:\\s*:${js ? "|[\"'`]" : ""})|@property\\s+(${NAME})`, "g"))].map((m) => m[1] ?? m[2]),
