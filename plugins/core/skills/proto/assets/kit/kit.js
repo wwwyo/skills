@@ -1,15 +1,15 @@
-// prototype skill の土台。scripts/prototype.mjs が、置き場のファイルと合わせて1つの HTML にする。
+// proto skill の土台。scripts/proto.mjs が、置き場のファイルと合わせて1つの HTML にする。
 {
   const $ = (id) => document.getElementById(id);
-  const problems = (window.prototypeProblems ??= []);
+  const problems = (window.protoProblems ??= []);
 
   // images/ の画像。<img src=${image("milk.jpg")}> のように使う
-  window.image = (name) => window.prototypeImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
+  window.image = (name) => window.protoImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
 
   // .md から作った docs を先に受け取り、続く flow.js の flow({…}) と合わせる
   const features = new Map();
   let reading = null;
-  window.prototypeDocs = (docs) => features.set(docs.id, (reading = docs));
+  window.protoDocs = (docs) => features.set(docs.id, (reading = docs));
   window.flow = (told) => Object.assign(reading, told);
 
   // ---- DOM の小道具
@@ -27,7 +27,7 @@
   // ---- screen.js と components/*.js が使う Lit。どの要素にも components/ の CSS が入り、画面には tokens/ の CSS も入る
   const { LitElement, directive, AsyncDirective, ...lit } = window.Lit;
   const sheet = (css) => { const made = new CSSStyleSheet(); made.replaceSync(css); return made; };
-  const { tokens = "", shared = "" } = window.prototypeCss ?? {};
+  const { tokens = "", shared = "" } = window.protoCss ?? {};
   const SHARED = sheet(`:host{display:block}*{box-sizing:border-box}${shared}`);
   const TOKENS = sheet(`:host{position:relative;overflow:hidden;contain:layout paint;container-type:size;text-align:start}${tokens}`);
   const MARKS = sheet(":is([data-lit],[data-aim]){outline:var(--ring-width) solid var(--ring)!important;outline-offset:var(--ring-width)!important}[data-aim]{cursor:crosshair}");
@@ -159,7 +159,7 @@
       $("problems").textContent = [...new Set(problems)].join("\n");
     };
     if (!APP) {
-      problems.push("prototype.js を読めないか、window.APP がありません");
+      problems.push("proto.js を読めないか、window.APP がありません");
       banner();
       throw new Error(problems.join("\n"));
     }
@@ -398,7 +398,7 @@
     };
 
     // ---- ファイルの並び。機能のフォルダは図、.md はパネルの文書、ほかは中身を開く
-    const FILES = window.prototypeFiles ?? {};
+    const FILES = window.protoFiles ?? {};
     let doc = null;
     const files = (open = "") => {
       const row = (name, sign, path, go) => {
@@ -434,7 +434,7 @@
     $("files").addEventListener("click", (e) => { if (e.target.closest("a") && innerWidth <= 760) $("files").hidePopover(); });
     const homeOf = ({ id, condition: { chosen } }) => `#${id}${chosen && `?${chosen}`}`;
     const showFile = (path) => {
-      const image = path.startsWith("images/") && window.prototypeImages?.[path.slice(7)];
+      const image = path.startsWith("images/") && window.protoImages?.[path.slice(7)];
       $("file").replaceChildren(el("div", { className: "bar" }, tool("up", "流れに戻る", homeOf(current.model)), el("h2", { textContent: path })),
         image ? el("img", { src: image, alt: path }) : el("pre", { textContent: FILES[path], tabIndex: 0 }));
       $("view").scrollTo(0, 0);
@@ -1114,7 +1114,7 @@
       }
     };
 
-    // ---- scripts/prototype.mjs が使う口
+    // ---- scripts/proto.mjs が使う口
     return {
       // 全部の画面で書いてある操作を本当に行い、書いてある state になるかを見る。案と条件も1つずつ替える
       check: async () => {
@@ -1126,7 +1126,7 @@
       tree: async () => ({
         title: APP.title,
         conditions: Object.fromEntries(axes.map(({ id, options }) => [id, Object.keys(options)])),
-        prototypes: await Promise.all([...models.values()].map(async (model) => ({
+        features: await Promise.all([...models.values()].map(async (model) => ({
           id: model.id,
           title: model.F.title,
           items: model.F.items,
@@ -1200,5 +1200,5 @@
     };
   };
 
-  window.prototypeKit = new Promise((done) => addEventListener("DOMContentLoaded", done)).then(start);
+  window.protoKit = new Promise((done) => addEventListener("DOMContentLoaded", done)).then(start);
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prototype skill の CLI の回帰テスト。規約どおりのファイルが1つの HTML になり、ずれを知らせ、画面を撮れることを確かめる。
+# proto skill の CLI の回帰テスト。規約どおりのファイルが1つの HTML になり、ずれを知らせ、画面を撮れることを確かめる。
 # Chrome か Chromium が無い環境では、ブラウザを使う所だけを飛ばす。
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -10,10 +10,10 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const SKILL = resolve("plugins/core/skills/prototype");
-const work = mkdtempSync(join(tmpdir(), "prototype-test-"));
+const SKILL = resolve("plugins/core/skills/proto");
+const work = mkdtempSync(join(tmpdir(), "proto-test-"));
 const run = (dir, ...args) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(SKILL, "scripts/prototype.mjs"), ...args], { cwd: dir, encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(SKILL, "scripts/proto.mjs"), ...args], { cwd: dir, encoding: "utf8" });
   return { status, out: stdout + stderr };
 };
 const ok = (dir, ...args) => {
@@ -43,7 +43,7 @@ try {
 
   // ほかの Markdown はタブになり、書いた HTML はそのまま動かない
   writeFileSync(join(fresh, "screens/first/notes.md"), '# 調べたこと\n\n**太字** と <img src=x onerror="alert(1)"> と [外](https://example.com/a) と [悪](javascript:alert)\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n- 一\n  続き\n- 二\n');
-  const docs = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/prototypeDocs\((\{.*\})\)/)[1]);
+  const docs = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/protoDocs\((\{.*\})\)/)[1]);
   assert.equal(docs.docs[0].title, "調べたこと");
   assert.equal(docs.docs[0].body.join(""), '<p><b>太字</b> と &#60;img src=x onerror=&#34;alert(1)&#34;&#62; と <a href="https://example.com/a" target="_blank" rel="noopener">外</a> と [悪](javascript:alert)</p><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table><ul><li>一続き</li><li>二</li></ul>');
 
@@ -53,8 +53,8 @@ try {
 
   // ファイルの並びに出すのは、読んだファイルだけ
   writeFileSync(join(fresh, "memo.txt"), "見せない");
-  const files = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/window\.prototypeFiles = (\{.*\});/)[1]);
-  assert.deepEqual(Object.keys(files).sort(), ["prototype.js", "screens/first/flow.js", "screens/first/notes.md", "screens/first/requirements.md", "screens/first/screen.js", "tokens/colors.css"]);
+  const files = JSON.parse(readFileSync(ok(fresh, "build").trim(), "utf8").match(/window\.protoFiles = (\{.*\});/)[1]);
+  assert.deepEqual(Object.keys(files).sort(), ["proto.js", "screens/first/flow.js", "screens/first/notes.md", "screens/first/requirements.md", "screens/first/screen.js", "tokens/colors.css"]);
 
   const probe = run(fresh, "tree");
   if (/Chrome か Chromium が見つかりません/.test(probe.out)) {
@@ -71,10 +71,10 @@ try {
     const sample = join(work, "sample");
     cpSync(join(SKILL, "assets/sample"), sample, { recursive: true });
     assert.match(ok(sample, "diagnostics"), /問題はありません/);
-    const { prototypes } = JSON.parse(ok(sample, "tree", "--json"));
-    assert.deepEqual(prototypes.map((p) => p.id), ["offline", "strike"]);
+    const { features } = JSON.parse(ok(sample, "tree", "--json"));
+    assert.deepEqual(features.map((p) => p.id), ["offline", "strike"]);
     // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
-    assert.deepEqual(prototypes[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
+    assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
 
     const size = (file) => { const png = readFileSync(file); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
     const shot = (...args) => { const file = join(work, "shot.png"); rmSync(file, { force: true }); ok(sample, "render", ...args, "-o", file); return size(file); };
@@ -131,4 +131,4 @@ try {
   if (existsSync(work)) rmSync(work, { recursive: true, force: true });
 }
 NODE
-echo "ok: prototype"
+echo "ok: proto"

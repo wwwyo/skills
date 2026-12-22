@@ -7,7 +7,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const HELP = `使い方: prototype.mjs <command> [options]
+const HELP = `使い方: proto.mjs <command> [options]
 
   init [dir]          置き場を作る（既定 design）
                         --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
@@ -87,8 +87,8 @@ const SCREEN_JS = (id) => `customElements.define("screen-${id}", class extends L
 `;
 
 const place = () => {
-  const dir = [opt.dir ?? ".", ...(opt.dir ? [] : ["design"])].map((d) => resolve(d)).find((d) => existsSync(join(d, "prototype.js")));
-  return dir ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（prototype.js）がありません。先に init を実行してください`);
+  const dir = [opt.dir ?? ".", ...(opt.dir ? [] : ["design"])].map((d) => resolve(d)).find((d) => existsSync(join(d, "proto.js")));
+  return dir ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（proto.js）がありません。先に init を実行してください`);
 };
 const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
@@ -169,21 +169,21 @@ const bundle = (dir) => {
       return { name, title: title || name.replace(/\.md$/, ""), headed: Boolean(title), body };
     });
     return [
-      script(`prototypeDocs(${json({ id, items, docs })})`, `screens/${id}/*.md`),
+      script(`protoDocs(${json({ id, items, docs })})`, `screens/${id}/*.md`),
       ...["flow.js", "screen.js"].map((file) => script(`{${read(join(dir, at(file)))}\n}`, at(file))),
     ];
   });
   // ファイルの並びから中身を開けるように、読んだファイルだけを添える
-  const used = ["prototype.js", ...["tokens", "components"].flatMap((path) => files(path, ".css")), ...files("components", ".js"),
+  const used = ["proto.js", ...["tokens", "components"].flatMap((path) => files(path, ".css")), ...files("components", ".js"),
     ...pages.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))];
   const sources = { ...Object.fromEntries(used.map((file) => [file, read(join(dir, file))])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
   const kit = (file) => read(join(ASSETS, "kit", file));
   const css = (path) => files(path, ".css").map((file) => read(join(dir, file))).join("\n");
   return kit("index.html").replace("/* kit.css */", () => kit("kit.css")).replace("<!-- scripts -->", () => [
-    script(`window.prototypeProblems = ${json(problems)}; window.prototypeCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.prototypeImages = ${json(images)}; window.prototypeFiles = ${json(sources)};`, "prototype.mjs"),
+    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};`, "proto.mjs"),
     script(kit("lit.js"), "lit.js"),
     script(kit("kit.js"), "kit.js"),
-    ...["prototype.js", ...files("components", ".js")].map((file) => script(read(join(dir, file)), file)),
+    ...["proto.js", ...files("components", ".js")].map((file) => script(read(join(dir, file)), file)),
     ...scripts,
   ].join("\n"));
 };
@@ -191,9 +191,9 @@ const bundle = (dir) => {
 const init = () => {
   const dir = resolve(target ?? opt.dir ?? "design");
   const size = opt.size.match(/^(\d+)x(\d+)$/)?.slice(1) ?? fail("--size は 390x780 のように書いてください");
-  if (existsSync(join(dir, "prototype.js"))) fail(`${dir} はもうプロトタイプの置き場です`);
+  if (existsSync(join(dir, "proto.js"))) fail(`${dir} はもうプロトタイプの置き場です`);
   mkdirSync(join(dir, "tokens"), { recursive: true });
-  writeFileSync(join(dir, "prototype.js"), PROJECT_JS(opt.title ?? "プロトタイプ", size));
+  writeFileSync(join(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", size));
   if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
   if (!read(join(dir, ".gitignore")).split("\n").includes(".build/")) appendFileSync(join(dir, ".gitignore"), ".build/\n");
   console.log(`作りました: ${dir}\n次は: add <id> --title "<機能の名前>"`);
@@ -236,7 +236,7 @@ const findChrome = () => {
 const browse = async (work) => {
   const source = bundle(place());
   const program = findChrome();
-  const profile = mkdtempSync(join(tmpdir(), "prototype-"));
+  const profile = mkdtempSync(join(tmpdir(), "proto-"));
   const chrome = spawn(program, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars",
     ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const gone = new Promise((done) => { chrome.once("exit", done); chrome.once("error", done); });
@@ -279,7 +279,7 @@ const browse = async (work) => {
     const page = (method, params) => send(method, params, sessionId);
     const kit = async (name, ...args) => {
       const { result, exceptionDetails } = await page("Runtime.evaluate", {
-        expression: `window.prototypeKit.then((kit) => kit.${name}(${args.map((a) => JSON.stringify(a)).join()}))`, awaitPromise: true, returnByValue: true,
+        expression: `window.protoKit.then((kit) => kit.${name}(${args.map((a) => JSON.stringify(a)).join()}))`, awaitPromise: true, returnByValue: true,
       });
       if (exceptionDetails) fail([(exceptionDetails.exception?.description ?? exceptionDetails.text).replace(/^Error: /, "").replace(/\n\s+at [^]*$/, ""), ...errors].join("\n"));
       return result.value;
@@ -288,7 +288,7 @@ const browse = async (work) => {
     await page("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await page("Page.navigate", { url: pathToFileURL(join(profile, "index.html")).href });
     // navigate の返事のすぐ後は、まだ kit.js が読まれていないことがある
-    for (let n = 0; !(await page("Runtime.evaluate", { expression: "Boolean(window.prototypeKit)" })).result.value; n += 1) {
+    for (let n = 0; !(await page("Runtime.evaluate", { expression: "Boolean(window.protoKit)" })).result.value; n += 1) {
       if (n > 200) fail("kit.js を読めません");
       await new Promise((done) => setTimeout(done, 25));
     }
@@ -302,10 +302,10 @@ const browse = async (work) => {
 };
 
 const tree = () => browse(async ({ kit }) => {
-  const { prototypes, ...app } = await kit("tree");
-  const shown = target ? prototypes.filter((p) => p.id === target) : prototypes;
+  const { features, ...app } = await kit("tree");
+  const shown = target ? features.filter((p) => p.id === target) : features;
   if (target && !shown.length) fail(`screens/${target} はありません`);
-  if (opt.json) return console.log(JSON.stringify({ ...app, prototypes: shown }, null, 2));
+  if (opt.json) return console.log(JSON.stringify({ ...app, features: shown }, null, 2));
   console.log(`${app.title}\n条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
   for (const p of shown) {
     console.log(`\n${p.id}  ${p.title}`);
@@ -338,8 +338,8 @@ const diagnostics = () => browse(async ({ kit, errors }) => {
 
 const render = () => browse(async ({ kit, page }) => {
   if (!target) fail("撮る ref がありません。tree で一覧を見てください");
-  const { prototypes, ...app } = await kit("tree");
-  const choices = prototypes.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
+  const { features, ...app } = await kit("tree");
+  const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
   const conditions = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
   for (const pair of opt.context) {
     const [axis, name] = pair.split("=");

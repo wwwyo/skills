@@ -201,7 +201,7 @@ figcaption .turn svg { width: 16px; }
   .full figcaption { padding: 0 12px 4px; }
 }
 
-/* scripts/prototype.mjs が撮る姿 */
+/* scripts/proto.mjs が撮る姿 */
 .bare :is(#side, #fold, #folder, #tools, #modes, .turn, .tail) { display: none; }
 .bare #view { height: auto; overflow: visible; }
 .bare #map { padding: 0; }
