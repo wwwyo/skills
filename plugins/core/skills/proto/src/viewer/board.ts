@@ -275,16 +275,15 @@ export class Board {
     });
     const [main] = all;
     if (!main) throw new Error("no condition to draw");
-    // 並べて比べている時だけ、どの条件かを下に書く。押すと、その条件で触れる
+    // 並べて比べている時だけ、どの条件かを下に書く
     const stack = el("div", { className: "stack" });
-    render(all.map(({ shot, title, shown }) => html`${shot}${title ? html`<a class="turn" href="#${place}${shown.condition.query}" aria-label="Play from here: ${n.as}, ${title}">${title}${icon("play")}</a>` : nothing}`), stack);
+    render(all.map(({ shot, title, shown }) => html`<div class="face">${shot}<a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const title = inside?.top ? el("h3", {}, n.as) : undefined;
     const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
-    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>
-      ${several.length ? nothing : html`<div class="tail"><a class="turn" href="#${place}${main.shown.condition.query}" aria-label="Play from here: ${n.as}" title="Play from here">${icon("play")}</a></div>`}`, cause);
+    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>`, cause);
     const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);

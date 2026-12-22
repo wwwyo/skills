@@ -163,15 +163,19 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: calc(var(--w) * var(--k)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
-.tail { display: flex; flex: none; margin-right: -3px; }
-.turn { display: inline-flex; align-items: center; gap: 3px; min-width: 22px; height: 20px; padding: 0 3px; border-radius: 6px; font-size: 11px; }
-.turn:hover, .tool[data-open] { background: var(--proto-fill); }
+/* 再生は、画面に乗せるか Tab で移ると右上に浮かぶ。図を縮めても押せる大きさに保つ */
+.face { position: relative; }
+.turn { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; opacity: 0; scale: calc(.8 * min(1 / var(--z, 1), 1.6)); transform-origin: 100% 0; transition: opacity .16s, scale .32s var(--proto-spring); }
+.turn:focus-visible { opacity: 1; scale: min(1 / var(--z, 1), 1.6); }
+@media (hover: hover) { .face:hover .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
+@media (hover: none) { .turn { opacity: 1; scale: min(1 / var(--z, 1), 1.6); } }
+.commenting .turn { display: none; }
+.tool[data-open] { background: var(--proto-fill); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 44px; }
 .stack { display: grid; flex: none; align-content: start; justify-items: start; width: calc(var(--wide) * var(--k)); }
-.stack .turn { margin: 5px 0 14px -3px; color: var(--proto-quiet); }
-.stack .turn:last-child { margin-bottom: 0; }
-@media (hover: hover) { .stack .turn:hover { color: var(--proto-ink); } }
+.which { margin: 6px 0 16px; color: var(--proto-quiet); font-size: 11px; line-height: 1.5; }
+.which:last-child { margin-bottom: 0; }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; pointer-events: none; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
@@ -308,8 +312,6 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
   #folded { max-width: calc(100vw - 190px); }
   body:has(#player:not([hidden])) #notebook { top: auto; bottom: 58px; }
   .tool { width: 40px; height: 40px; }
-  .turn { min-width: 32px; height: 28px; justify-content: center; }
-  .tail { margin-block: -4px; }
   #panel { inset: var(--proto-away) var(--proto-away) auto; width: auto; max-height: min(76dvh, 640px); }
   [data-slot="resizable-handle"] { display: none; }
   .list a { padding-block: 11px; }
@@ -352,7 +354,7 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 
 /* ---- CLI が撮る姿 */
 body.bare { height: auto; overflow: visible; }
-.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .tail) { display: none; }
+.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .turn) { display: none; }
 .bare #board { position: absolute; inset: 0 auto auto 0; width: 100vw; height: 100vh; overflow: visible; }
 .bare .world { padding: 0 20px; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }
