@@ -110,6 +110,6 @@ CLI はこの skill の `scripts/prototype.mjs`。Node 22 以上と Chrome か C
 
 ## 渡す
 
-決まった案を `agreed` に書き、`brief <id>` の出力を、実装する agent と、要件どおりかを評価する agent に渡す。要件と確かめる手順・決まり・決まった案の流れだけが出るので、画面のコードは読まなくてよい。姿は `render`、動きの速さは `screen.js` の `static styles` で見る。
+決まった案を `agreed` に書き、`screens/<id>/` の場所を、実装する agent と、要件どおりかを評価する agent に渡す。受け取った agent は `brief <id>` で読む。要件と確かめる手順・決まり・決まった案の流れだけを、その場で元のファイルから組み立てて出すので、画面のコードは読まなくてよい。正本は `screens/<id>/` だけなので、出力はファイルや Issue に写さない。姿は `render`、動きの速さは `screen.js` の `static styles` で見る。
 
 守るのは `.md` の項目と `data-doc`。`screen.js` にしか無い動きは仮なので、残したい動きは `data-doc` に、決めなかったことは `.md` に書いてから渡す。
