@@ -21,14 +21,13 @@ The remaining triggers live only here:
 - Prose, your reply included → **unslop-writing**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before review → **no-comments**.
 - Shipping UI → drive it the way a user would with the **e2e** skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
-- UI → think in Elyx (**elyx** skill), in the repo's Elyx project under `design/`: the agreed screens there are what implementation and review follow. No `elyx` CLI (cloud included) → pin it in the repo's `mise.toml` and install it; never fall back to HTML.
-- UI values → the tokens in `design/tokens/*.elyx`, with the direction and the reasons in `design/README.md` (no tokens yet → **design-system** first). Never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
-- Screen options to settle with the owner → per [UI prototype](references/ui-prototype.md): looks, layout, density, and flow on an Elyx canvas; motion and feel in an HTML Artifact.
+- UI → implementation and review follow the screens agreed in **proto**, under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
+- UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → **design-system** first). Never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
 - A number you measured → **benchmark-checklist**.
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
-- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, screen options, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed. Requirements settled under the **Requirements** playbook skip this: the owner is the reviewer.
+- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
 
 ## Principles
 

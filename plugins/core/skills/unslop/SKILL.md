@@ -50,7 +50,7 @@ Which visual styles tend to work, and which fail, is in [references/visuals.md](
 
 Keep a run quick. Render the screen to check it at most three times. When the screen needs a generated image, show the prompt, the model and the size together with the direction in step 4. Generation can cost money, so ask even when the user said to just do it. Once they agree, start it and keep doing the first passes while it runs, instead of waiting for it.
 
-Exact values for every pass live in [references/tokens.md](references/tokens.md) only when the repo has no design system. When the repo has a design system, it is the source of truth: the `design-system` skill keeps the values in `design/tokens/*.elyx` and `design/README.md`. Read it before the direction and use its color, type and spacing values unchanged. Decide Character, Moments and Signature within that system. If it lacks a value you need, do not invent one; report the gap.
+Exact values for every pass live in [references/tokens.md](references/tokens.md) only when the repo has no design system. When the repo has a design system, it is the source of truth: the `design-system` skill keeps the values in `design/tokens/*.css` and `design/README.md`. Read it before the direction and use its color, type and spacing values unchanged. Decide Character, Moments and Signature within that system. If it lacks a value you need, do not invent one; report the gap.
 
 ## Direction
 

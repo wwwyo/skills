@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 ## 規約
 
-`proto.js` のあるフォルダが 1 つの置き場で、名前は何でもよい（`init` の既定は `design`）。中の `tokens/` と `components/` は、その置き場の全部の画面で共有する。フォルダ名は Elyx の project に揃える。
+`proto.js` のあるフォルダが 1 つの置き場で、名前は何でもよい（`init` の既定は `design`）。中の `tokens/` と `components/` は、その置き場の全部の画面で共有する。
 
 ```
 design/                        置き場
@@ -90,7 +90,7 @@ flow({
 
 ### proto.js と CSS
 
-`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `state(s)` で書く。`tokens/` はアプリの値を写し、`:root` は `:host` に直す。幅で変わる layout は `@container` で書く。
+`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `state(s)` で書く。`tokens/` はアプリと同じ値にし、`:root, :host { … }` と書けばアプリでもそのまま読める。幅で変わる layout は `@container` で書く。
 
 ## 進める
 
