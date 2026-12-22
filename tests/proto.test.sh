@@ -265,6 +265,9 @@ try {
         const nodes = (more) => `flow({ title: "f", choices: { v: { A: "a", B: "b" } }, nodes: { open: { as: "開く", state: {} }${more} } });`;
         writeFileSync(join(dir, "screens/f/flow.js"), nodes(""));
         assert.match(await ok(dir, "diagnostics"), /No problems/);
+        // 複数選べる欄は、2つ目からの違いも見る
+        writeFileSync(join(dir, "screens/f/screen.js"), 'customElements.define("screen-f", class extends LitElement { static properties = { v: {} }; render() { return html`<select multiple>${["あ", "い", "う"].map((o) => html`<option .selected=${o === "あ" || o === (this.v === "A" ? "い" : "う")}>${o}</option>`)}</select>`; } });');
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
         // 画面が有るか無いかだけの違いは、選ぶ所が無いので知らせる
         writeFileSync(join(dir, "screens/f/screen.js"), 'customElements.define("screen-f", class extends LitElement { static properties = { v: {} }; render() { return html`<p>同じ</p>`; } });');
         writeFileSync(join(dir, "screens/f/flow.js"), nodes(', next: { from: "open", as: "次", "v=A": null }'));

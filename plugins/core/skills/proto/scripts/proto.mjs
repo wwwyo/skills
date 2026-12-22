@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 6d0ff6a0df0846444f6a571797ee0f94c8216b949b61a3f045cd910ec39201f1
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 42e6e3ecd1c7fdc7713ba3e4b9e5f68fe8a13ffee822ea7dc4362ccda52fd751
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -501,9 +501,9 @@ window.APP = {
   },
 };
 `;
-var TOKENS_CSS = `/* Copy the app's token CSS here (change :root to :host) */
-:host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
-:host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
+var TOKENS_CSS = `/* The app can import this file as it is: :root is for the app, :host for the screens here */
+:root, :host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+:root[data-theme="dark"], :host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
 `;
 var REQUIREMENTS_MD = `# Requirements
 

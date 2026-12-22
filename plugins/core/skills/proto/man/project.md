@@ -22,11 +22,11 @@ There are two ways to respond to a condition.
 
 ## tokens/*.css
 
-The colors, type and spacing of the app, as custom properties on `:host` (`:root` does not reach the screens). They apply to every screen and component.
+The colors, type and spacing of the app, as custom properties. They apply to every screen and component. `:host` is what reaches the screens here, and `:root` what reaches the app: with both, the app can import the same files, and there is no second copy to keep in step.
 
 ```css
-:host { --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); }
-:host([data-theme="dark"]) { --ground: #161616; --ink: #f2f2f2; }
+:root, :host { --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); }
+:root[data-theme="dark"], :host([data-theme="dark"]) { --ground: #161616; --ink: #f2f2f2; }
 ```
 
 Viewers see custom properties as previews under `tokens/` in the file list, with values that depend on a condition side by side. `--text-*` is previewed as a text size, `--round-*` and `--radius-*` as a corner radius, and `--font-*` as a font.

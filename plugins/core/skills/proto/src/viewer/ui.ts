@@ -14,8 +14,8 @@ export const tool = (name: IconName, label: string, { go, side = "bottom", press
   const inside = content ?? icon(name);
   const mark = (on?: boolean) => ifDefined(on === undefined ? undefined : (String(on) as "true" | "false"));
   return tip(typeof go === "string"
-      ? html`<a class="tool ${className}" href=${go} aria-label=${label}>${inside}</a>`
-      : html`<button class="tool ${className}" type="button" aria-label=${label} aria-pressed=${mark(pressed)} aria-expanded=${mark(expanded)} ?disabled=${!go} @click=${go ?? nothing}>${inside}</button>`, html`${label}${hint ? html`<kbd>${hint}</kbd>` : nothing}`, side);
+      ? html`<a lang="en" class="tool ${className}" href=${go} aria-label=${label}>${inside}</a>`
+      : html`<button lang="en" class="tool ${className}" type="button" aria-label=${label} aria-pressed=${mark(pressed)} aria-expanded=${mark(expanded)} ?disabled=${!go} @click=${go ?? nothing}>${inside}</button>`, html`${label}${hint ? html`<kbd>${hint}</kbd>` : nothing}`, side);
 };
 
 /** 案を1つ選ぶタブ。どれを選んでいるかが分かるように、選んだ案の名前をいつも横に出す。from は、印が滑り始める案 */

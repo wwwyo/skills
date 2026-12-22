@@ -316,7 +316,7 @@ export class ProtoApp extends LitElement {
     const left = this.#notebook?.left.length ?? 0;
     return html`
       <main>
-        <!-- 中身の言葉は置き場ごとに違う。英語なのは枠だけなので、決めずに読み上げ側に任せる -->
+        <!-- 中身の言葉は置き場ごとに違う。決めずに読み上げ側に任せ、中にある道具だけを英語にする -->
         <div id="board" lang=""></div>
         <div id="player" lang="" hidden></div>
         ${file ? this.#sheet(file) : nothing}
