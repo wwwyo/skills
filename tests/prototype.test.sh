@@ -74,7 +74,7 @@ try {
     const { prototypes } = JSON.parse(ok(sample, "tree", "--json"));
     assert.deepEqual(prototypes.map((p) => p.id), ["offline", "strike"]);
     // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
-    assert.deepEqual(prototypes[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/cleared", "strike/restored"]);
+    assert.deepEqual(prototypes[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
 
     const size = (file) => { const png = readFileSync(file); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
     const shot = (...args) => { const file = join(work, "shot.png"); rmSync(file, { force: true }); ok(sample, "render", ...args, "-o", file); return size(file); };
@@ -83,6 +83,16 @@ try {
     assert.ok(shot('strike/struck?theme=dark #restore')[0] < 200, "要素だけを撮る");
     assert.ok(shot("strike")[0] > 1000, "流れの図を撮る");
     for (const args of [["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]]) assert.equal(run(sample, "render", ...args).status, 1);
+
+    // brief は決まった案だけを出し、決まる前は断る
+    assert.match(run(sample, "brief", "strike").out, /案が決まっていません/);
+    const agreedFlow = join(sample, "screens/strike/flow.js");
+    const undecided = readFileSync(agreedFlow, "utf8");
+    writeFileSync(agreedFlow, undecided.replace("  nodes: {", '  agreed: { undo: "B" },\n  nodes: {'));
+    const brief = ok(sample, "brief", "strike");
+    for (const words of ["- 行の中に「戻す」を出す（見送り: ", "- back: 押し間違えても、その場で戻せる → struck で見える", "- tidy: 消した物をまとめて片付けられる → struck で #clear を押す → cleared", "  + [卵 戻す] #卵 pressed", "## 決めないこと"]) assert.ok(brief.includes(words), `brief に「${words}」が無い\n${brief}`);
+    assert.ok(!brief.includes("#toast"), "見送った案の決まりは出さない");
+    writeFileSync(agreedFlow, undecided);
 
     // 要件と画面のずれを知らせる
     const change = (file, from, to) => {
@@ -112,6 +122,8 @@ try {
 
     assert.match(change(flow, 'as: "一覧を開く", ', ""), /「open」に、見出し（as）がありません/);
     assert.match(change(flow, 'from: "struck",', 'from: "nowhere",'), /from「nowhere」が、先に書いた画面にありません/);
+    assert.match(change(flow, "  nodes: {", '  agreed: { undo: "D" },\n  nodes: {'), /agreed の undo: "D" が、choices にありません/);
+    assert.match(change(flow, 'from: "struck", click: "#clear",', 'from: "struck",'), /「tidy」は押す要素に付いていますが、flow\.js のどこでも押していません/);
     assert.match(change(flow, "wait: 4000", "waits: 4000"), /waits は使えません/);
     assert.match(change("screens/offline/screen.js", "render() {", "render( {"), /offline\/screen\.js/);
   }

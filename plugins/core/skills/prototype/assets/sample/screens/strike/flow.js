@@ -24,6 +24,11 @@ flow({
         { click: "#confirm", as: "「消す」を押す", state: { done: ["卵"], asking: false } },
       ],
     },
+    // null の案には、この画面が無い
+    second: {
+      from: "struck/1", click: "#牛乳", as: "続けて「牛乳」を押す", state: { last: "牛乳", done: ["卵", "牛乳"] },
+      "undo=B": null, "undo=C": null,
+    },
     cleared: {
       from: "struck", click: "#clear", as: "「買った物を片付ける」を押す",
       state: { items: ["牛乳", "食パン", "玉ねぎ"].map(item), done: [] },
@@ -34,6 +39,11 @@ flow({
       "undo=A": { click: "#restore", state: { done: [], toast: false } },
       "undo=B": { click: "#卵", state: { done: [] } },
       "undo=C": { click: "#cancel", state: { asking: false } },
+    },
+
+    finished: {
+      flow: "ぜんぶ買い終わる", as: "最後の1つまで片付けたところ",
+      state: { items: [], done: [], last: "", toast: false, asking: false },
     },
   },
 });

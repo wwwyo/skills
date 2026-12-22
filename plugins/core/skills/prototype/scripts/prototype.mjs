@@ -15,6 +15,7 @@ const HELP = `使い方: prototype.mjs <command> [options]
                         --title <機能の名前>
   tree [id]           文書の項目と、画面の ref を出す
                         --json
+  brief <id>          決まった案だけの、実装と評価に要ることを1つの文にする
   diagnostics         flow に書いた操作を条件を替えながら行い、書いた state になるかなどを見る。問題があれば exit 1
   render <ref>        PNG を撮る
                         -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
@@ -308,10 +309,24 @@ const tree = () => browse(async ({ kit }) => {
   console.log(`${app.title}\n条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
   for (const p of shown) {
     console.log(`\n${p.id}  ${p.title}`);
-    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${p.screens.find((s) => s.meets.includes(id))?.ref ?? "要素が無い"}`);
-    for (const [id, options] of Object.entries(p.choices)) console.log(`  案 ${id}: ${options.join("・")}`);
+    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "要素が無い"}`);
+    for (const [id, options] of Object.entries(p.choices)) console.log(`  案 ${id}: ${Object.entries(options).map((one) => one.join(" ")).join("・")}${p.agreed[id] ? `（${p.agreed[id]} に決定）` : ""}`);
     for (const screen of p.screens) console.log(`  ${screen.ref}  ${screen.as}${screen.from ? `（${screen.from} から）` : ""}`);
   }
+});
+
+const brief = () => browse(async ({ kit }) => {
+  if (!target) fail("id がありません。tree で一覧を見てください");
+  const { title, choices, items, rules, flow } = await kit("brief", target);
+  const at = `screens/${target}`;
+  // 項目は確かめる手順と並べて出すので、文書からは除く
+  const docs = readdirSync(join(place(), at)).filter((file) => file.endsWith(".md")).sort()
+    .map((file) => read(join(place(), at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join("\n").replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, "\n\n").trim());
+  const part = (heading, lines) => (lines.length ? `## ${heading}\n\n${lines.map((line) => `- ${line}`).join("\n")}` : "");
+  console.log([`# ${title}`,
+    `守るのは「要件」と「決まり」。「流れ」は、その通りに動く例で、品名や数は見本。ここに無い動き・余白・色は仮なので、製品の今の作りに合わせる。ここに無い場合分けは、決めて PR に書く。\n姿を見るには: node ${fileURLToPath(import.meta.url)} render ${target}/<画面> --dir ${place()} -o <file>.png`,
+    part("決まった案", choices), part("要件と、確かめる手順", items), part("決まり", rules),
+    `## 流れ\n\n[ ] は押せる物。+ と - は、前の画面から増えた物と消えた物。\n\n${flow.join("\n")}`, docs.length > 0 && "## 背景\n\n案を決める前に書いた文書。理由と使う場面を知るために読む。", ...docs].filter(Boolean).join("\n\n"));
 });
 
 const diagnostics = () => browse(async ({ kit, errors }) => {
@@ -324,7 +339,8 @@ const diagnostics = () => browse(async ({ kit, errors }) => {
 const render = () => browse(async ({ kit, page }) => {
   if (!target) fail("撮る ref がありません。tree で一覧を見てください");
   const { prototypes, ...app } = await kit("tree");
-  const conditions = { ...app.conditions, ...prototypes.find((p) => p.id === target.split(/[/? ]/)[0])?.choices };
+  const choices = prototypes.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
+  const conditions = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
   for (const pair of opt.context) {
     const [axis, name] = pair.split("=");
     if (!conditions[axis]?.includes(name)) fail(`--context ${pair} はありません。使えるのは ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
@@ -342,7 +358,7 @@ const render = () => browse(async ({ kit, page }) => {
   console.log(file);
 });
 
-const commands = { init, add, tree, diagnostics, render, build };
+const commands = { init, add, tree, brief, diagnostics, render, build };
 if (opt.help || !command) console.log(HELP);
 else if (!commands[command]) { console.error(`「${command}」という command はありません\n\n${HELP}`); process.exitCode = 2; }
 else try { await commands[command](); } catch (error) {

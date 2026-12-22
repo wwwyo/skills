@@ -64,7 +64,7 @@ em { margin-left: 8px; color: var(--ink); font-size: 13px; font-style: normal; f
 #files ul ul { margin-left: 15px; padding-left: 6px; border-left: 1px solid var(--line); }
 #files :is(a, button):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 #files a[aria-current] { background: color-mix(in srgb, var(--ink) 12%, transparent); }
-.reading #tools { display: none; }
+:is(.reading, .playing) #tools, .reading #modes { display: none; }
 #file { --from: var(--left); display: grid; gap: 12px; justify-items: start; padding: var(--edge) var(--edge) var(--edge) var(--from); }
 .folded #file { --from: calc(var(--edge) * 3 + 96px); }
 body:has(#files:popover-open) #file { --from: calc(var(--left) + 272px + var(--edge)); }
@@ -85,15 +85,14 @@ body:has(#files:popover-open) #file { --from: calc(var(--left) + 272px + var(--e
 
 
 svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#tools, .bar { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--panel); box-shadow: var(--float); }
-#tools > *, .bar > :is(a, button) { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; }
+#tools, #modes, .bar { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--panel); box-shadow: var(--float); }
+#tools > *, #modes > *, .bar > :is(a, button) { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; }
 #tools { position: fixed; z-index: 2; top: var(--edge); right: var(--edge); }
-.playing #tools > :not([aria-pressed]) { display: none; }
-#tools:empty, .playing #tools:not(:has([aria-pressed])) { display: none; }
-#tools > [aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+#modes { position: fixed; z-index: 2; bottom: var(--edge); left: 50%; translate: -50%; }
+#modes > [aria-pressed="true"] { background: var(--ink); color: var(--panel); }
 .switch { display: flex; flex: none; gap: 2px; }
 .switch > * { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; }
-.switch > :hover, #tools > :hover, .bar > :is(a, button:enabled):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.switch > :hover, #tools > :hover, #modes > [aria-pressed="false"]:hover, .bar > :is(a, button:enabled):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .switch > [aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 18%, transparent); font-weight: 700; }
 
 /* 画面ごとの条件 */
@@ -153,15 +152,14 @@ svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 1
 .where { min-width: 64px; padding: 0 8px; color: var(--quiet); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage { display: flex; justify-content: safe center; align-items: center; gap: 24px; padding: 16px 24px; overflow: auto hidden; }
-.stage figure { display: grid; flex: none; justify-items: end; }
+.playing:has(#modes:not([hidden])) .stage { padding-bottom: 72px; }
+.stage figure { display: grid; flex: none; }
 figcaption { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-bottom: 8px; font-size: 13px; font-weight: 600; }
 figcaption .turn { min-height: 28px; padding: 0 6px; }
 figcaption .turn svg { width: 16px; }
-.picks { display: flex; flex: none; gap: 2px; margin-left: auto; }
-.picks ~ .turn { margin-left: 0; }
-.picks > * { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--quiet); font-size: 12px; }
-.picks > :hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
-.picks > [aria-current] { background: var(--ink); color: var(--panel); }
+.stage figcaption { margin-left: 200px; }
+.picks { flex: none; display: grid; align-content: start; gap: 16px; width: 200px; padding-left: 20px; }
+.picks .options { width: auto; gap: 10px; font-size: 13px; }
 .fit { position: relative; flex: none; overflow: hidden; border-radius: 28px; box-shadow: 0 0 0 1px var(--line), 0 16px 48px rgb(0 0 0 / .18); }
 .fit > .device { transform-origin: 0 0; }
 .stage .note { font-size: 13px; }
@@ -183,7 +181,14 @@ figcaption .turn svg { width: 16px; }
   #files { inset: 12px 12px auto; width: auto; }
   #file#file { --from: 12px; }
   #tools { inset: auto 12px 12px auto; }
-  .playing #tools { inset: 4px 8px auto auto; z-index: 4; }
+  .playing #modes { inset: 4px 8px auto auto; z-index: 4; translate: none; }
+  /* 手順の帯と並ぶ所では、押すたびに切り替わるコメントのボタンだけにする */
+  .playing #modes > :first-child { display: none; }
+  .playing:has(#modes:not([hidden])) .stage { padding-bottom: 0; }
+  .stage .hold { flex-direction: column; }
+  .stage figcaption { margin-left: 0; }
+  .picks { order: -1; width: auto; padding: 0 0 8px; }
+  .full .picks { padding: 0 12px 8px; }
   #problems { padding: 12px; }
   #map { width: 100%; padding: 16px 0 24px; overflow-x: auto; }
   .canvas { padding: 0 16px; }
@@ -197,7 +202,7 @@ figcaption .turn svg { width: 16px; }
 }
 
 /* scripts/prototype.mjs が撮る姿 */
-.bare :is(#side, #fold, #folder, #tools, .turn, .tail) { display: none; }
+.bare :is(#side, #fold, #folder, #tools, #modes, .turn, .tail) { display: none; }
 .bare #view { height: auto; overflow: visible; }
 .bare #map { padding: 0; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }
