@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // プロトタイプの置き場を作り、流れを確かめ、画面を撮る。依存は Node 22 以上と、手元の Chrome か Chromium だけ。
 import { spawn } from "node:child_process";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, appendFileSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,9 +9,9 @@ import { parseArgs } from "node:util";
 
 const HELP = `使い方: prototype.mjs <command> [options]
 
-  init [dir]          置き場を作る
+  init [dir]          置き場を作る（既定 design）
                         --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
-  add <id>            機能（1フォルダ = 1ページ）を足す
+  add <id>            機能を screens/<id>/ に足す（1フォルダ = 1ページ）
                         --title <機能の名前>
   tree [id]           要件・流れ・画面の ref を出す
                         --json
@@ -24,7 +24,7 @@ const HELP = `使い方: prototype.mjs <command> [options]
   ref は、流れの図なら strike、画面なら strike/wrong/2、別案の画面なら strike/wrong/2/undo=B。
   要素だけなら後ろに selector を足す: 'strike/wrong/2 [data-do="undo"]'（コメントの宛先と同じ形）
 
-  init 以外は、今いる dir か --dir <dir> の置き場を使う。
+  init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
   Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
 
 const ASSETS = join(dirname(fileURLToPath(import.meta.url)), "../assets");
@@ -33,14 +33,14 @@ const fail = (message) => { throw Object.assign(new Error(message), { plain: tru
 const { values: opt, positionals: [command, target] } = (() => {
   try {
     return parseArgs({ allowPositionals: true, options: {
-      dir: { type: "string", default: "." }, title: { type: "string" }, size: { type: "string", default: "390x780" },
+      dir: { type: "string" }, title: { type: "string" }, size: { type: "string", default: "390x780" },
       output: { type: "string", short: "o" }, context: { type: "string", multiple: true, default: [] }, scale: { type: "string", default: "1" },
       json: { type: "boolean" }, help: { type: "boolean", short: "h" },
     } });
   } catch (error) { console.error(error.message); process.exit(2); }
 })();
 
-const APP_JS = (title, [w, h]) => `// いまのアプリ。どの機能も使う画面の部品をここに置く。
+const PROJECT_JS = (title, [w, h]) => `// アプリの名前・画面の大きさ・条件
 window.APP = {
   title: ${JSON.stringify(title)},
   size: [${w}, ${h}],
@@ -51,7 +51,7 @@ window.APP = {
   },
 };
 `;
-const APP_CSS = `/* アプリの CSS の値を写す。:root は :host、幅で変わる layout は @container で書く */
+const TOKENS_CSS = `/* アプリの token の CSS をそのまま写す（:root は :host に直す） */
 :host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
 :host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
 `;
@@ -82,9 +82,8 @@ const SCREEN_JS = `prototype({
 `;
 
 const place = () => {
-  const dir = resolve(opt.dir);
-  if (!existsSync(join(dir, "app/app.js"))) fail(`${dir} はプロトタイプの置き場ではありません。先に init を実行してください`);
-  return dir;
+  const dir = [opt.dir ?? ".", ...(opt.dir ? [] : ["design"])].map((d) => resolve(d)).find((d) => existsSync(join(d, "prototype.js")));
+  return dir ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（prototype.js）がありません。先に init を実行してください`);
 };
 const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
@@ -135,54 +134,57 @@ const parseRequirements = (text) => {
   return { docs, problems };
 };
 
-// ---- 置き場と土台を1つの HTML にする。app/ 以外のフォルダが、そのまま1ページになる
+// ---- 置き場と土台を1つの HTML にする。tokens・components・blocks・screens の順に読み、screens/ の1フォルダが1ページになる
 const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
 const bundle = (dir) => {
   const problems = [];
   const json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const script = (code, name) => `<script>${code.replace(/<\/script/gi, "<\\/script")}\n//# sourceURL=${name}</script>`;
-  const images = Object.fromEntries((existsSync(join(dir, "app/images")) ? readdirSync(join(dir, "app/images")) : []).flatMap((file) => {
+  const list = (path) => (existsSync(join(dir, path)) ? readdirSync(join(dir, path), { withFileTypes: true }).filter((d) => !/^[._]/.test(d.name)).sort((a, b) => (a.name < b.name ? -1 : 1)) : []);
+  const files = (path, ext) => list(path).filter((d) => d.isFile() && d.name.endsWith(ext)).map((d) => `${path}/${d.name}`);
+  const images = Object.fromEntries(list("images").flatMap(({ name: file }) => {
     const type = TYPES[file.split(".").at(-1).toLowerCase()];
-    return type ? [[file, `data:${type};base64,${readFileSync(join(dir, "app/images", file)).toString("base64")}`]] : [];
+    return type ? [[file, `data:${type};base64,${readFileSync(join(dir, "images", file)).toString("base64")}`]] : [];
   }));
-  const pages = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "app" && !/^[._]/.test(d.name)).map((d) => d.name).sort();
+  const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
   const scripts = pages.flatMap((id) => {
-    const text = read(join(dir, id, "requirements.md"));
+    const at = (file) => `screens/${id}/${file}`;
+    const text = read(join(dir, at("requirements.md")));
     const { docs, problems: found } = parseRequirements(text);
-    problems.push(...(text ? found : ["ありません"]).map((p) => `${id}/requirements.md: ${p}`));
+    problems.push(...(text ? found : ["ありません"]).map((p) => `${at("requirements.md")}: ${p}`));
     return [
-      script(`prototypeDocs(${json({ id, ...docs, title: docs.title || id, css: read(join(dir, id, "screen.css")) })})`, `${id}/requirements.md`),
-      script(`{${read(join(dir, id, "screen.js"))}\n}`, `${id}/screen.js`),
+      script(`prototypeDocs(${json({ id, ...docs, title: docs.title || id, css: read(join(dir, at("screen.css"))) })})`, at("requirements.md")),
+      script(`{${read(join(dir, at("screen.js")))}\n}`, at("screen.js")),
     ];
   });
   const kit = (file) => read(join(ASSETS, "kit", file));
   return kit("index.html").replace("/* kit.css */", () => kit("kit.css")).replace("<!-- scripts -->", () => [
-    script(`window.prototypeProblems = ${json(problems)}; window.APP_CSS = ${json(read(join(dir, "app/app.css")))}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
+    script(`window.prototypeProblems = ${json(problems)}; window.APP_CSS = ${json(["tokens", "components", "blocks"].flatMap((path) => files(path, ".css")).map((file) => read(join(dir, file))).join("\n"))}; window.prototypeImages = ${json(images)};`, "prototype.mjs"),
     script(kit("kit.js"), "kit.js"),
-    script(read(join(dir, "app/app.js")), "app/app.js"),
+    ...["prototype.js", ...files("components", ".js"), ...files("blocks", ".js")].map((file) => script(read(join(dir, file)), file)),
     ...scripts,
   ].join("\n"));
 };
 
 const init = () => {
-  const dir = resolve(target ?? opt.dir);
+  const dir = resolve(target ?? opt.dir ?? "design");
   const size = opt.size.match(/^(\d+)x(\d+)$/)?.slice(1) ?? fail("--size は 390x780 のように書いてください");
-  if (existsSync(join(dir, "app/app.js"))) fail(`${dir} はもうプロトタイプの置き場です`);
-  mkdirSync(join(dir, "app"), { recursive: true });
-  writeFileSync(join(dir, "app/app.js"), APP_JS(opt.title ?? "プロトタイプ", size));
-  writeFileSync(join(dir, "app/app.css"), APP_CSS);
-  writeFileSync(join(dir, ".gitignore"), ".build/\n");
+  if (existsSync(join(dir, "prototype.js"))) fail(`${dir} はもうプロトタイプの置き場です`);
+  mkdirSync(join(dir, "tokens"), { recursive: true });
+  writeFileSync(join(dir, "prototype.js"), PROJECT_JS(opt.title ?? "プロトタイプ", size));
+  if (!existsSync(join(dir, "tokens/colors.css"))) writeFileSync(join(dir, "tokens/colors.css"), TOKENS_CSS);
+  if (!read(join(dir, ".gitignore")).split("\n").includes(".build/")) appendFileSync(join(dir, ".gitignore"), ".build/\n");
   console.log(`作りました: ${dir}\n次は: add <id> --title "<機能の名前>"`);
 };
 
 const add = () => {
-  const dir = place();
-  if (!/^[a-z][a-z0-9-]*$/.test(target ?? "") || target === "app") fail("id は小文字の英数字とハイフンで書いてください（app は使えません）");
-  if (existsSync(join(dir, target))) fail(`${join(dir, target)} はもうあります`);
-  mkdirSync(join(dir, target));
-  writeFileSync(join(dir, target, "requirements.md"), REQUIREMENTS_MD(opt.title ?? target));
-  writeFileSync(join(dir, target, "screen.js"), SCREEN_JS);
-  console.log(`足しました: ${join(dir, target)}`);
+  if (!/^[a-z][a-z0-9-]*$/.test(target ?? "")) fail("id は小文字の英数字とハイフンで書いてください");
+  const dir = join(place(), "screens", target);
+  if (existsSync(dir)) fail(`${dir} はもうあります`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "requirements.md"), REQUIREMENTS_MD(opt.title ?? target));
+  writeFileSync(join(dir, "screen.js"), SCREEN_JS);
+  console.log(`足しました: ${dir}`);
 };
 
 const build = () => {
@@ -279,7 +281,7 @@ const browse = async (work) => {
 const tree = () => browse(async ({ kit }) => {
   const { prototypes, ...app } = await kit("tree");
   const shown = target ? prototypes.filter((p) => p.id === target) : prototypes;
-  if (target && !shown.length) fail(`「${target}」というフォルダはありません`);
+  if (target && !shown.length) fail(`screens/${target} はありません`);
   if (opt.json) return console.log(JSON.stringify({ ...app, prototypes: shown }, null, 2));
   console.log(`${app.title}\n条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
   for (const p of shown) {

@@ -43,7 +43,6 @@ em { margin-left: 8px; color: var(--mark); font-size: 13px; font-style: normal; 
 #side .up { display: inline-flex; border: 0; background: none; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 8px; color: var(--quiet); font-size: 13px; }
 .list a, .requirements button { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; line-height: 1.5; text-align: start; }
 .list a { font-weight: 600; }
-.list small { display: block; color: var(--quiet); font-size: 13px; font-weight: 400; }
 #side .up:hover, .list a:hover, .requirements button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .list a[aria-current] { background: color-mix(in srgb, var(--mark) 12%, transparent); }
 .requirements button[aria-pressed="true"] { background: var(--mark); color: var(--panel); }

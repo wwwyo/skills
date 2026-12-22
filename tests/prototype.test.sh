@@ -28,7 +28,7 @@ try {
   ok(work, "init", fresh, "--title", "試し");
   assert.notEqual(run(work, "init", fresh).status, 0, "もうある置き場を上書きしない");
   ok(fresh, "add", "first", "--title", "最初の機能");
-  for (const id of ["first", "app", "Bad Id"]) assert.notEqual(run(fresh, "add", id).status, 0, `add ${id} は断る`);
+  for (const id of ["first", "Bad Id"]) assert.notEqual(run(fresh, "add", id).status, 0, `add ${id} は断る`);
   const html = readFileSync(ok(fresh, "build").trim(), "utf8");
   assert.match(html, /"id":"first","title":"最初の機能"/);
   assert.match(html, /TODO が残っています/);
@@ -36,7 +36,7 @@ try {
 
   // 文の中の </script> や $& で HTML が壊れない
   const odd = "# 変な名前 $& </script>\n\n困る\n\n## 要件\n\n- first: 押せる\n";
-  writeFileSync(join(fresh, "first/requirements.md"), odd);
+  writeFileSync(join(fresh, "screens/first/requirements.md"), odd);
   const safe = readFileSync(ok(fresh, "build").trim(), "utf8");
   assert.ok(safe.includes("変な名前 $& \\u003c/script>"));
 
@@ -71,10 +71,10 @@ try {
       assert.equal(status, 1, `${to} を見逃した`);
       return out;
     };
-    assert.match(change("strike/requirements.md", "- tidy:", "- neat:"), /要件「消した物をまとめて片付けられる」を満たす要素[^]*「tidy」が requirements にありません/);
-    assert.match(change("strike/requirements.md", "- tap: ", "- "), /requirements\.md: 7行目/);
-    assert.match(change("strike/screen.js", 'do: "undo", as', 'do: "undone", as'), /undone/);
-    assert.match(change("offline/screen.js", "prototype({", "prototype({ ("), /offline\/screen\.js/);
+    assert.match(change("screens/strike/requirements.md", "- tidy:", "- neat:"), /要件「消した物をまとめて片付けられる」を満たす要素[^]*「tidy」が requirements にありません/);
+    assert.match(change("screens/strike/requirements.md", "- tap: ", "- "), /requirements\.md: 7行目/);
+    assert.match(change("screens/strike/screen.js", 'do: "undo", as', 'do: "undone", as'), /undone/);
+    assert.match(change("screens/offline/screen.js", "prototype({", "prototype({ ("), /offline\/screen\.js/);
   }
 } finally {
   if (existsSync(work)) rmSync(work, { recursive: true, force: true });

@@ -12,8 +12,8 @@
     : String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   window.html = (parts, ...values) => raw(parts.reduce((out, part, i) => out + put(values[i - 1]) + part));
 
-  // app/images/ の画像。<img src="${image("milk.jpg")}"> のように使う
-  window.image = (name) => window.prototypeImages?.[name] ?? (problems.push(`app/images/${name} がありません`), "");
+  // images/ の画像。<img src="${image("milk.jpg")}"> のように使う
+  window.image = (name) => window.prototypeImages?.[name] ?? (problems.push(`images/${name} がありません`), "");
 
   // requirements.md から作った docs を先に受け取り、続く screen.js の prototype({…}) と合わせる
   const features = new Map();
@@ -138,7 +138,7 @@
       $("problems").textContent = [...new Set(problems)].join("\n");
     };
     if (!APP) {
-      problems.push("app/app.js を読めないか、window.APP がありません");
+      problems.push("prototype.js を読めないか、window.APP がありません");
       banner();
       throw new Error(problems.join("\n"));
     }
@@ -224,10 +224,10 @@
     const usual = conditionOf("");
     const models = new Map();
     for (const [id, F] of features) {
-      if (!F.view || !F.flows) { problems.push(`${id}/screen.js を読めないか、prototype({ view, act, flows }) がありません`); continue; }
-      try { models.set(id, await make(id, usual)); } catch (error) { problems.push(`${id}/screen.js: ${error.message}`); }
+      if (!F.view || !F.flows) { problems.push(`screens/${id}/screen.js を読めないか、prototype({ view, act, flows }) がありません`); continue; }
+      try { models.set(id, await make(id, usual)); } catch (error) { problems.push(`screens/${id}/screen.js: ${error.message}`); }
     }
-    if (!features.size) problems.push("機能のフォルダがまだありません");
+    if (!features.size) problems.push("screens/ に機能がまだありません");
     banner();
 
     // ---- 要素の名前。コメントの宛先と、同じ要素を何度も説明しないための目印に使う
@@ -290,7 +290,7 @@
     let focus = null;
     const spot = (name, node) => { node.dataset.spot = name; return node; };
     const list = (shown) => fill(el("h1", { textContent: APP.title }), el("ul", { className: "list" }, ...[...models.values()].map((m) => {
-      const a = el("a", { href: `#${m.id}` }, m.F.title, m.choices.length > 0 && el("small", { textContent: `決める所 ${m.choices.length}` }));
+      const a = el("a", { href: `#${m.id}` }, m.F.title);
       // いま図に出ているページを選んだ時は、移らずに中身だけを切り替える
       if (m.id === shown.id) a.setAttribute("aria-current", "page"), a.onclick = (e) => { e.preventDefault(); spec(shown); spotlight(); };
       return el("li", {}, a);
@@ -390,7 +390,7 @@
       node.title = label;
       return node;
     };
-    $("tools").replaceChildren(tool("less", "小さくする", () => zoom(z / 1.25)), tool("more", "大きくする", () => zoom(z * 1.25)), tool("whole", "全体を入れる", () => whole()));
+    $("tools").replaceChildren(tool("less", "小さくする", () => zoom(z / 1.25, center())), tool("more", "大きくする", () => zoom(z * 1.25, center())), tool("whole", "全体を入れる", () => whole()));
 
     // ---- 流れの図。1つの流れを左から右へ、別案と枝分かれをその下に置き、押す所から次の画面へ線を引く
     let boards = [];
@@ -403,13 +403,38 @@
     const size = document.documentElement.style;
     size.setProperty("--gap", `${GAP}px`);
     size.setProperty("--k", k);
-    const zoom = (next) => {
+    // at を渡すと、その点の下にある物を動かさずに大きさを変える
+    const zoom = (next, at) => {
       const canvas = $("map").querySelector(".canvas");
+      const before = canvas.getBoundingClientRect();
+      const was = z;
       z = Math.min(1 / k, Math.max(0.2, next));
       canvas.style.transform = `scale(${z})`;
       canvas.parentNode.style.cssText = `width:${canvas.offsetWidth * z}px;height:${canvas.offsetHeight * z}px`;
+      if (at) {
+        const after = canvas.getBoundingClientRect();
+        const x = after.left - at.x + (at.x - before.left) * z / was;
+        const y = after.top - at.y + (at.y - before.top) * z / was;
+        $("view").scrollBy(x, y);
+        $("map").scrollBy(x, 0);
+      }
       pins();
     };
+    const center = () => ({ x: ($("side").getBoundingClientRect().right + innerWidth) / 2, y: innerHeight / 2 });
+    // タッチパッドで広げる・つまむ動きは、Chrome と Firefox では ctrl の付いた wheel、Safari と Mac アプリでは gesture で届く
+    addEventListener("wheel", (e) => {
+      if (!(e.ctrlKey || e.metaKey) || $("map").hidden) return;
+      e.preventDefault();
+      const turn = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      zoom(z * Math.exp(-Math.max(-30, Math.min(30, turn)) / 100), { x: e.clientX, y: e.clientY });
+    }, { passive: false });
+    let pinched = 1;
+    for (const kind of ["gesturestart", "gesturechange"]) addEventListener(kind, (e) => {
+      if ($("map").hidden || innerWidth <= 760) return;
+      e.preventDefault();
+      if (kind === "gesturestart") pinched = z;
+      zoom(pinched * e.scale, { x: e.clientX, y: e.clientY });
+    }, { passive: false });
     const whole = () => {
       const canvas = $("map").querySelector(".canvas");
       const { paddingLeft, paddingTop } = getComputedStyle($("map"));
@@ -887,7 +912,7 @@
         const [path, own] = place.split("?");
         const [id, flowId, n, mode] = path.split("/");
         const condition = conditionOf(own ?? query);
-        if (id && !models.has(id)) throw new Error(`「${id}」というフォルダはありません`);
+        if (id && !models.has(id)) throw new Error(`screens/${id} はありません`);
         document.body.classList.add("bare");
         if (!flowId) {
           if (!id) throw new Error("撮る画面の ref がありません");

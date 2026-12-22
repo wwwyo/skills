@@ -8,23 +8,26 @@ disable-model-invocation: true
 
 オーナーが実装の前に、要件・流れ・手触りに合意するためのプロトタイプを作る。書くのは規約どおりのファイルだけで、一覧・要件のパネル・流れの図・触る画面は [CLI](scripts/prototype.mjs) が土台と合わせて 1 つの HTML にする。土台は repo に写さない。足りないものがあれば、この skill の `assets/kit/` を直す。
 
-実装が merge されたら、その機能のフォルダを消す。コードは production に写さない。
+実装が merge されたら、その機能の `screens/<id>/` を消す。コードは production に写さない。
 
 ## 規約
 
+フォルダ名と分け方は Elyx の project に揃える。
+
 ```
-<置き場>/                呼び出した playbook が決める。無ければ prototypes/
-├── app/                 どの機能も使うもの
-│   ├── app.js           名前・画面の幅と高さ・条件（window.APP）と、共通の画面の部品
-│   ├── app.css          アプリの CSS の値の写し
-│   └── images/          画像（任意）。画面では image("milk.jpg") で使う
-└── <id>/                1フォルダ = 1機能 = 1ページ = パネルの1項目。id は URL と ref にもなる
-    ├── requirements.md  なぜ・要件・決める所
-    ├── screen.js        prototype({ view, act, flows })
-    └── screen.css       この機能だけの見た目（任意）
+design/                        無ければ作る。呼び出した playbook が別の場所を決めたらそこ
+├── prototype.js               アプリの名前・画面の大きさ・条件（window.APP）
+├── tokens/                    色・文字・余白の値（*.css）
+├── components/                部品（*.js と *.css）
+├── blocks/                    部品を組み合わせたまとまり（*.js と *.css）
+├── images/                    画像。画面では image("milk.jpg") で使う
+└── screens/<id>/              1フォルダ = 1機能 = 1ページ = パネルの1項目。id は URL と ref にもなる
+    ├── requirements.md        なぜ・要件・決める所
+    ├── screen.js              prototype({ view, act, flows })
+    └── screen.css             この機能だけの見た目（任意）
 ```
 
-登録は要らない。手本は [assets/sample/](assets/sample/)（`strike` は決める所がある機能、`offline` は無い機能）。
+`tokens/`・`components/`・`blocks/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。手本は [assets/sample/](assets/sample/)（`strike` は決める所がある機能、`offline` は無い機能）。
 
 ### requirements.md
 
@@ -73,15 +76,15 @@ disable-model-invocation: true
 
 画面そのものの説明は、流れか手順の `doc` に書く。
 
-### app.js と app.css
+### prototype.js と CSS
 
-`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `start(s)` で書く。`app.css` はアプリの色・文字・余白の値を写し、`:root` は `:host` に直す。幅で変わる layout は `@container` で書く。
+`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `start(s)` で書く。`tokens/` はアプリの値を写し、`:root` は `:host` に直す。幅で変わる layout は `@container` で書く。
 
 ## 進める
 
 CLI はこの skill の `scripts/prototype.mjs`。Node 22 以上と Chrome か Chromium で動く。使い方は `--help`。
 
-1. 置き場が無ければ `init <dir> --title <アプリの名前>` で作り、`app/` をアプリの今の姿に合わせる
+1. `design/prototype.js` が無ければ `init --title <アプリの名前>` で作り、`tokens/` と `components/` をアプリの今の姿に合わせる
 2. `add <id> --title <機能の名前>` で足し、`requirements.md`、`screen.js` の順に書く。流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる。文言・名前・数字は実際にありそうなものにする。決める所は、決め手が本当に分かれる所にだけ作る
 3. `diagnostics` を「問題はありません」にする。要件と画面のずれ、画面に無い要素を使う手順、押しても動かない所、推しと見分けが付かない案を知らせる
 4. `render <id>` で流れの図を、`render <id>/<流れ>/<番号>` で画面を撮って目で見る。ref は `tree` で出る。`--context theme=dark` のように条件も替えて見る
