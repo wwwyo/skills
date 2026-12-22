@@ -6,7 +6,7 @@ import { elementOf, nameOf, notesOn, type Note } from "./look.ts";
 import { device, give, nextOf, stackOf, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
 import { icon } from "./icons.ts";
-import { picked } from "./ui.ts";
+import { picked, tip } from "./ui.ts";
 
 const GAP = 80;
 /** 同じ画面から上下へ分かれる線どうしの間 */
@@ -294,7 +294,7 @@ export class Board {
     bar.dataset.choice = `${n.name}/${c.id}`;
     bar.setAttribute("aria-label", n.as);
     bar.setAttribute("default-value", this.#was.get(key) ?? now);
-    render(html`<ui-segmented-control-indicator></ui-segmented-control-indicator>${Object.entries(c.options).map(([o, title]) => html`<ui-segmented-control-item value=${o} aria-label="${o}: ${title}" title=${title}>${o}</ui-segmented-control-item>`)}`, bar);
+    render(html`<ui-segmented-control-indicator></ui-segmented-control-indicator>${Object.entries(c.options).map(([o, title]) => tip(html`<ui-segmented-control-item value=${o} aria-label="${o}: ${title}">${o}</ui-segmented-control-item>`, title, "top"))}`, bar);
     bar.addEventListener("valuechange", (e) => { const { chosen } = model.condition.next(c.id, picked(e)); location.hash = `#${model.id}${chosen && `?${chosen}`}`; });
     if ((this.#was.get(key) ?? now) !== now) requestAnimationFrame(() => requestAnimationFrame(() => { bar.value = now; }));
     this.#was.set(key, now);
@@ -355,7 +355,7 @@ export class Board {
     if (!main) throw new Error("no condition to draw");
     // 並べて比べている時だけ、どの条件かを下に書く
     const stack = el("div", { className: "stack" });
-    render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
+    render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts">${tip(html`<a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}">${icon("play")}</a>`, "Play from here", "top")}${tip(html`<button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" @click=${reset}>${icon("again")}</button>`, "Reset", "top")}</div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const no = inside ? `${inside.o}.${n.no}` : studio.noOf(model, n);
