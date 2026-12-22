@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: bfe5554c81dfd16c3c60ea91e4ad5436df4d09868fd24f242bb1a56c4c522040
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 52a3e635266eb425c5673755d7a5289c5ebf622a2bf7082eae83cb87801415b7
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -585,7 +585,7 @@ ${p.id}  ${p.title}`);
     for (const [id, options] of Object.entries(p.choices))
       console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
     for (const screen of p.screens)
-      console.log(`  ${screen.ref}  ${screen.as}${screen.from ? ` (from ${screen.from})` : ""}`);
+      console.log(`  ${screen.no}. ${screen.ref}  ${screen.as}${screen.from ? ` (from ${screen.from})` : ""}`);
   }
 });
 var brief = () => browse(bundle(place()), async ({ kit }) => {

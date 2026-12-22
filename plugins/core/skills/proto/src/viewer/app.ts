@@ -5,9 +5,9 @@ import { Board, type Shown } from "./board.ts";
 import { Comments } from "./comments.ts";
 import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
-import type { Studio } from "./studio.ts";
+import { lineOf, type Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
-import type { Doc, Model, Node, View } from "./types.ts";
+import type { Doc, Model, View } from "./types.ts";
 import { faceOf, icon, type IconName } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
@@ -27,11 +27,6 @@ const branchOf = (paths: string[], at = ""): Branch[] => {
 };
 const tree = branchOf(Object.keys(FILES).sort());
 const folders = (branches: Branch[]): string[] => branches.flatMap(({ path, children }) => (children ? [path, ...folders(children)] : []));
-/** 流れの画面を、図をたどる順に */
-function* lineOf(n: Node): Generator<Node> {
-  yield n;
-  for (const next of n.children) yield* lineOf(next);
-}
 /** 種類ごとのファイルのアイコン */
 const kindOf = (name: string): IconName => {
   const end = name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -331,7 +326,7 @@ export class ProtoApp extends LitElement {
         this.pane = "spec";
         if (!here) location.hash = id;
       }, side: "right" }) : nothing}</div>${this.shut.includes(id) ? nothing : html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
-        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}>${icon("screen")}<span>${n.as || n.id}</span></button></li>`);
+        const screens = [...lineOf(first)].map((n) => html`<li><button type="button" class="go" @click=${() => this.#visit(model, () => this.board.screen(n.id))}><span class="no">${n.no}</span><span>${n.as || n.id}</span></button></li>`);
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;

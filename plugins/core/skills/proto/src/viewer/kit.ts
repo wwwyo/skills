@@ -25,7 +25,7 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
           choices: Object.fromEntries(model.choices.map((c) => [c.id, c.options])),
           agreed: model.F.agreed ?? {},
           screens: [...model.looks].flatMap(([name, look]) => all.filter((m) => m === model || m.looks.get(name) !== look).flatMap((m) => [...m.nodes.values()].filter((n) => n.name === name)
-            .map((n) => ({ ref: `${placeOf(m, n)}${m.condition.query}`, as: n.as, from: n.parent?.id, meets: [...new Set(n.meets)], proves: n.proves })))),
+            .map((n) => ({ ref: `${placeOf(m, n)}${m.condition.query}`, no: n.no, as: n.as, from: n.parent?.id, meets: [...new Set(n.meets)], proves: n.proves })))),
         };
       })),
     }),

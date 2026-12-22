@@ -92,7 +92,7 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list ul ul { margin: 0 0 4px; }
 .list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; word-break: auto-phrase; }
 .list .mark + .go { padding-left: 0; }
-.list .go .icon { margin-top: 1.5px; }
+.list .no { flex: none; width: 16px; margin: 0; text-align: center; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 
@@ -174,6 +174,8 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .lead { display: grid; align-self: end; gap: 12px; width: calc(var(--wide) * var(--k)); }
 .lead h3 { width: max-content; margin: 0 0 var(--edge) calc(-1 * var(--edge)); font-size: 12px; line-height: 1.5; }
 .cause { display: flex; align-items: flex-start; gap: 4px; align-self: end; width: min(var(--w) * var(--k), (var(--w) * var(--k) + var(--gap) - 8px) / var(--most)); padding-bottom: 8px; font-size: 12px; line-height: 20px; }
+/* 画面の番号。見出しより薄く */
+.no { margin-right: .5em; color: var(--proto-quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
 /* 再生と、初期状態に戻すボタンは、画面に乗せるか Tab で移ると、右上の角に枠線をまたいで浮かぶ。図を縮めても押せる大きさに保つ */
 .face { position: relative; }

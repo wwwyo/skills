@@ -3,7 +3,7 @@ import { html, nothing, render } from "lit";
 import { settle, wake } from "./author.ts";
 import { Camera } from "./camera.ts";
 import { elementOf, nameOf, notesOn, type Note } from "./look.ts";
-import { device, give, type Studio } from "./studio.ts";
+import { device, give, nextOf, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
 import { icon } from "./icons.ts";
 import { option, picked } from "./ui.ts";
@@ -182,14 +182,10 @@ export class Board {
     /** 1か所に置く物。1枚の画面か、案で違う画面をまとめた枠 */
     interface Spot { name: string; n: Node; wide: number; rows?: { c: Choice; o: string; own: Model; frames: Node[] }[]; next: Spot[] }
 
-    // 続きは、押す所が上にある物から上に置く。操作の無い続きは線を出す高さを選べるので、先に書いた物なら一番上、ほかは一番下
     const spot = (n: Node): Spot => {
       const rows = n.id === n.name ? (model.stacks.get(n.name) ?? []).map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length) : [];
       const inside = rows.length ? [...model.nodes.values()].filter((x) => x.name === n.name) : [n];
-      const main = inside.at(-1)?.children[0];
-      const height = (x: Node) => x.parent?.heights[x.step.click ?? x.step.type ?? ""] ?? (x === main ? -Infinity : Infinity);
-      const next = inside.flatMap((x) => x.children).filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y));
-      return { name: n.name, n, next: next.map(({ x }) => spot(x)), ...(rows.length ? { rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { wide: 1 }) };
+      return { name: n.name, n, next: nextOf(inside).map(spot), ...(rows.length ? { rows, wide: Math.max(...rows.map(({ frames }) => frames.length)) } : { wide: 1 }) };
     };
     const reach = ({ wide, next }: Spot, at: number): number => Math.max(at + wide - 1, ...next.map((s) => reach(s, at + wide)));
 
@@ -317,10 +313,11 @@ export class Board {
     render(all.map(({ shot, title, shown, reset }) => html`<div class="face">${shot}<div class="acts"><a class="turn float" href="#${place}${shown.condition.query}" aria-label="Play from here: ${[n.as, title].filter(Boolean).join(", ")}" title="Play from here">${icon("play")}</a><button type="button" class="turn float" aria-label="Reset: ${[n.as, title].filter(Boolean).join(", ")}" title="Reset" @click=${reset}>${icon("again")}</button></div></div>${title ? html`<div class="which">${title}</div>` : nothing}`), stack);
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
-    const title = inside?.top ? el("h3", {}, n.as) : undefined;
+    const no = el("span", { className: "no" }, String(n.no));
+    const title = inside?.top ? el("h3", {}, no, n.as) : undefined;
     const root = el("div", { className: "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
-    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : n.as}</div>`, cause);
+    render(html`<div class="name">${inside?.first ? option(inside.c, inside.o) : html`${no}${n.as}`}</div>`, cause);
     const frame: Frame = { ...main.shown, root, node: n, model, shot: main.shot, stack, side, cause, title, column, group: inside?.group, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);

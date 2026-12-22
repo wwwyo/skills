@@ -38,6 +38,21 @@ export const device = (id: string, condition: Condition) => {
   return screen;
 };
 
+/** 1つの案に続けて書いた画面。図では1つの枠に入る */
+const insideOf = (n: Node): Node[] => [n, ...n.children.filter((x) => x.name === n.name).flatMap(insideOf)];
+/** 続きの画面を、図で上から置く順に。押す所が上にある物が上。操作の無い続きは線を出す高さを選べるので、先に書いた物なら一番上、ほかは一番下 */
+export const nextOf = (inside: Node[]) => {
+  const main = inside.at(-1)?.children[0];
+  const height = (x: Node) => x.parent?.heights[x.step.click ?? x.step.type ?? ""] ?? (x === main ? -Infinity : Infinity);
+  return inside.flatMap((x) => x.children).filter((x) => !inside.includes(x)).map((x) => ({ x, y: height(x) })).sort((a, b) => (a.y === b.y ? 0 : a.y - b.y)).map(({ x }) => x);
+};
+/** 流れの画面を、図に並ぶ順に */
+export function* lineOf(n: Node): Generator<Node> {
+  const inside = insideOf(n);
+  yield* inside;
+  for (const next of nextOf(inside)) yield* lineOf(next);
+}
+
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
 const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
   const about = chosen && ` (${chosen})`;
@@ -78,7 +93,7 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
       try {
         const state = structuredClone(raw);
         const seenAs = await look(state);
-        const node: Node = { id: nodeId, name, parent, children: [], raw, state, step, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
+        const node: Node = { id: nodeId, no: 0, name, parent, children: [], raw, state, step, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
         if (parent) parent.children.push(node); else flows.push({ title: told.flow, first: node });
         nodes.set(nodeId, node);
         ends.set(name, (parent = node));
@@ -89,6 +104,7 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
     }
   }
 
+  for (const [i, n] of flows.flatMap(({ first }) => [...lineOf(first)]).entries()) n.no = i + 1;
   const met = new Set([...nodes.values()].flatMap((n) => n.meets));
   if (!chosen) for (const [item, words] of Object.entries(F.items)) if (!met.has(item)) report(`no screen has an element for "${item}: ${words}" (data-meets="${item}")`);
   for (const m of met) if (!F.items[m]) report(`data-meets "${m}" is not an item in any .md`);

@@ -119,7 +119,7 @@ export class Player {
         ${tool("again", "Restart", { go: () => { const { live } = this; if (live) { this.play(model, node); } } })}
       </nav>
       <div class="stage"><figure>
-        <figcaption><span>${now.as}</span>${this.#hooks.conditions()}</figcaption>
+        <figcaption><span><span class="no">${now.no}</span>${now.as}</span>${this.#hooks.conditions()}</figcaption>
         <div class="hold">${live.side}${live.fit}${model.choices.length ? html`<div class="picks">${model.choices.map((c) => html`
           <ui-radio-group aria-label="Choices" .value=${model.condition.set[c.id]} @valuechange=${(e: Event) => { location.hash = to(live.now, model.condition.next(c.id, picked(e))); }}>${Object.keys(c.options).map((o) => option(c, o))}</ui-radio-group>`)}</div>` : nothing}</div>
       </figure></div>`, this.host);
