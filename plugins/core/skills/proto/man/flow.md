@@ -44,7 +44,7 @@ Alternative flows: ways a step could go, of which one will be built. Optional. E
 
 - Override only what differs with `"undo=C": {…}`
 - Use an array when an alternative takes several screens. Use `null` for a screen the alternative does not have
-- Screens that differ by alternative are stacked in one frame. The frame is headed by `as`, each row by the name of the alternative
+- Where a screen differs by alternative, the diagram lists the names of the alternatives under `as`, and shows the screens of the picked one
 - A following `from: "struck"` connects to the last of them, `from: "struck/1"` to the first
 
 `agreed`, next to `choices`, records the decided one. It becomes the usual one, and `brief` describes only that one.

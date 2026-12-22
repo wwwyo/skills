@@ -1,5 +1,5 @@
 // 外枠。左のパネル（一覧・要件）、右のファイル、道具の帯を描き、URL の # で図・触る画面・ファイルを行き来する
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { problems } from "./author.ts";
 import { Board, type Shown } from "./board.ts";
 import { Comments } from "./comments.ts";
@@ -8,7 +8,7 @@ import { Player, homeOf } from "./player.ts";
 import { flat, type Row, type Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
-import { faceOf, icon, type IconName } from "./icons.ts";
+import { faceOf, icon, type IconName, lettered } from "./icons.ts";
 import { conditions, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
@@ -411,8 +411,8 @@ export class ProtoApp extends LitElement {
     })}</nav>`;
   }
   /** 画面の行。案で分かれる画面は、案の flow、その画面の順に下へ入れる。分かれる画面と案の行は、その1枚目を選ぶ */
-  #rows(model: Model, rows: Row[]): unknown[] {
-    const line = (key: string, no: string, as: string, on = false) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button>`;
+  #rows(model: Pick<Model, "id" | "condition">, rows: Row[]): unknown[] {
+    const line = (key: string, no: string, as: string, on = false, its = model) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(its, () => this.board.choose(key, true))}>${no && html`<span class="no">${no} </span>`}<span>${as}</span></button>`;
     // 畳んだ行の中の画面を選んでいる時は、その行で示す
     const holds = (key: string, inside: Row[]) => (this.shut.includes(key) && flat(inside).some((one) => one.key === this.chosen) ? "on" : "");
     return rows.map((row) => {
@@ -420,9 +420,9 @@ export class ProtoApp extends LitElement {
       if (!options) return html`<li>${line(key, no, as, key === this.chosen)}</li>`;
       // 案を替えても畳んだままにするので、案の付かない名前で覚える
       const own = `${key.split("?")[0]}?`;
-      return html`<li>${this.#folds(own, html`<div class="row ${holds(own, [row])}">${line(key, no, as)}${this.#fold(`Alternatives: ${as}`)}</div>`, html`<ul class="deep" aria-label=${as}>${options.map(({ o, title, rows: inside }, nth) => {
-        const one = `${own}${nth}`;
-        return html`<li>${this.#folds(one, html`<div class="row ${holds(one, inside)}">${this.#fold(`Screens: ${title}`, "branch")}${line(inside[0]?.key ?? key, `${o}.`, title)}</div>`, html`<ul aria-label=${title}>${this.#rows(model, inside)}</ul>`)}</li>`;
+      return html`<li>${this.#folds(own, html`<div class="row ${holds(own, [row])}">${line(key, no, as)}${this.#fold(`Alternatives: ${as}`)}</div>`, html`<ul class="deep" aria-label=${as}>${options.map(({ o, title, condition, rows: inside }, nth) => {
+        const [one, its] = [`${own}${nth}`, { id: model.id, condition }];
+        return html`<li>${this.#folds(one, html`<div class="row ${holds(one, inside)}">${this.#fold(`Screens: ${o}. ${title}`, lettered(o))}${line(inside[0]?.key ?? key, "", title, false, its)}</div>`, html`<ul aria-label=${title}>${this.#rows(its, inside)}</ul>`)}</li>`;
       })}</ul>`)}</li>`;
     });
   }
@@ -434,13 +434,13 @@ export class ProtoApp extends LitElement {
     }}>${row}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
   /** 行の先頭のアイコン。押すと、その下を畳む。先頭に番号がある行では、アイコンの代わりに行の右端へ矢印を出す */
-  #fold(label: string, name?: IconName) {
-    return html`<ui-collapsible-trigger><button type="button" class="mark ${name ? "" : "end"}" aria-label=${label}>${name ? icon(name) : nothing}${icon("next")}</button></ui-collapsible-trigger>`;
+  #fold(label: string, name?: IconName | TemplateResult) {
+    return html`<ui-collapsible-trigger><button type="button" class="mark ${name ? "" : "end"}" aria-label=${label}>${typeof name === "string" ? icon(name) : name ?? nothing}${icon("next")}</button></ui-collapsible-trigger>`;
   }
   /** その機能の図を出してから、見せたい所へ動かす */
-  async #visit({ id, condition }: Model, to: () => void) {
+  async #visit({ id, condition }: Pick<Model, "id" | "condition">, to: () => void) {
     if (narrow()) this.folded = true;
-    if (this.model?.id !== id || this.file || this.playing) {
+    if (this.model?.id !== id || this.model.condition.chosen !== condition.chosen || this.file || this.playing) {
       history.pushState(null, "", `#${id}${condition.chosen && `?${condition.chosen}`}`);
       await this.route();
     }

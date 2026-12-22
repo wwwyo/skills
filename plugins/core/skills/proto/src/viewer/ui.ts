@@ -2,7 +2,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
-import { icon, type IconName } from "./icons.ts";
+import { icon, lettered, type IconName } from "./icons.ts";
 import type { Studio } from "./studio.ts";
 import type { Choice, View } from "./types.ts";
 
@@ -18,8 +18,8 @@ export const tool = (name: IconName, label: string, { go, side = "bottom", press
       : html`<button class="tool ${className}" type="button" aria-label=${label} aria-pressed=${mark(pressed)} aria-expanded=${mark(expanded)} ?disabled=${!go} @click=${go ?? nothing}>${inside}</button>`, html`${label}${hint ? html`<kbd>${hint}</kbd>` : nothing}`, side);
 };
 
-/** 案の1つ。ui-radio-group の中に置く。条件のメニューと同じく、選んだ物に印を付ける */
-export const option = (c: Choice, o: string) => html`<ui-radio class="option" value=${o}>${icon("check")}<b>${o}</b><span>${c.options[o]}</span></ui-radio>`;
+/** 案を1つ選ぶ並び。表示の切り替えではなく、どれかに決める物に見えるように、名前を全部出して、選んだ物の丸を塗る */
+export const choose = (c: Choice, now: string | undefined, go: (o: string) => void, spot = "") => html`<ui-radio-group class="options" data-choice="${spot}/${c.id}" aria-label="Alternatives" .value=${now} @valuechange=${(e: Event) => go(picked(e))}>${Object.entries(c.options).map(([o, title]) => html`<ui-radio class="option" value=${o}>${icon("check")}${lettered(o)}<span>${title}</span></ui-radio>`)}</ui-radio-group>`;
 export const picked = (e: Event) => String((e as CustomEvent<{ value: unknown }>).detail.value);
 
 export interface Looking { view: View; /** 同じ軸から2つ以上選べるか。触っている間は、画面が1つなので1つだけ */ many: boolean; open: boolean; pick(id: string, key: string): void; reopen(open: boolean): void }

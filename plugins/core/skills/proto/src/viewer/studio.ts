@@ -56,7 +56,7 @@ function* lineOf(n: Node): Generator<Node[]> {
   for (const next of nextOf(inside)) yield* lineOf(next);
 }
 /** 一覧の1行。案で分かれる所は、案ごとの画面を options に持つ */
-export interface Row { key: string; no: string; as: string; options?: { o: string; title: string; rows: Row[] }[] }
+export interface Row { key: string; no: string; as: string; options?: { o: string; title: string; condition: Condition; rows: Row[] }[] }
 export const flat = (rows: Row[]): Row[] => rows.flatMap((row) => row.options?.flatMap(({ rows }) => rows) ?? [row]);
 
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
@@ -245,7 +245,7 @@ export const createStudio = (APP: AppConfig) => {
     const inside = insideOf(first);
     const stack = stackOf(model, first);
     if (stack.length) yield { key: keyOf(model, first), no: `${first.group}.`, as: first.as || first.id,
-      options: stack.map(({ c, o, own, frames }) => ({ o, title: c.options[o] ?? "", rows: frames.map((n) => ({ key: keyOf(model, n, own.condition), no: `${n.no}.`, as: n.as || n.id })) })) };
+      options: stack.map(({ c, o, own, frames }) => ({ o, title: c.options[o] ?? "", condition: own.condition, rows: frames.map((n) => ({ key: keyOf(model, n, own.condition), no: `${n.no}.`, as: n.as || n.id })) })) };
     else for (const n of inside) yield { key: keyOf(model, n), no: noOf(model, n), as: n.as || n.id };
     for (const next of nextOf(inside)) yield* rowsOf(model, next);
   }

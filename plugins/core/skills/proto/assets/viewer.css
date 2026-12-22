@@ -86,14 +86,21 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list .tool { margin-right: 2px; color: var(--proto-quiet); }
 @media (hover: hover) { .list .row:hover { background: var(--proto-hover); } .list .tool:hover { color: var(--proto-ink); } }
 .mark { display: grid; flex: none; align-self: stretch; place-items: center; padding: 0 8px; border-radius: 9px; color: var(--proto-quiet); }
-.mark .icon { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
-.mark .icon + .icon { opacity: 0; }
-.mark[aria-expanded="true"] .icon + .icon, .mark.end[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.mark > .icon { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
+.mark > .icon + .icon { opacity: 0; }
+.mark[aria-expanded="true"] > .icon + .icon, .mark.end[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 /* 指すと、畳むための矢印に替わる。指せない画面では、いつも矢印を出す */
-.mark:not(.end):focus-visible .icon:first-child { opacity: 0; }
-.mark:focus-visible .icon + .icon { opacity: 1; }
-@media (hover: hover) { .row:hover button.mark:not(.end) .icon:first-child { opacity: 0; } .row:hover button.mark .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
-@media (hover: none) { button.mark:not(.end) .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
+.mark:not(.end):focus-visible > .icon:first-child { opacity: 0; }
+.mark:focus-visible > .icon + .icon { opacity: 1; }
+@media (hover: hover) { .row:hover button.mark:not(.end) > .icon:first-child { opacity: 0; } .row:hover button.mark > .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
+/* 案の文字は、ここにしか出ないので残す */
+@media (hover: none) { button.mark:not(.end):not(:has(.letter)) > .icon:first-child { opacity: 0; } button.mark:not(:has(.letter)) > .icon + .icon { opacity: 1; } }
+/* 案の flow の目印。右下の印と重ならないように、文字を左上へ寄せる */
+.letter { position: relative; display: block; flex: none; width: 18px; height: 18px; line-height: 1; }
+.letter b { position: absolute; top: 0; left: 1px; font-size: 13px; font-weight: 600; line-height: 14px; }
+.letter .icon { position: absolute; right: -1px; bottom: 0; width: 10px; height: 10px; }
+.letter .icon svg { display: block; width: 100%; height: 100%; }
+.mark > .letter { margin-right: -2px; }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
 .list ul ul { margin: 0 0 4px; }
@@ -113,12 +120,12 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list :is(.go.on, .on .go) { color: var(--proto-ink); }
 
 ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-/* 1つ選ぶ物は、案の切り替えもタブも同じ形にする。溝の上を、白い印が滑る */
-.segments, [data-slot="tabs-list"] { position: relative; display: flex; isolation: isolate; width: max-content; padding: 2px; border-radius: 9px; background: var(--proto-fill); }
-:is([data-slot="segmented-control-item"], [data-slot="tabs-tab"]) { flex: none; border-radius: 7px; color: var(--proto-quiet); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-:is([data-slot="segmented-control-item"], [data-slot="tabs-tab"]):is(:hover, [data-checked], [data-selected]) { color: var(--proto-ink); }
-:is([data-slot="segmented-control-indicator"], [data-slot="tabs-indicator"]) { position: absolute; z-index: -1; border-radius: 7px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left var(--proto-slide), width var(--proto-slide); }
-:is([data-slot="segmented-control-indicator"], [data-slot="tabs-indicator"])[data-activation-direction="none"] { transition: none; }
+/* 表示を切り替えるタブは、どこでも同じ形にする。溝の上を、白い印が滑る */
+[data-slot="tabs-list"] { position: relative; display: flex; isolation: isolate; width: max-content; padding: 2px; border-radius: 9px; background: var(--proto-fill); }
+[data-slot="tabs-tab"] { flex: none; border-radius: 7px; color: var(--proto-quiet); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+[data-slot="tabs-tab"]:is(:hover, [data-checked], [data-selected]) { color: var(--proto-ink); }
+[data-slot="tabs-indicator"] { position: absolute; z-index: -1; border-radius: 7px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left var(--proto-slide), width var(--proto-slide); }
+[data-slot="tabs-indicator"][data-activation-direction="none"] { transition: none; }
 [data-slot="tabs-list"] { flex: none; max-width: calc(100% - 32px); margin: 0 16px 10px; overflow: auto hidden; scrollbar-width: none; }
 [data-slot="tabs-tab"] { min-height: 24px; padding: 0 12px; }
 [data-slot="tabs-indicator"] { top: var(--active-tab-top); left: var(--active-tab-left); width: var(--active-tab-width); height: var(--active-tab-height); }
@@ -203,7 +210,7 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .world { position: absolute; top: 0; left: 0; width: max-content; padding: 0 20px 20px; transform-origin: 0 0; }
 .flow { padding: 12px 0 44px; }
 /* 見出しは、図の倍率が変わっても読める大きさに保つ。場所は取り直さないので、並びも線も動かない。伸びた分は右と上の余白に出る */
-.flow > h2, .lead h3, .segments, .cause, .which { --most: 1.4; scale: min(1 / var(--z, 1), var(--most)); transform-origin: 0 100%; }
+.flow > h2, .lead h3, .choose, .cause, .which { --most: 1.4; scale: min(1 / var(--z, 1), var(--most)); transform-origin: 0 100%; }
 .flow > h2 { --most: 2.4; width: max-content; font-size: 14px; font-weight: 650; }
 .grid { position: relative; display: grid; grid-auto-columns: max-content; justify-content: start; justify-items: end; gap: 0 var(--gap); width: max-content; padding: 14px 0; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
@@ -241,15 +248,14 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 
 /* 案で違う画面をまとめる面。画面を囲む線と紛れないように、線は引かない。選んだ案の続きが、面の右に出る */
 .group { position: absolute; border-radius: 26px; background: var(--proto-hover); pointer-events: none; }
-.other .cause { color: var(--proto-quiet); }
-.segments { margin-bottom: 8px; }
-[data-slot="segmented-control-item"] { display: grid; place-items: center; min-width: 32px; height: 22px; }
-[data-slot="segmented-control-indicator"] { top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); }
-.option { display: grid; grid-template-columns: 16px auto 1fr; gap: 0 6px; padding: 6px 10px 6px 7px; border-radius: 8px; line-height: 20px; cursor: pointer; }
-.option .icon { margin-top: 2px; }
-.option:not([data-checked]) .icon { visibility: hidden; }
-.option:not([data-checked]) { color: var(--proto-quiet); }
-.option b { font-weight: 600; }
+.choose { --most: var(--stretch); display: grid; gap: 12px; width: min(var(--w) * var(--k) + 12px, 240px); margin: 0 0 6px -6px; font-size: 12px; }
+/* 案を1つ選ぶ並び。選んだ物は丸を塗って印を入れ、ほかは空の丸にする */
+.options { display: grid; gap: 2px; }
+.option { display: grid; grid-template-columns: 16px auto 1fr; gap: 0 6px; padding: 4px 4px 4px 6px; border-radius: 8px; color: var(--proto-quiet); line-height: 20px; cursor: pointer; }
+.option > .icon:first-child { display: grid; place-items: center; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--proto-faint); color: transparent; }
+.option > .icon:first-child svg { width: 10px; height: 10px; }
+.option[data-checked] { color: var(--proto-ink); }
+.option[data-checked] > .icon:first-child { background: var(--proto-ink); box-shadow: none; color: var(--proto-ground); }
 .option span { overflow-wrap: anywhere; }
 @media (hover: hover) { .option:hover { background: var(--proto-hover); color: var(--proto-ink); } }
 
@@ -290,7 +296,6 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 .fit { position: relative; flex: none; overflow: hidden; border-radius: 26px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14)), 0 2px 6px rgb(0 0 0 / .05), 0 24px 60px rgb(0 0 0 / .14); }
 .stage .note { font-size: 13px; }
 .picks { display: grid; flex: none; gap: 20px; width: 208px; padding-left: 28px; }
-.picks ui-radio-group { display: grid; gap: 2px; }
 .leaving { background: none !important; pointer-events: none; }
 .leaving :is(.bar, figcaption, .notes, .picks) { visibility: hidden; }
 

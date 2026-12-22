@@ -3,7 +3,6 @@ import "@ui-sdk/web/collapsible";
 import "@ui-sdk/web/popover";
 import "@ui-sdk/web/radio";
 import "@ui-sdk/web/resizable";
-import "@ui-sdk/web/segmented-control";
 import "@ui-sdk/web/tabs";
 import "@ui-sdk/web/tooltip";
 import "@ui-sdk/web/tree";

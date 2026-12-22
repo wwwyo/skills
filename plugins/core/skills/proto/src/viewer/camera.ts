@@ -6,7 +6,7 @@ interface Limits { min: number; max: number }
 interface Hooks { moved: () => void; still: () => boolean; /** マウスのドラッグで図を動かすか。動かさない時も、指と中ボタンでは動かせる */ grips: () => boolean; /** 指で触っても、図を動かさずに中へ任せる所 */ leaves?: (target: Element) => boolean }
 
 const SLOP = 4;
-const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content], [data-slot=segmented-control]";
+const INTERACTIVE = "a, button, label, input, [popover], [data-slot=popover-content], .options";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** 触っている画面の中に、その向きへまだ送れる所があるか */
