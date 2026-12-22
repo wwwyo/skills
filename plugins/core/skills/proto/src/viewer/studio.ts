@@ -49,12 +49,15 @@ export const nextOf = (inside: Node[]) => {
 /** 案で違う画面なら、案ごとの画面。選んでいない案の物も入る */
 export const stackOf = (model: Model, n: Node) => (n.id === n.name ? model.stacks.get(n.name) ?? [] : [])
   .map(({ c, o, model: own }) => ({ c, o, own, frames: [...own.nodes.values()].filter((x) => x.name === n.name) })).filter(({ frames }) => frames.length);
-/** 流れの画面を、図に並ぶ順に */
-function* lineOf(n: Node): Generator<Node> {
+/** 流れの画面を、図に並ぶ順に。続けて1つの枠に入る物は、まとめて出す */
+function* lineOf(n: Node): Generator<Node[]> {
   const inside = insideOf(n);
-  yield* inside;
+  yield inside;
   for (const next of nextOf(inside)) yield* lineOf(next);
 }
+/** 一覧の1行。案で分かれる所は、案ごとの画面を options に持つ */
+export interface Row { key: string; no: string; as: string; options?: { o: string; title: string; rows: Row[] }[] }
+export const flat = (rows: Row[]): Row[] => rows.flatMap((row) => row.options?.flatMap(({ rows }) => rows) ?? [row]);
 
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
 const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
@@ -209,29 +212,40 @@ export const createStudio = (APP: AppConfig) => {
     model.stacks = new Map(await Promise.all([...splits].map(async ([name, choices]) => [name, await Promise.all(choices.flatMap((c) => Object.keys(c.options).map(async (o) =>
       ({ c, o, model: await make(model.id, model.condition.next(c.id, o)) }))))] as const)));
     model.splits = splits;
-    // 案で違う画面を別に数えるので、案を替えても、ほかの画面の番号は変わらない
+    // 案で分かれる所は、何枚あっても1つと数えるので、案を替えても、ほかの画面の番号は変わらない
     for (const { flows } of new Set([model, ...[...model.stacks.values()].flat().map((one) => one.model)])) {
-      let next = { own: 1, shared: 1 };
+      let next = 1;
       for (const { title, first } of flows) {
         // 名前の無い流れは、一覧で続けて並ぶので、続きから数える
-        if (title) next = { own: 1, shared: 1 };
-        for (const n of lineOf(first)) n.no = next[splits.get(n.name)?.length ? "own" : "shared"]++;
+        if (title) next = 1;
+        for (const inside of lineOf(first)) {
+          const group = splits.get(inside[0]?.name ?? "")?.length ? next++ : undefined;
+          inside.forEach((n, i) => Object.assign(n, group ? { no: i + 1, group } : { no: next++ }));
+        }
       }
     }
   };
   /** 見出しの前に付ける番号。案で違う画面は A.1、ほかは 1. */
   const noOf = (model: Model, n: Node, set = model.condition.set) => {
+    const group = groupOf(model, n, set);
+    return group ? `${group.o}.${n.no}` : `${n.no}.`;
+  };
+  /** 案で違う画面なら、流れの何番目で分かれた、どの案か */
+  const groupOf = (model: Model, n: Node, set = model.condition.set) => {
     const split = model.splits.get(n.name) ?? [];
     const c = split.find(({ id }) => set[id] !== model.condition.set[id]) ?? split[0];
-    return c ? `${set[c.id]}.${n.no}` : `${n.no}.`;
+    const o = c && set[c.id];
+    const head = [...model.nodes.values()].find((x) => x.name === n.name) ?? n;
+    return c && o ? { no: `${head.group}.`, as: head.as || head.id, o, title: c.options[o] ?? "" } : undefined;
   };
   /** 図と一覧で、同じ画面を指す名前。条件が違っても同じ */
   const keyOf = (model: Model, n: Node, condition = model.condition) => `${placeOf(model, n)}${queryOf(model, n, { ...condition, looks: "" })}`;
-  /** 図に出ている画面の全部を、図に並ぶ順に。案で違う画面は、どの案の物も並べる */
-  function* rowsOf(model: Model, first: Node): Generator<{ key: string; no: string; as: string }> {
+  /** 図に出ている画面の全部を、図に並ぶ順に。案で違う画面は、どの案の物も、案の下に並べる */
+  function* rowsOf(model: Model, first: Node): Generator<Row> {
     const inside = insideOf(first);
     const stack = stackOf(model, first);
-    if (stack.length) for (const { o, own, frames } of stack) for (const n of frames) yield { key: keyOf(model, n, own.condition), no: `${o}.${n.no}`, as: n.as || n.id };
+    if (stack.length) yield { key: keyOf(model, first), no: `${first.group}.`, as: first.as || first.id,
+      options: stack.map(({ c, o, own, frames }) => ({ o, title: c.options[o] ?? "", rows: frames.map((n) => ({ key: keyOf(model, n, own.condition), no: `${n.no}.`, as: n.as || n.id })) })) };
     else for (const n of inside) yield { key: keyOf(model, n), no: noOf(model, n), as: n.as || n.id };
     for (const next of nextOf(inside)) yield* rowsOf(model, next);
   }
@@ -267,5 +281,5 @@ export const createStudio = (APP: AppConfig) => {
     const pairs = [...(model.splits.get(n.name) ?? []).map((c) => `${c.id}=${set[c.id]}`), ...(looks ? [looks] : [])];
     return pairs.length ? `?${pairs.join("&")}` : "";
   };
-  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf, noOf, keyOf, rowsOf };
+  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf, noOf, groupOf, keyOf, rowsOf };
 };

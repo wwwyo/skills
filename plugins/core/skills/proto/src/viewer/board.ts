@@ -34,6 +34,7 @@ export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = [])
   const placed = notes.map((told) => ({ told, y: told.node ? Math.max(0, (told.node.getBoundingClientRect().top - box.top) / scaled) : 0 }));
   for (const { told, y } of placed.sort((a, b) => a.y - b.y)) {
     const note = el("p", { className: "note" }, told.text);
+    note.dataset.name = told.name;
     note.onpointerenter = () => told.node?.setAttribute("data-lit", "");
     note.onpointerleave = () => told.node?.removeAttribute("data-lit");
     side.append(note);
@@ -66,6 +67,10 @@ export class Board {
   readonly #moved: () => void;
   /** 選んでいる画面 */
   #chosen = "";
+  /** 選んでいる説明。画面そのものを選んでいれば空 */
+  #doc = "";
+  /** 選んでいる説明が指す、画面の中の要素 */
+  #told?: Element;
   readonly #chose: (key: string) => void;
   #flows: Flow[] = [];
   #noted = false;
@@ -98,8 +103,7 @@ export class Board {
       if (this.camera.dragged || grips() || !(e.target instanceof Element)) return;
       const { target } = e;
       if (target.closest("ui-segmented-control")) return;
-      const frame = target.closest(".face, .cause, .lead h3, .note") && this.frames.find(({ root }) => root.contains(target));
-      this.choose(frame ? frame.key : "");
+      this.take(target);
     }, true);
   }
 
@@ -122,13 +126,33 @@ export class Board {
     const { x, y } = this.#start();
     this.camera.glide({ x, y: y - (top - this.#world.getBoundingClientRect().top) });
   }
-  /** その画面を選ぶ。show なら、真ん中に出す */
-  choose(key: string, show = false) {
+  /** 押した物を選ぶ。画面・見出し・説明のどれでもなければ外す */
+  take(target: Element) {
+    const frame = target.closest(".face, .cause, .lead h3, .note") && this.frames.find(({ root }) => root.contains(target));
+    this.choose(frame ? frame.key : "", false, target.closest<HTMLElement>(".note")?.dataset.name);
+  }
+  /** 説明を選んだ時は、その説明と、説明している要素だけに印を付ける */
+  #mark() {
+    this.#told?.removeAttribute("data-chosen");
+    this.#told = undefined;
+    for (const { root, key, side, screen } of this.frames) {
+      const on = key === this.#chosen;
+      root.toggleAttribute("data-chosen", on && !this.#doc);
+      for (const note of side.querySelectorAll<HTMLElement>(".note")) note.toggleAttribute("data-chosen", on && note.dataset.name === this.#doc);
+      if (!on || !this.#doc) continue;
+      const node = elementOf(screen, this.#doc);
+      if (node && node !== screen) this.#told = node;
+    }
+    this.#told?.setAttribute("data-chosen", "");
+  }
+  /** その画面か、画面に付いた説明を選ぶ。show なら、真ん中に出す */
+  choose(key: string, show = false, doc = "") {
     this.#chosen = key;
-    for (const f of this.frames) f.root.toggleAttribute("data-chosen", f.key === key);
+    this.#doc = doc;
+    this.#mark();
     const frame = this.frames.find((f) => f.key === key);
     if (show && frame) this.reveal(frame.shot, true);
-    this.#chose(key);
+    this.#chose(doc ? "" : key);
   }
   /** 全体を入れる */
   whole() {
@@ -335,13 +359,12 @@ export class Board {
     const side = el("div", { className: "notes" });
     const cause = el("div", { className: "cause" });
     const no = inside ? `${inside.o}.${n.no}` : studio.noOf(model, n);
-    const title = inside?.top ? el("h3", {}, n.as) : undefined;
+    const title = inside?.top ? el("h3", {}, el("span", { className: "no" }, `${n.group}. `), n.as) : undefined;
     const bar = inside?.leads ? this.#segments(model, inside.c, n) : undefined;
     const root = el("div", { className: inside && inside.own.condition.set[inside.c.id] !== model.condition.set[inside.c.id] ? "node inside other" : inside ? "node inside" : "node" }, el("div", { className: "lead" }, ...(title ? [title] : []), ...(bar ? [bar] : []), cause), el("div", { className: "hold" }, side, stack));
     root.style.cssText = `--w:${main.shown.condition.W}px;--wide:${Math.max(...all.map(({ shown }) => shown.condition.W))}px`;
     render(html`<div class="name"><span class="no">${no} </span>${inside?.first ? inside.c.options[inside.o] : n.as}</div>`, cause);
     const key = studio.keyOf(model, n, own.condition);
-    root.toggleAttribute("data-chosen", key === this.#chosen);
     const frame: Frame = { ...main.shown, key, root, node: n, model, shot: main.shot, stack, side, cause, title, bar, column, group: inside?.group, notes: [] };
     this.shown.push(...all.map(({ shown }) => shown));
     root.style.gridColumn = String(column + 1);
@@ -389,6 +412,7 @@ export class Board {
         callouts(side, fresh, edges.filter((e) => e.to === frame).map((e) => this.#enters(e)));
       }
     }
+    this.#mark();
   }
   #connect({ grid, svg, edges, frames }: Flow) {
     const { z } = this.camera.pose;

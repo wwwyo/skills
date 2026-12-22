@@ -97,6 +97,9 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .list ul ul { margin: 0 0 4px; }
 .list .go { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
 .list .row > .go { padding-left: 0; }
+/* 案で分かれる所の下。名前を長く出せるように、字下げを詰める */
+.list li > .go + ul { margin: 0; padding-left: 14px; }
+.list li > .go + ul::before { left: 11.5px; }
 .list li > .go { gap: 0; }
 .list .no { flex: none; }
 @media (hover: hover) { .list li > .go:hover { background: var(--proto-hover); } .list .go:hover, .list .row:hover .go { color: var(--proto-ink); } }
@@ -222,6 +225,8 @@ body:not(.gripping, .commenting) #board :is(.note, h2, h3, .which) { cursor: tex
 .which:last-child { margin-bottom: 0; }
 .shot { --proto-ring-width: 4px; position: relative; flex: none; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .09), rgb(255 255 255 / .14)), 0 1px 2px rgb(0 0 0 / .04), 0 8px 20px rgb(0 0 0 / .05); }
 .node[data-chosen] .shot { outline: calc(2px * min(1 / var(--z, 1), 3)) solid var(--proto-ring); outline-offset: calc(2px * min(1 / var(--z, 1), 3)); }
+/* 説明は、もともとある縦線を太くして選んだ印にする。枠で囲むと線が二重になる */
+.note:is([data-chosen], [data-chosen]:hover) { --thick: calc(2px * min(1 / var(--z, 1), 3)); margin-right: calc(1px - var(--thick)); border-right: var(--thick) solid var(--proto-ring); color: var(--proto-ink); }
 .shot > .device { transform: scale(var(--k)); transform-origin: 0 0; }
 .probe { position: fixed; inset: 0 auto auto -9999px; }
 .rehearsal { position: fixed; z-index: 99; inset: 0 auto auto 0; transform-origin: 0 0; }
@@ -317,7 +322,9 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 
 /* ---- コメントする要素を選んでいる間 */
-.commenting :is([data-spot], .shot) { cursor: crosshair; }
+.commenting :is([data-spot], .shot, .note, .cause, .lead h3, figcaption > span) { cursor: crosshair; }
+.shot:has(> .device[data-aim]) { outline: 2px solid var(--proto-ring); outline-offset: 2px; }
+.note[data-aim] { border-color: currentColor; color: var(--proto-ink); }
 [data-spot][data-aim] { border-radius: 6px; outline: 2px solid var(--proto-ring); outline-offset: 1px; }
 
 /* ---- proto が持つコメント */

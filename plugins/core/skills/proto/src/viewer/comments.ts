@@ -2,7 +2,7 @@
 // 書いた文を持つのは、つないだ先。ふだんは notebook.ts、claude.ai のコメントが使える所ではそちら（届いて、ほかの人とも話せる）
 // 名前は「<機能>/<画面>?<案>&<条件> <要素の selector>」か「<機能> <文書の塊か項目>」で、そのまま render の ref になる
 import type { Shown } from "./board.ts";
-import { elementOf, nameOf, pick, seen } from "./look.ts";
+import { elementOf, isNote, nameOf, pick, seen } from "./look.ts";
 import type { Comments as Shell, CommentsShell, Model, Point, Thread } from "./types.ts";
 
 const LONGEST = 256;
@@ -16,6 +16,8 @@ interface Hooks {
   /** その宛先が見えるように、機能・案・条件・文書のタブを替える */
   open: (anchor: string) => Promise<void>;
   bring: (node: Element) => void;
+  /** 図の中の物にコメントする時は、それを選んだことにもする */
+  took: (target: Element) => void;
   /** claude.ai のコメントが無い所で使う、proto が持つコメント */
   own: () => CommentsShell;
 }
@@ -64,6 +66,8 @@ export class Comments {
     if (!path.includes("/")) return path === this.#hooks.model()?.id ? [...document.querySelectorAll<HTMLElement>("#panel [data-spot]")].find((n) => n.dataset.spot === name) ?? null : null;
     const at = this.standing(path, query);
     if (!at) return null;
+    const note = isNote(name) && [...at.screen.closest(".hold")?.querySelectorAll<HTMLElement>(".note") ?? []].find((n) => n.dataset.name === name);
+    if (note && seen(note)) return note;
     let hit: Element | null = null;
     try { hit = elementOf(at.screen, name); } catch { /* 昔の版の名前 */ }
     return hit && seen(hit) ? hit : at.screen;
@@ -91,6 +95,10 @@ export class Comments {
     const target = e.target instanceof Element ? e.target : null;
     const spot = target?.closest<HTMLElement>("#panel [data-spot]");
     if (spot) return { node: spot, anchor: `${this.#hooks.model()?.id} ${spot.dataset.spot}` };
+    // 画面の横の説明はその説明に、見出しは画面全体に付ける
+    const beside = target?.closest<HTMLElement>(".note, .cause, .lead h3, figcaption > span");
+    const about = beside && this.#hooks.screens().find((s) => beside.closest(".node, figure")?.contains(s.screen));
+    if (about) return { node: beside.matches(".note") ? beside : about.screen, anchor: `${about.place}${about.query()} ${beside.dataset.name ?? ":host"}` };
     if (!target || target.closest("#side, .pin, .float, .turn, .tool, .option")) return null;
     for (const s of this.#hooks.screens()) {
       const box = s.screen.getBoundingClientRect();
@@ -111,6 +119,7 @@ export class Comments {
       e.preventDefault();
       e.stopPropagation();
       if (this.#hooks.dragged()) return;
+      if (e.target instanceof Element) this.#hooks.took(e.target);
       const long = new TextEncoder().encode(hit.anchor).length > LONGEST;
       const anchor = long ? `${hit.anchor.split(" ")[0]} :host` : hit.anchor;
       this.#composing = anchor;

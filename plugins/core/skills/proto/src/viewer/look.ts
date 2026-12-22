@@ -53,8 +53,11 @@ export const linesOf = (screen: Screen) => {
 };
 
 const INTO = ">>>";
-/** nameOf の名前から、要素を探す */
-export const elementOf = (screen: Element, name: string) => name.split(INTO).reduce<Element | null>((at, part) => at?.shadowRoot?.querySelector(part) ?? null, screen);
+/** 要素に付いた説明の名前は「要素の名前::doc」か「要素の名前::<項目>」 */
+const ABOUT = /::[\w-]+$/;
+export const isNote = (name: string) => ABOUT.test(name);
+/** nameOf の名前から、要素を探す。説明の名前なら、説明が付いた要素 */
+export const elementOf = (screen: Element, name: string) => name.replace(ABOUT, "").split(INTO).reduce<Element | null>((at, part) => part === ":host" ? at : at?.shadowRoot?.querySelector(part) ?? null, screen);
 /** その場所で選ぶ要素。行のような部品は丸ごと、中身を入れる枠の部品なら、枠が自分で持つ文字・絵・押せる物まで選ぶ */
 export const pick = (screen: Element, x: number, y: number): Element => {
   let at = screen;
@@ -84,13 +87,13 @@ export const nameOf = (target: Element, screen: Element): string => {
   return [":host", ...path].join(">");
 };
 
-export interface Note { node?: HTMLElement; text: string }
+export interface Note { node?: HTMLElement; text: string; /** 選ぶ時とコメントの宛先に使う名前 */ name: string }
 /** data-meets と data-doc を書いた要素の、要件と説明 */
 export const notesOn = (F: Feature, screen: Screen, doc?: string): Note[] => {
   const marked = [...screen.shadowRoot.querySelectorAll<HTMLElement>("[data-meets],[data-doc]")].filter(seen);
-  const found: Note[] = [...(doc ? [{ text: doc }] : []), ...marked.flatMap((node) => [
-    ...itemsOf(node).flatMap((item) => (F.items[item] ? [{ node, text: F.items[item] }] : [])),
-    ...(node.dataset.doc ? [{ node, text: node.dataset.doc }] : []),
+  const found: Note[] = [...(doc ? [{ text: doc, name: ":host::doc" }] : []), ...marked.flatMap((node) => [
+    ...itemsOf(node).flatMap((item) => (F.items[item] ? [{ node, text: F.items[item], name: `${nameOf(node, screen)}::${item}` }] : [])),
+    ...(node.dataset.doc ? [{ node, text: node.dataset.doc, name: `${nameOf(node, screen)}::doc` }] : []),
   ])];
   return found.filter((note, i) => found.findIndex((o) => o.text === note.text) === i);
 };

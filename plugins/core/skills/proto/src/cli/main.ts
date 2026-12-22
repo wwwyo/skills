@@ -134,7 +134,16 @@ const tree = () => browse(bundle(place()), async ({ kit }) => {
     for (const [id, options] of Object.entries(p.choices)) console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
     for (const flow of new Set(p.screens.map((s) => s.flow))) {
       if (flow) console.log(`  flow: ${flow}`);
-      for (const s of p.screens) if (s.flow === flow) console.log(`  ${flow ? "  " : ""}${s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+      let [group, option] = ["", ""];
+      for (const s of p.screens) if (s.flow === flow) {
+        // 案で分かれる所は、画面の一覧と同じ入れ子にする
+        const { under } = s;
+        const edge = flow ? "    " : "  ";
+        if (under && under.no !== group) console.log(`${edge}${under.no} ${under.as}`);
+        if (under && under.no + under.o !== option) console.log(`${edge}  ${under.o}. ${under.title}`);
+        [group, option] = under ? [under.no, under.no + under.o] : ["", ""];
+        console.log(`${edge}${under ? "    " : ""}${under ? s.no.replace(/^.*\./, "") + "." : s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+      }
     }
   }
 });

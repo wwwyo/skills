@@ -15,13 +15,9 @@ Only a list item that starts with a name is special.
 Write `data-meets="tap"` on an element of a screen and this sentence appears next to it (`man screen`).
 
 - Names use lowercase letters, digits and hyphens, and are unique within the feature
-- Write one sentence a viewer can answer yes or no. If people could disagree on the answer, as with "easy to use", say what has to happen instead
+- A requirement is one sentence a viewer can answer yes or no by looking at the screen or using it
 - `diagnostics` reports requirements no element points to, and names with no requirement
 
-## What else to write
+## Everything else
 
-- Who has trouble, and when
-- For choices: what each one gains and loses, and which you recommend
-- What was left undecided
-
-Write detailed rules such as seconds and limits only in `data-doc` on the screen. Written in both places, one gets updated and they disagree.
+The rest of a document is free text: background, the reasons behind choices, open questions. A rule that belongs to one element, such as seconds or a limit, can live on that element as `data-doc` (`man screen`), and is then shown next to it.

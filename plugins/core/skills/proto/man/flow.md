@@ -47,7 +47,7 @@ Options for the viewer to pick from. Optional. The first is the recommended one.
 - Screens that differ by option are stacked in one frame. The frame is headed by `as`, each row by the name of the option
 - A following `from: "struck"` connects to the last of them, `from: "struck/1"` to the first
 
-Once decided, add this under `choices`.
+`agreed`, next to `choices`, records the decided option. It becomes the usual one, and `brief` describes only that one.
 
 ```js
 agreed: { undo: "A" },

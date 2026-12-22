@@ -5,7 +5,7 @@ import { Board, type Shown } from "./board.ts";
 import { Comments } from "./comments.ts";
 import { Notebook } from "./notebook.ts";
 import { Player, homeOf } from "./player.ts";
-import { type Studio } from "./studio.ts";
+import { flat, type Row, type Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
 import { faceOf, icon, type IconName } from "./icons.ts";
@@ -143,6 +143,7 @@ export class ProtoApp extends LitElement {
       mode: (on) => { this.commenting = on; if (on) this.gripping = false; },
       ready: () => { this.commentable = true; this.updateComplete.then(() => this.#player.layout()); },
       open: (anchor) => this.#show(anchor),
+      took: (target) => { if (!this.#player.live && target.closest("#board")) this.board.take(target); },
       bring: (node) => { if (node.closest("#panel") || this.#player.live) node.scrollIntoView({ block: "center" }); else this.board.reveal(node, true); },
     });
     window.addEventListener("hashchange", () => { this.route(); });
@@ -358,7 +359,7 @@ export class ProtoApp extends LitElement {
       const rowsIn = flows.map(({ first }) => [...this.studio.rowsOf(model, first)]);
       const shut = this.shut.includes(id);
       // 畳んでいる間は、中の画面を選んでいることを、畳んだ行で示す
-      const holds = shut && rowsIn.flat().some(({ key }) => key === this.chosen);
+      const holds = shut && flat(rowsIn.flat()).some(({ key }) => key === this.chosen);
       return this.#folds(id, html`<div class="row ${here ? "here" : ""} ${holds ? "on" : ""}">${this.#fold(`${flows.some((f) => f.title) ? "Flows" : "Screens"}: ${F.title}`, "feature")}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         // いま図に出ている機能なら、図はそのままにする
@@ -369,14 +370,20 @@ export class ProtoApp extends LitElement {
         if (!here) location.hash = id;
       }, side: "right" }) : nothing}</div>`, html`<ul aria-label=${F.title ?? id}>${flows.map(({ title, first }, nth) => {
         const rows = rowsIn[nth] ?? [];
-        const screens = rows.map(({ key, no, as }) => html`<li><button type="button" class="go ${key === this.chosen ? "on" : ""}" aria-current=${key === this.chosen ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button></li>`);
+        const screens = this.#rows(model, rows);
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;
-        const on = this.shut.includes(key) && rows.some((one) => one.key === this.chosen);
+        const on = this.shut.includes(key) && flat(rows).some((one) => one.key === this.chosen);
         return html`<li>${this.#folds(key, html`<div class="row ${on ? "on" : ""}">${this.#fold(`Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>`, html`<ul aria-label=${title}>${screens}</ul>`)}</li>`;
       })}</ul>`);
     })}</nav>`;
+  }
+  /** 画面の行。案で分かれる所は、案、その案の画面の順に下へ入れる。分かれる所と案の行は、その1枚目を選ぶ */
+  #rows(model: Model, rows: Row[]): unknown[] {
+    const line = (key: string, no: string, as: string, on: boolean) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(model, () => this.board.choose(key, true))}><span class="no">${no} </span><span>${as}</span></button>`;
+    return rows.map(({ key, no, as, options }) => html`<li>${line(key, no, as, !options && key === this.chosen)}${options ? html`<ul aria-label=${as}>${options.map(({ o, title, rows: own }) =>
+      html`<li>${line(own[0]?.key ?? key, `${o}.`, title, false)}<ul aria-label=${title}>${this.#rows(model, own)}</ul></li>`)}</ul>` : nothing}</li>`);
   }
   /** 行と、その下に畳める物 */
   #folds(key: string, row: unknown, inside: unknown) {

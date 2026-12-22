@@ -171,11 +171,15 @@ try {
         // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
         assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/second", "strike/cleared", "strike/restored", "strike/finished"]);
       },
+      // 案で分かれる所は1つの番号になり、案、その案の画面の順に入れ子になる
+      async () => assert.match(await ok(still, "tree"), / {4}1\. strike\/open .*\n {4}2\. 「卵」を押す\n {6}A\. .*\n {8}1\. strike\/struck .*\n {8}2\. strike\/struck\/2 .*\n {6}B\. .*\n {8}1\. strike\/struck\?undo=B .*\n {6}C\. .*\n {8}1\. .*\n {8}2\. .*\n {4}3\. strike\/second /),
       async () => assert.deepEqual(await shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]),
       async () => assert.deepEqual(await shot("strike/struck", "--context", "breakpoint=tablet"), [768, 1024]),
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
       async () => assert.ok((await shot("strike/struck #page>>>h1"))[1] < 120, "部品の中の要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
+      // 画面全体と、要素に付いた説明の宛先も、そのまま渡せる
+      ...["strike/open :host", "strike/open :host::doc", "strike/open #牛乳::tap"].map((ref) => async () => { await shot(ref); }),
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),
 
       // brief は決まった案だけを出し、決まる前は断る

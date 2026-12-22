@@ -54,8 +54,10 @@ export interface Look {
 }
 export interface Node extends Look {
   id: string;
-  /** 流れの中の通し番号。案で違う画面は、ほかの画面と別に数える。見せる形は studio.noOf で作る。画面を足すと変わるので、宛先には使わない */
+  /** 流れの中の通し番号。案で違う画面では、その案の中で何枚目か。見せる形は studio.noOf で作る。画面を足すと変わるので、宛先には使わない */
   no: number;
+  /** 案で違う画面が、まとめて流れの何番目か */
+  group?: number;
   name: string;
   parent?: Node;
   children: Node[];

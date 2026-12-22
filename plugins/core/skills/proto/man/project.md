@@ -22,13 +22,13 @@ There are two ways to respond to a condition.
 
 ## tokens/*.css
 
-Copy the app's token values. Change `:root` to `:host`. They apply to every screen and component, so there is one place to change them.
+The colors, type and spacing of the app, as custom properties on `:host` (`:root` does not reach the screens). They apply to every screen and component.
 
 ```css
 :host { --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); }
 :host([data-theme="dark"]) { --ground: #161616; --ink: #f2f2f2; }
 ```
 
-Name colors, lengths, corner radii, shadows and text sizes as custom properties. Viewers see them as previews under `tokens/` in the file list, with values that depend on a condition side by side. Name text sizes `--text-*`, corner radii `--round-*` or `--radius-*`, and fonts `--font-*` to get a preview of that kind.
+Viewers see custom properties as previews under `tokens/` in the file list, with values that depend on a condition side by side. `--text-*` is previewed as a text size, `--round-*` and `--radius-*` as a corner radius, and `--font-*` as a font.
 
 External fonts are not loaded. Use fonts that come with the OS.

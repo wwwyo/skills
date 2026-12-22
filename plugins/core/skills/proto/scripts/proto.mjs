@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 0c0e20efdb4b3c85b825d8a3b43185239fc74c11bd6ef4eb90829d0caa0b7e8b
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 19174665dbefd03aefbdbe788f72c4b27ee2bf2785166667d0646ce8d8debd4d
 // cli/main.ts
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -613,9 +613,18 @@ ${p.id}  ${p.title}`);
     for (const flow of new Set(p.screens.map((s) => s.flow))) {
       if (flow)
         console.log(`  flow: ${flow}`);
+      let [group, option] = ["", ""];
       for (const s of p.screens)
-        if (s.flow === flow)
-          console.log(`  ${flow ? "  " : ""}${s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+        if (s.flow === flow) {
+          const { under } = s;
+          const edge = flow ? "    " : "  ";
+          if (under && under.no !== group)
+            console.log(`${edge}${under.no} ${under.as}`);
+          if (under && under.no + under.o !== option)
+            console.log(`${edge}  ${under.o}. ${under.title}`);
+          [group, option] = under ? [under.no, under.no + under.o] : ["", ""];
+          console.log(`${edge}${under ? "    " : ""}${under ? s.no.replace(/^.*\./, "") + "." : s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
+        }
     }
   }
 });
