@@ -75,7 +75,7 @@ logomark と wordmark をセットで設計しても、同じ文字でも用途�
 
 ## コードへ渡す
 
-token は、アプリと proto が同じ CSS をそのまま読む。
+アプリと proto は、`design/tokens/*.css` をそのまま読み込む。次の形で書くと、どちらでも同じ値になる。
 
 ```css
 :root, :host { --color-primary: oklch(…); --space-md: 12px; }
@@ -83,4 +83,4 @@ token は、アプリと proto が同じ CSS をそのまま読む。
 ```
 
 - アプリは entry で `design/tokens/*.css` を読み込み、ルート要素の `data-theme` でテーマを変える
-- アプリの repo が別なら、ファイルをそのまま写して使う。値を変える時は `design/tokens/` を先に直し、写しを同じ作業で揃える
+- アプリの repo が別なら、ファイルをコピーして使う。値を変える時は、`design/tokens/` を先に直し、同じ作業の中でコピーも直す
