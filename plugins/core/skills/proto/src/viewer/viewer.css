@@ -87,7 +87,8 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 @media (hover: none) { button.mark .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
 .list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
-.list li button { width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
+.list li button { display: flex; align-items: flex-start; gap: 7px; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
+.list li .icon { margin-top: 1.5px; }
 @media (hover: hover) { .list li button:hover { background: var(--proto-hover); color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 
