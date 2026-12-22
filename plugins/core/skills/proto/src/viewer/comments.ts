@@ -2,7 +2,7 @@
 // 書いた文を持つのは、つないだ先。ふだんは notebook.ts、claude.ai のコメントが使える所ではそちら（届いて、ほかの人とも話せる）
 // 名前は「<機能>/<画面>?<案>&<条件> <要素の selector>」か「<機能> <文書の塊か項目>」で、そのまま render の ref になる
 import type { Shown } from "./board.ts";
-import { nameOf, seen } from "./look.ts";
+import { elementOf, nameOf, pick, seen } from "./look.ts";
 import type { Comments as Shell, CommentsShell, Model, Point, Thread } from "./types.ts";
 
 const LONGEST = 256;
@@ -65,7 +65,7 @@ export class Comments {
     const at = this.standing(path, query);
     if (!at) return null;
     let hit: Element | null = null;
-    try { hit = at.screen.shadowRoot.querySelector(name); } catch { /* 昔の版の名前 */ }
+    try { hit = elementOf(at.screen, name); } catch { /* 昔の版の名前 */ }
     return hit && seen(hit) ? hit : at.screen;
   }
   /** 案の付いた宛先は、その案を選んでいる時だけ出す */
@@ -95,8 +95,7 @@ export class Comments {
     for (const s of this.#hooks.screens()) {
       const box = s.screen.getBoundingClientRect();
       if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) continue;
-      const node = s.screen.shadowRoot.elementFromPoint(e.clientX, e.clientY);
-      const inside = node && s.screen.shadowRoot.contains(node) ? node : s.screen;
+      const inside = pick(s.screen, e.clientX, e.clientY);
       return { node: inside, anchor: `${s.place}${s.query()} ${nameOf(inside, s.screen)}` };
     }
     return null;

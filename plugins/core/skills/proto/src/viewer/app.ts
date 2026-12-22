@@ -8,7 +8,8 @@ import { Player, homeOf } from "./player.ts";
 import type { Studio } from "./studio.ts";
 import { isTokens, samples } from "./tokens.ts";
 import type { Doc, Model, View } from "./types.ts";
-import { conditions, icon, tool } from "./ui.ts";
+import { icon } from "./icons.ts";
+import { conditions, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
 const FILES = window.protoFiles ?? {};
@@ -248,8 +249,8 @@ export class ProtoApp extends LitElement {
         <button type="button" class="now" @click=${() => { this.folded = false; }}>${this.model?.F.title ?? this.studio.APP.title}</button>
       </div>
       <div id="tools" class="bar float">
-        ${file || (playing && narrow()) ? nothing : this.#conditions()}
         ${tool("folder", "Files", { go: () => { this.filing = !this.filing; }, pressed: this.filing })}
+        ${file || (playing && narrow()) ? nothing : this.#conditions()}
         ${noted ? html`<button type="button" id="noted" aria-label="Comments (${left} open)" aria-expanded=${this.#notebook?.listed ? "true" : "false"} @click=${() => this.#notebook?.list()}>${icon("comment")}${left || icon("check")}</button>` : nothing}
       </div>
       ${this.filing ? html`<aside id="files" class="float" aria-label="Files"><h2>Files</h2><div class="body">${this.#files()}</div></aside>` : nothing}

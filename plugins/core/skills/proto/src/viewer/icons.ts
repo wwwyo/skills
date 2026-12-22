@@ -1,0 +1,24 @@
+// アイコンは Phosphor（https://phosphoricons.com）の bold だけを使う。使う物の SVG だけが viewer.js に入る
+import { html } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import play from "@phosphor-icons/core/bold/play-bold.svg" with { type: "text" };
+import tune from "@phosphor-icons/core/bold/sliders-horizontal-bold.svg" with { type: "text" };
+import less from "@phosphor-icons/core/bold/minus-bold.svg" with { type: "text" };
+import more from "@phosphor-icons/core/bold/plus-bold.svg" with { type: "text" };
+import whole from "@phosphor-icons/core/bold/corners-out-bold.svg" with { type: "text" };
+import panel from "@phosphor-icons/core/bold/sidebar-simple-bold.svg" with { type: "text" };
+import folder from "@phosphor-icons/core/bold/folder-bold.svg" with { type: "text" };
+import page from "@phosphor-icons/core/bold/file-bold.svg" with { type: "text" };
+import check from "@phosphor-icons/core/bold/check-bold.svg" with { type: "text" };
+import swatch from "@phosphor-icons/core/bold/swatches-bold.svg" with { type: "text" };
+import cursor from "@phosphor-icons/core/bold/cursor-bold.svg" with { type: "text" };
+import comment from "@phosphor-icons/core/bold/chat-bold.svg" with { type: "text" };
+import flow from "@phosphor-icons/core/bold/flow-arrow-bold.svg" with { type: "text" };
+import back from "@phosphor-icons/core/bold/caret-left-bold.svg" with { type: "text" };
+import feature from "@phosphor-icons/core/bold/cube-bold.svg" with { type: "text" };
+import next from "@phosphor-icons/core/bold/caret-right-bold.svg" with { type: "text" };
+import again from "@phosphor-icons/core/bold/arrow-counter-clockwise-bold.svg" with { type: "text" };
+
+const ICONS = { play, tune, less, more, whole, panel, folder, page, check, swatch, cursor, comment, flow, back, feature, next, again };
+export type IconName = keyof typeof ICONS;
+export const icon = (name: IconName) => html`<span class="icon" aria-hidden="true">${unsafeHTML(ICONS[name])}</span>`;

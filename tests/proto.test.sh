@@ -161,6 +161,7 @@ try {
       async () => assert.deepEqual(await shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]),
       async () => assert.deepEqual(await shot("strike/struck", "--context", "breakpoint=tablet"), [768, 1024]),
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
+      async () => assert.ok((await shot("strike/struck #page>>>h1"))[1] < 120, "部品の中の要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),
 

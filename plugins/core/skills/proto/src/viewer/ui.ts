@@ -1,31 +1,10 @@
-// どの帯でも使う小さな部品。icon・道具のボタン・案のラジオ・条件の切り替え
-import { html, nothing, svg, type TemplateResult } from "lit";
+// どの帯でも使う小さな部品。道具のボタン・案のラジオ・条件の切り替え
+import { html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
+import { icon, type IconName } from "./icons.ts";
 import type { Studio } from "./studio.ts";
 import type { Choice, View } from "./types.ts";
-
-const ICONS = {
-  play: "M5.2 3.4v9.2L12.6 8z",
-  tune: "M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5M9.5 3.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M6.5 9.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6",
-  less: "M3.5 8h9",
-  more: "M3.5 8h9M8 3.5v9",
-  whole: "M2.8 6V3.8a1 1 0 0 1 1-1H6M10 2.8h2.2a1 1 0 0 1 1 1V6M13.2 10v2.2a1 1 0 0 1-1 1H10M6 13.2H3.8a1 1 0 0 1-1-1V10",
-  panel: "M3.8 3h8.4a1.3 1.3 0 0 1 1.3 1.3v7.4a1.3 1.3 0 0 1-1.3 1.3H3.8a1.3 1.3 0 0 1-1.3-1.3V4.3A1.3 1.3 0 0 1 3.8 3zM6.3 3v10",
-  folder: "M2.5 4.8v6.7a1.3 1.3 0 0 0 1.3 1.3h8.4a1.3 1.3 0 0 0 1.3-1.3V6.6a1.3 1.3 0 0 0-1.3-1.3H8.2L6.7 3.5H3.8a1.3 1.3 0 0 0-1.3 1.3z",
-  page: "M4.8 2.5h4l3 3v6.7a1.3 1.3 0 0 1-1.3 1.3H4.8a1.3 1.3 0 0 1-1.3-1.3V3.8a1.3 1.3 0 0 1 1.3-1.3zM8.8 2.5v3h3",
-  check: "M3.4 8.4l3 3l6.2-6.8",
-  swatch: "M5 2.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4M11 2.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4M5 8.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4M11 8.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4",
-  cursor: "M3.6 3.2l8.8 3.5l-3.7 1.5l-1.5 3.7z",
-  comment: "M3.8 3h8.4a1.3 1.3 0 0 1 1.3 1.3v5.2a1.3 1.3 0 0 1-1.3 1.3H8.4L5.6 13.2v-2.4H3.8a1.3 1.3 0 0 1-1.3-1.3V4.3A1.3 1.3 0 0 1 3.8 3z",
-  flow: "M2.5 5.2h3.6v5.6H2.5zM9.9 5.2h3.6v5.6H9.9zM6.1 8h3.8",
-  back: "M9.8 3.8L5.6 8l4.2 4.2",
-  feature: "M8 2.2l5 2.9v5.8l-5 2.9l-5-2.9V5.1zM3 5.1l5 2.9l5-2.9M8 8v5.8",
-  next: "M6.2 3.8L10.4 8l-4.2 4.2",
-  again: "M3.4 8a4.7 4.7 0 1 0 1.5-3.4M4.7 2.3v2.6h2.6",
-} as const;
-export type IconName = keyof typeof ICONS;
-export const icon = (name: IconName) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${svg`<path d=${ICONS[name]}></path>`}</svg>`;
 
 interface Tool { go?: string | ((e: Event) => void); side?: "top" | "bottom" | "left" | "right"; pressed?: boolean; expanded?: boolean; hint?: string; content?: unknown; className?: string }
 /** icon だけの道具。行き先があればリンク、無ければ押せないボタンになる。名前は、乗せるか Tab で移ると出る */

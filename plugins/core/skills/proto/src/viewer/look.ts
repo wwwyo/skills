@@ -52,8 +52,28 @@ export const linesOf = (screen: Screen) => {
   return out;
 };
 
+const INTO = ">>>";
+/** nameOf の名前から、要素を探す */
+export const elementOf = (screen: Element, name: string) => name.split(INTO).reduce<Element | null>((at, part) => at?.shadowRoot?.querySelector(part) ?? null, screen);
+/** その場所で選ぶ要素。行のような部品は丸ごと、中身を入れる枠の部品なら、枠が自分で持つ文字・絵・押せる物まで選ぶ */
+export const pick = (screen: Element, x: number, y: number): Element => {
+  let at = screen;
+  for (;;) {
+    const root: ShadowRoot | null = at.shadowRoot;
+    const hit = root?.elementFromPoint(x, y);
+    if (!root || !hit || !root.contains(hit)) return at;
+    const own = at === screen ? hit : hit.closest(`${PRESSABLE}, img, svg`) ?? ([...hit.childNodes].some((n) => isText(n) && n.data.trim()) || hit.shadowRoot ? hit : undefined);
+    if (!own) return at;
+    at = own;
+    if (!at.shadowRoot || !at.children.length) return at;
+  }
+};
+
 /** 要素の名前。コメントの宛先と、同じ要素を何度も説明しないための目印に使う */
-export const nameOf = (target: Element, screen: Element) => {
+export const nameOf = (target: Element, screen: Element): string => {
+  // 枠の部品の中の要素は、「部品の名前>>>中での名前」にする。中に1つしか無いタグなら、タグの名前で指す
+  const root = target.getRootNode();
+  if (root instanceof ShadowRoot && root.host !== screen) return `${nameOf(root.host, screen)}${INTO}${root.querySelectorAll(target.localName).length === 1 ? target.localName : nameOf(target, root.host)}`;
   const path: string[] = [];
   const quote = (v: string) => `"${v.replace(/["\\]/g, "\\$&")}"`;
   for (let n: Element | null = target; n && n !== screen; n = n.parentElement) {

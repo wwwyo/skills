@@ -30,6 +30,9 @@ const notice = `/*! src/ から作った物。直す時は src/ を直して bun
 lit ${version("lit")} (https://lit.dev)
 ${license("lit")}
 
+Phosphor Icons ${version("@phosphor-icons/core")} (https://phosphoricons.com)
+${license("@phosphor-icons/core")}
+
 @ui-sdk/web と @ui-sdk/core ${version("@ui-sdk/web")}: Apache License 2.0 (assets/licenses/ui-sdk.txt)
 */`;
 writeFileSync(join(out, "assets/viewer.js"), `${notice}\n${viewer}`);

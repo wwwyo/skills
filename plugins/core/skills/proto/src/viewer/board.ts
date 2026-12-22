@@ -5,7 +5,8 @@ import { Camera } from "./camera.ts";
 import { nameOf, notesOn, type Note } from "./look.ts";
 import { device, give, type Studio } from "./studio.ts";
 import type { Choice, Condition, Model, Node, Screen, Step, View } from "./types.ts";
-import { icon, option, picked } from "./ui.ts";
+import { icon } from "./icons.ts";
+import { option, picked } from "./ui.ts";
 
 const GAP = 80;
 /** 同じ画面から上下へ分かれる線どうしの間 */

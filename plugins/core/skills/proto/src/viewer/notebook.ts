@@ -3,7 +3,7 @@
 // claude.ai のコメントと同じ口（CommentsShell）にしてあるので、宛先を選ぶ comments.ts は、どちらにつないでいるかを知らない
 import { LitElement, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { icon } from "./ui.ts";
+import { icon } from "./icons.ts";
 import type { Comments, CommentsShell, Point, Thread } from "./types.ts";
 
 interface Note extends Thread { text: string; done?: boolean }

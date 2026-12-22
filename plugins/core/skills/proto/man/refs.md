@@ -7,6 +7,7 @@
 | `strike/struck?undo=B` | A screen of another choice |
 | `strike/struck?undo=B&theme=dark` | The same with another condition |
 | `strike/struck #restore` | An element in a screen |
+| `strike/struck #page>>>h1` | An element inside a component. `>>>` steps into the component |
 
 `tree` lists every ref. `render` takes any of these forms. Choices and conditions can also be given as `--context undo=B`.
 

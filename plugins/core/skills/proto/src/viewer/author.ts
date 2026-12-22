@@ -34,7 +34,7 @@ class ProtoElement extends LitElement {
     const outer = this.getRootNode();
     if (outer instanceof ShadowRoot && stilled.has(outer.host)) stilled.add(this);
     const own = root.adoptedStyleSheets;
-    const mine = framed.has(this) ? [TOKENS, SHARED, ...own, MARKS] : [SHARED, ...own];
+    const mine = framed.has(this) ? [TOKENS, SHARED, ...own, MARKS] : [SHARED, ...own, MARKS];
     root.adoptedStyleSheets = stilled.has(this) ? [...mine, STILL] : mine;
     return root;
   }

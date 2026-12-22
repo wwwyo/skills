@@ -1,4 +1,5 @@
 // CLI がブラウザの中で呼ぶ口
+import { elementOf } from "./look.ts";
 import { problems, settle } from "./author.ts";
 import type { ProtoApp } from "./app.ts";
 import { check } from "./rehearse.ts";
@@ -80,7 +81,7 @@ export const createKit = (studio: Studio, app: ProtoApp) => {
       give(screen, node.state);
       await settle(screen);
       await document.fonts.ready;
-      const target = rest.length ? screen.shadowRoot.querySelector(rest.join(" ")) : screen;
+      const target = rest.length ? elementOf(screen, rest.join(" ")) : screen;
       if (!target) throw new Error(`No element ${rest.join(" ")} in "${path}"`);
       const { x, y, width, height } = target.getBoundingClientRect();
       return { x, y, width, height };

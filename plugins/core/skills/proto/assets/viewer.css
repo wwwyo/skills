@@ -34,7 +34,8 @@ button, a, label { -webkit-tap-highlight-color: transparent; }
 button:enabled, label { cursor: pointer; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--proto-ring); outline-offset: 1px; }
-.icon { display: block; flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.icon { display: block; flex: none; width: 16px; height: 16px; }
+.icon svg { display: block; }
 
 /* ---- 図の上に浮く物 */
 .float { border-radius: 14px; background: var(--proto-glass); box-shadow: var(--proto-float); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); }
@@ -126,7 +127,6 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 [data-slot="tree-label"] > i { flex: none; width: 14px; }
 [data-slot="tree-indicator"] { display: grid; flex: none; place-items: center; width: 14px; height: 28px; color: var(--proto-quiet); transition: rotate .24s var(--proto-spring); }
 [data-slot="tree-indicator"][data-expanded] { rotate: 90deg; }
-[data-slot="tree-indicator"] .icon { width: 12px; height: 12px; }
 
 /* 右上の道具と、そこから開くファイル。左のパネルとは別の物 */
 #tools { position: fixed; z-index: 4; top: var(--proto-away); right: var(--proto-away); }
@@ -165,7 +165,6 @@ ui-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .name { flex: 1; word-break: auto-phrase; overflow-wrap: anywhere; }
 .tail { display: flex; flex: none; margin-right: -3px; }
 .turn { display: inline-flex; align-items: center; gap: 3px; min-width: 22px; height: 20px; padding: 0 3px; border-radius: 6px; font-size: 11px; }
-.turn .icon { width: 14px; height: 14px; }
 .turn:hover, .tool[data-open] { background: var(--proto-fill); }
 .hold { position: relative; display: flex; }
 .node .hold { padding-bottom: 44px; }
@@ -311,7 +310,6 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
   .tool { width: 40px; height: 40px; }
   .turn { min-width: 32px; height: 28px; justify-content: center; }
   .tail { margin-block: -4px; }
-  .turn .icon { width: 16px; height: 16px; }
   #panel { inset: var(--proto-away) var(--proto-away) auto; width: auto; max-height: min(76dvh, 640px); }
   [data-slot="resizable-handle"] { display: none; }
   .list a { padding-block: 11px; }
