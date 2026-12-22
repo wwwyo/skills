@@ -28,14 +28,20 @@ export class Notebook extends LitElement implements CommentsShell {
   declare waiting: Change[];
   #on?: Handlers;
   #draft = "";
+  /** いま送っている所。1つずつ順に送り、後から書いた物が先に着かないようにする */
+  #sending?: Promise<string | undefined>;
   readonly #title: string;
   readonly #key = `proto-comments:${location.pathname}`;
 
   constructor(title: string) {
     super();
     this.#title = title;
-    Object.assign(this, { notes: this.#load(), points: {}, listed: false, copied: false, editing: false, waiting: [] });
-    if (window.protoServed !== undefined) void this.#follow(window.protoServed);
+    Object.assign(this, { notes: this.#load(), points: {}, listed: false, copied: false, editing: false, waiting: this.#unsent() });
+    const served = window.protoServed;
+    if (!served) return;
+    void this.#follow(served.version);
+    // 届いていない物は、開き直しても残る。閉じると消えるので、その前に確かめる
+    addEventListener("beforeunload", (e) => { if (this.waiting.length) e.preventDefault(); });
   }
   protected override createRenderRoot() { return this; }
 
@@ -70,36 +76,48 @@ export class Notebook extends LitElement implements CommentsShell {
       return Array.isArray(saved) ? saved.filter((n): n is Note => [n?.id, n?.anchor, n?.text].every((v) => typeof v === "string")) : [];
     } catch { return []; }
   }
+  get #queue() { return `proto-waiting:${window.protoServed?.project}`; }
+  #unsent(): Change[] {
+    if (!window.protoServed) return [];
+    try { return JSON.parse(sessionStorage.getItem(this.#queue) ?? "[]"); } catch { return []; }
+  }
+  #wait(waiting: Change[]) {
+    this.waiting = waiting;
+    try { sessionStorage.setItem(this.#queue, JSON.stringify(waiting)); } catch { /* 残せないブラウザでも、開いている間は送り直す */ }
+  }
   #keep(notes: Note[], changed: Change) {
     this.notes = notes;
     if (window.protoServed !== undefined) {
-      this.waiting = [...this.waiting.filter((n) => changed.reply || n.reply || n.id !== changed.id), changed];
+      // 消したら、その前の変更は送らない。直しただけなら、まだ送っていない文と入れ替えて、後に続く返信より先に送る
+      const removes = !changed.reply && !changed.text;
+      const i = changed.reply || removes ? -1 : this.waiting.findIndex((n) => n.id === changed.id && !n.reply);
+      this.#wait(i < 0 ? [...this.waiting.filter((n) => !removes || n.id !== changed.id), changed] : this.waiting.with(i, changed));
       void this.#send();
     } else try { localStorage.setItem(this.#key, JSON.stringify(notes)); } catch { /* 残せないブラウザでも、開いている間は使える */ }
     this.#on?.threads(notes);
   }
   /** 置き場とそろえる。止まっている間に書いた物は、つながった時に送る */
-  async #send(): Promise<string | undefined> {
+  #send() { return (this.#sending ??= this.#drain().finally(() => { this.#sending = undefined; })); }
+  async #drain(): Promise<string | undefined> {
+    const ask = async (body?: Change): Promise<{ version: string; notes: Note[] }> => {
+      const headers = { "x-proto-project": window.protoServed?.project ?? "" };
+      const res = await fetch("/comments", body ? { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) } : { headers });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    };
     try {
-      let answer: { version: string; notes: Note[] } | undefined;
-      const ask = async (body?: Change) => {
-        const res = await fetch("/comments", body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-        if (!res.ok) throw new Error(await res.text());
-        answer = await res.json();
-      };
-      for (const note of this.waiting) {
-        await ask(note);
-        this.waiting = this.waiting.filter((n) => n !== note);
+      for (;;) {
+        const [next] = this.waiting;
+        const answer = await ask(next);
+        if (next) this.#wait(this.waiting.filter((n) => n !== next));
+        // 待っている間に書き足した物を消さない
+        if (this.waiting.length) continue;
+        if (JSON.stringify(answer.notes) !== JSON.stringify(this.notes)) {
+          this.notes = answer.notes;
+          this.#on?.threads(this.notes);
+        }
+        return answer.version;
       }
-      const asked = this.notes;
-      if (!answer) await ask();
-      // 待っている間に書き足した物を消さない
-      if (!answer || this.waiting.length || asked !== this.notes) return undefined;
-      if (JSON.stringify(answer.notes) !== JSON.stringify(this.notes)) {
-        this.notes = answer.notes;
-        this.#on?.threads(this.notes);
-      }
-      return answer.version;
     } catch { return undefined; }
   }
   /** agent がファイルを直したら開き直す。書きかけの間は待つ */
@@ -189,7 +207,7 @@ export class Notebook extends LitElement implements CommentsShell {
       })}
       ${open ? this.#card(open) : nothing}
       ${listed && notes.length ? html`<section id="notebook" class="float" aria-label="Comments" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); this.listed = false; } }}>
-        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); }}><span>${n.text}</span><small>${[n.done && "Resolved", n.replies?.length && `${n.replies.length} ${n.replies.length === 1 ? "reply" : "replies"}`, n.anchor].filter(Boolean).join(" · ")}</small></button></li>`)}</ol>
+        <ol>${notes.map((n) => html`<li class=${n.done ? "done" : ""}><button type="button" @click=${async () => { this.listed = false; await this.#on?.reveal(n.id); this.#show(n); }}><span>${n.text}</span><small>${[n.done && "Resolved", n.replies?.length && `${n.replies.length} ${n.replies.length === 1 ? "reply" : "replies"}`, n.anchor].filter(Boolean).join(" · ")}</small></button></li>`)}</ol>
         <footer><small role="status">${this.waiting.length ? "serve is not running. Saves when it is back" : window.protoServed === undefined ? "Saved in this browser only" : "Saved to the project"}</small><button type="button" class="solid" ?disabled=${!this.left.length} @click=${this.#copy}>${this.copied ? "Copied" : "Copy all"}</button></footer>
       </section>` : nothing}`;
   }

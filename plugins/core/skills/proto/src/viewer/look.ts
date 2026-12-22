@@ -12,6 +12,8 @@ const read = (n: globalThis.Node): string => {
   if (isText(n)) return n.data.replace(/\s+/g, " ").trim();
   if (!isElement(n) || !seen(n)) return "";
   const told = [...n.attributes].filter(({ name }) => !["data-meets", "data-doc"].includes(name)).map(({ name, value }) => ` ${name}="${value}"`);
+  // 欄に入っている値は、属性にも中身にも出ない
+  if (n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement) told.push(` value=${JSON.stringify(n.value)}${n instanceof HTMLInputElement && n.checked ? " checked" : ""}`);
   return `<${n.localName}${told.join("")}>${[...(n.shadowRoot?.childNodes ?? []), ...n.childNodes].map(read).join("")}</>`;
 };
 export const lookOf = (screen: Screen) => [...screen.shadowRoot.childNodes].map(read).join("");
@@ -56,8 +58,13 @@ const INTO = ">>>";
 /** 要素に付いた説明の名前は「要素の名前::doc」か「要素の名前::<項目>」 */
 const ABOUT = /::[\w-]+$/;
 export const isNote = (name: string) => ABOUT.test(name);
+/** 「:host>:nth-child(2)…」は、上から数えてたどる。querySelector の :host は、shadow root のすぐ下の要素に届かない */
+const counted = (root: ShadowRoot, part: string) => [...part.matchAll(/:nth-child\((\d+)\)/g)].reduce<ParentNode | undefined>((at, [, nth]) => at?.children[Number(nth) - 1], root) as Element | undefined;
 /** nameOf の名前から、要素を探す。説明の名前なら、説明が付いた要素 */
-export const elementOf = (screen: Element, name: string) => name.replace(ABOUT, "").split(INTO).reduce<Element | null>((at, part) => part === ":host" ? at : at?.shadowRoot?.querySelector(part) ?? null, screen);
+export const elementOf = (screen: Element, name: string) => name.replace(ABOUT, "").split(INTO).reduce<Element | null>((at, part) => {
+  const root = at?.shadowRoot;
+  return part === ":host" ? at : root ? (part.startsWith(":host>") ? counted(root, part) : root.querySelector(part)) ?? null : null;
+}, screen);
 /** その場所で選ぶ要素。行のような部品は丸ごと、中身を入れる枠の部品なら、枠が自分で持つ文字・絵・押せる物まで選ぶ */
 export const pick = (screen: Element, x: number, y: number): Element => {
   let at = screen;

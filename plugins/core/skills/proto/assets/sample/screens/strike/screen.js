@@ -44,7 +44,12 @@ customElements.define("screen-strike", class extends LitElement {
       this.toast = this.undo === "A";
     }
   }
-  confirm() { this.done = [...this.done, this.last]; this.asking = false; }
+  confirm() {
+    // 閉じる動きの間に、もう一度押しても増やさない
+    if (!this.asking) return;
+    this.done = [...this.done, this.last];
+    this.asking = false;
+  }
   cancel() { this.asking = false; }
   clear() {
     this.items = this.items.filter((i) => !this.done.includes(i.id));

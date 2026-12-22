@@ -33,10 +33,10 @@ ${license("lit")}
 Phosphor Icons ${version("@phosphor-icons/core")} (https://phosphoricons.com)
 ${license("@phosphor-icons/core")}
 
-@ui-sdk/web と @ui-sdk/core ${version("@ui-sdk/web")}: Apache License 2.0 (assets/licenses/ui-sdk.txt)
+@ui-sdk/web と @ui-sdk/core ${version("@ui-sdk/web")} (https://ui-sdk.dev)
+${license("@ui-sdk/web")}
 */`;
 writeFileSync(join(out, "assets/viewer.js"), `${notice}\n${viewer}`);
 writeFileSync(join(out, "assets/viewer.css"), readFileSync(join(root, "viewer/viewer.css")));
 writeFileSync(join(out, "assets/index.html"), readFileSync(join(root, "viewer/index.html")));
-await Bun.write(join(out, "assets/licenses/ui-sdk.txt"), `${license("@ui-sdk/web")}\n`);
 console.log(`scripts/proto.mjs ${(cli.length / 1024).toFixed(0)}KB, assets/viewer.js ${(viewer.length / 1024).toFixed(0)}KB`);

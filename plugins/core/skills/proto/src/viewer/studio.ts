@@ -267,6 +267,8 @@ export const createStudio = (APP: AppConfig) => {
       const rest = await Promise.all(others(model).map(async (one) => ({ ...one, model: await make(id, one.condition) })));
       for (const { c, o, model: other } of rest) if ([...model.looks].every(([name, look]) => look === other.looks.get(name))) problems.push(`screens/${id}: choice ${o} "${c.options[o]}" looks the same as ${c.pick} on every screen`);
       await compare(model);
+      // 画面が有るか無いかだけの違いでは、案のタブを出す所が無い
+      for (const c of model.choices) if (![...model.splits.values()].some((split) => split.includes(c)) && rest.some((one) => one.c === c && [...model.looks].some(([name, look]) => look !== one.model.looks.get(name)))) problems.push(`screens/${id}: choice "${c.id}" only adds or removes screens, so there is no step to pick it at. Write the added screens as an array at the step before`);
       // 押す要素に付けた要件は、押した先まで描いて初めて、確かめる手順になる
       const all = [model, ...rest.map((one) => one.model)].flatMap((m) => [...m.nodes.values()]);
       const proven = new Set(all.flatMap((n) => n.proves));

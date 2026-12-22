@@ -13,6 +13,21 @@ const inline = (text: string) => escape(text)
 const join = (lines: string[]) => lines.map((l) => l.trim()).reduce((a, b) => a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b, "");
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
 
+/** ``` で始まるコードの終わりか。中に短い ``` があっても、始めと同じ長さが来るまでは中身 */
+const closes = (opening: string) => { const ticks = opening.match(/^`+/)?.[0].length ?? 0; return (line: string) => (line.match(/^(`+)\s*$/)?.[1]?.length ?? 0) >= ticks; };
+/** 最初の「# 見出し」を題にして、残りと分ける。コードの中の # は見出しではない */
+export const titled = (text: string): [title: string, rest: string] => {
+  const lines = text.split(/\r?\n/);
+  let closed: ((line: string) => boolean) | undefined;
+  for (const [i, line] of lines.entries()) {
+    if (closed) { if (closed(line)) closed = undefined; continue; }
+    if (/^```/.test(line)) { closed = closes(line); continue; }
+    const title = line.match(/^#\s+(.+?)\s*$/)?.[1];
+    if (title) return [title, lines.toSpliced(i, 1).join("\n")];
+  }
+  return ["", text];
+};
+
 export const markdown = (text: string): string[] => {
   const lines = text.split(/\r?\n/);
   const out: string[] = [];
@@ -23,7 +38,8 @@ export const markdown = (text: string): string[] => {
     const take = (more: (line: string) => boolean) => { const got = lines.splice(0, 1); while (lines[0] !== undefined && more(lines[0])) got.push(...lines.splice(0, 1)); return got; };
     const same = (l: string) => l.trim() !== "" && kindOf(l) === kind;
     if (kind === "code") {
-      const body = take((l) => !/^```/.test(l)).slice(1);
+      const end = closes(line);
+      const body = take((l) => !end(l)).slice(1);
       lines.shift();
       out.push(`<pre>${escape(body.join("\n"))}</pre>`);
     } else if (kind === "heading") {

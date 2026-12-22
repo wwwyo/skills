@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { SKILL, TYPES, bundle, read } from "./bundle.ts";
+import { SKILL, TYPES, bundle, read, sealed } from "./bundle.ts";
 import { browse } from "./chrome.ts";
 import { Refusal, fail } from "./fail.ts";
 import { finish, ignore, notesOf, reply } from "./notes.ts";
@@ -122,7 +122,7 @@ const comments = () => {
   console.log(left.map((n) => `${n.id}  ${n.anchor}\n${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].map((text) => text.replace(/^/gm, "  ")).join("\n")}`).join("\n\n") || "No open comments");
 };
 
-const tree = () => browse(bundle(place()), async ({ kit }) => {
+const tree = () => browse(sealed(place()), async ({ kit }) => {
   const { features, ...app } = await kit("tree");
   const shown = target ? features.filter((p) => p.id === target) : features;
   if (target && !shown.length) fail(`screens/${target} does not exist`);
@@ -147,7 +147,7 @@ const tree = () => browse(bundle(place()), async ({ kit }) => {
     }
   }
 });
-const brief = () => browse(bundle(place()), async ({ kit }) => {
+const brief = () => browse(sealed(place()), async ({ kit }) => {
   if (!target) return fail("Missing id. Run tree to list them");
   const { title, choices, items, rules, flow } = await kit("brief", target);
   const at = join(place(), "screens", target);
@@ -160,13 +160,13 @@ const brief = () => browse(bundle(place()), async ({ kit }) => {
     part("Agreed choices", choices), part("Requirements and how to check them", items), part("Rules", rules),
     `## Flow\n\n[ ] can be pressed. + and - are what appeared and disappeared since the previous screen.\n\n${flow.join("\n")}`, ...(docs.length ? ["## Background\n\nWritten before the choices were made. Read it for the reasons and the situations of use.", ...docs] : [])].filter(Boolean).join("\n\n"));
 });
-const diagnostics = () => browse(bundle(place()), async ({ kit, errors }) => {
+const diagnostics = () => browse(sealed(place()), async ({ kit, errors }) => {
   const found = new Set([...await kit("check"), ...errors]);
   for (const problem of found) console.log(problem);
   if (found.size) process.exitCode = 1;
   else console.log("No problems");
 });
-const render = () => browse(bundle(place()), async ({ kit, send }) => {
+const render = () => browse(sealed(place()), async ({ kit, send }) => {
   if (!target) return fail("Missing ref. Run tree to list them");
   const { features, ...app } = await kit("tree");
   const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};

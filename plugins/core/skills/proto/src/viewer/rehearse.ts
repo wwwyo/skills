@@ -27,7 +27,9 @@ const act = (screen: Screen, { click, type, text = "", wait }: Action) => {
     return;
   }
   for (let inner = hit.shadowRoot?.elementFromPoint(x, y); inner && inner !== hit && hit.shadowRoot?.contains(inner); inner = hit.shadowRoot?.elementFromPoint(x, y)) hit = inner;
-  (hit as HTMLElement).click();
+  // 絵（svg）には click() が無い
+  if (hit instanceof HTMLElement) hit.click();
+  else hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }));
 };
 
 const rehearse = async (model: Model) => {
@@ -55,7 +57,7 @@ const rehearse = async (model: Model) => {
       const now = take(screen);
       const wrong = [...new Set([...Object.keys(x.state), ...Object.keys(now)])].filter((key) => !same(x.state[key], now[key]));
       if (wrong.length) problems.push(`${where}: the state in flow.js differs from the result: ${wrong.map((key) => `${key} is ${say(x.state[key])} in flow.js but ${say(now[key])} in the result`).join("; ")}`);
-      else if (lookOf(screen) !== x.look) problems.push(`${where}: the state matches but the screen did not change. Assign a new value, like this.done = [...this.done, id]`);
+      else if (lookOf(screen) !== x.look) problems.push(`${where}: the state matches but the screen did not change. Assign a new value, like this.done = [...this.done, id], and give a field its value with .value=\${…}`);
     } catch (error) {
       problems.push(`${where}: the action failed: ${error instanceof Error ? error.message : error}`);
     } finally {

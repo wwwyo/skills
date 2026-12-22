@@ -32,8 +32,12 @@ customElements.define("screen-offline", class extends LitElement {
     e.preventDefault();
     const name = this.draft.trim();
     if (!name) return;
-    this.items = [...this.items, item(name)];
-    if (this.offline) this.waiting = [...this.waiting, name];
+    // もう並んでいる物は増やさず、買い直す物に戻す
+    if (this.items.some((i) => i.id === name)) this.done = this.done.filter((id) => id !== name);
+    else {
+      this.items = [...this.items, item(name)];
+      if (this.offline) this.waiting = [...this.waiting, name];
+    }
     this.draft = "";
     this.adding = false;
   }

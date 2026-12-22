@@ -12,7 +12,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const SPRING = "cubic-bezier(.22, 1, .36, 1)";
 export const homeOf = ({ id, condition: { chosen } }: Model) => `#${id}${chosen && `?${chosen}`}`;
 
-interface Live extends Shown { turn(next: Condition): Promise<void>; fit: HTMLElement; side: HTMLElement; model: Model; node: Node; path: Node[]; now: Node }
+interface Live extends Shown { /** 条件か案を替える。続けて替えても1つずつ、その時の条件から替える */ turn(change: (now: Condition) => Condition): Promise<void>; fit: HTMLElement; side: HTMLElement; model: Model; node: Node; path: Node[]; now: Node }
 /** 窓が狭くても、画面をこれより小さくはしない。入りきらない分は、動かして見る */
 const SMALLEST = { z: 0.6, width: 320 };
 const MARGIN = 24;
@@ -50,10 +50,6 @@ export class Player {
   play(model: Model, node: Node) {
     const studio = this.#studio;
     const entering = !this.live;
-    // ここまでの道と、この先で最初に書いた続き
-    const path: Node[] = [];
-    for (let n: Node | undefined = node; n; n = n.parent) path.unshift(n);
-    for (let n = node.children[0]; n; n = n.children[0]) path.push(n);
 
     const screen = device(model.id, model.condition);
     const fit = el("div", { className: "fit" }, screen);
@@ -61,27 +57,34 @@ export class Player {
     fit.setAttribute("data-touched", "");
     const side = el("div", { className: "notes" });
     const live: Live = {
-      screen, fit, side, model, node, path, now: node, condition: model.condition,
+      screen, fit, side, model, node, path: pathOf(node), now: node, condition: model.condition,
       get place() { return studio.placeOf(this.model, here() ?? this.node); },
       query: () => studio.queryOf(live.model, here() ?? live.node, live.condition),
-      turn: async (next) => {
-        const turned = await studio.make(model.id, next);
-        await studio.compare(turned);
-        Object.assign(live, { model: turned, condition: next });
-        dress(screen, next);
-        this.paint();
-        this.layout();
-        await drawn();
+      turn: (change) => {
+        const turned = turning.then(() => turn(change(live.condition)));
+        turning = turned.catch(() => {});
+        return turned;
       },
     };
-    // いま見えているのが流れのどの画面か。流れに無い姿なら、始めた画面として扱う
-    const here = () => path.find((n) => same(live.model.nodes.get(n.id)?.state, take(screen)));
-    const begin = () => give(screen, live.model.nodes.get(node.id)?.state ?? node.state);
+    let turning = Promise.resolve();
+    const turn = async (next: Condition) => {
+      const turned = await studio.make(model.id, next);
+      await studio.compare(turned);
+      const own = (n: Node) => turned.nodes.get(n.id) ?? n;
+      Object.assign(live, { model: turned, condition: next, node: own(live.node), path: live.path.map(own), now: own(live.now) });
+      dress(screen, next);
+      this.paint();
+      this.layout();
+      await drawn();
+    };
+    // いま見えているのが流れのどの画面か。来た道に無ければ、枝分かれした先も探す。どこにも無い姿なら、始めた画面として扱う
+    const here = () => { const now = take(screen); return [...live.path, ...live.model.nodes.values()].find((n) => same(n.state, now)); };
+    const begin = () => give(screen, live.node.state);
     const drawn = async () => {
       await settle(screen);
       if (this.live !== live) return;
       const n = here();
-      if (n && n !== live.now) { live.now = n; this.paint(); }
+      if (n && n !== live.now) { if (!live.path.includes(n)) live.path = pathOf(n); live.now = n; this.paint(); }
       this.#explain();
     };
 
@@ -222,5 +225,12 @@ export class Player {
     this.camera.glide({ x: x + left + width / 2 - (box.left + box.right) / 2, y: y + top + height / 2 - (box.top + box.bottom) / 2 });
   }
 }
+/** ここまでの道と、この先で最初に書いた続き */
+const pathOf = (node: Node) => {
+  const path: Node[] = [];
+  for (let n: Node | undefined = node; n; n = n.parent) path.unshift(n);
+  for (let n = node.children[0]; n; n = n.children[0]) path.push(n);
+  return path;
+};
 /** z は、いまの倍率。動きは、縮めた図の中で測る */
 const shrink = (box: DOMRect, to: DOMRect, z: number) => `translate(${(to.left + to.right - box.left - box.right) / 2 / z}px, ${(to.top + to.bottom - box.top - box.bottom) / 2 / z}px) scale(${to.width / box.width})`;

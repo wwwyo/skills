@@ -71,7 +71,11 @@ export const browse = async <T>(source: string, work: (page: Page) => Promise<T>
         errors.push((/\.js$/.test(url) ? `${url} line ${lineNumber + 1}: ` : "") + ((exception?.description ?? text).split("\n")[0] ?? ""));
       } else if (params?.entry?.level === "error") errors.push(`${params.entry.text} ${params.entry.url ?? ""}`.trim());
     };
+    // Chrome が途中で落ちたら、返事を待っている物を全部失敗にして、後片付けまで進める
+    const lost = () => new Error("Chrome stopped before it answered");
+    wire.onclose = () => { for (const { stop } of waiting.values()) stop(lost()); waiting.clear(); };
     const call = (method: string, params: object = {}, sessionId?: string) => new Promise<unknown>((done, stop) => {
+      if (wire.readyState !== WebSocket.OPEN) return stop(lost());
       waiting.set((count += 1), { done, stop });
       wire.send(JSON.stringify({ id: count, method, params, sessionId }));
     });

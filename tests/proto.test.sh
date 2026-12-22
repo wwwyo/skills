@@ -7,7 +7,7 @@ node --input-type=module - <<'NODE'
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -81,10 +81,19 @@ try {
   const server = spawn(process.execPath, [join(SKILL, "scripts/proto.mjs"), "serve", "--port", "0"], { cwd: fresh });
   try {
     const url = await new Promise((done, failed) => { server.stdout.setEncoding("utf8").once("data", (line) => done(line.trim())); server.once("exit", () => failed(new Error("serve が終わった"))); });
-    const send = (body, headers = { "content-type": "application/json" }) => fetch(`${url}comments`, { method: "POST", headers, body: JSON.stringify(body) });
-    const state = async () => (await fetch(`${url}comments`)).json();
-    assert.match(await (await fetch(url)).text(), /window\.protoServed = /);
-    assert.doesNotMatch(await built(fresh), /window\.protoServed = "/);
+    const served = await (await fetch(url)).text();
+    const { project } = JSON.parse(served.match(/window\.protoServed = (\{.*?\});/)[1]);
+    const own = { "x-proto-project": project };
+    const send = (body, headers = { "content-type": "application/json" }) => fetch(`${url}comments`, { method: "POST", headers: { ...own, ...headers }, body: JSON.stringify(body) });
+    const state = async () => (await fetch(`${url}comments`, { headers: own })).json();
+    const plain = await built(fresh);
+    assert.doesNotMatch(plain, /window\.protoServed = \{/);
+    // 手元で開く時だけ、外との通信を止める
+    assert.match(served, /Content-Security-Policy/);
+    assert.doesNotMatch(plain, /Content-Security-Policy/);
+    // 別の置き場のページからは、読めも書けもしない
+    for (const headers of [{}, { "x-proto-project": "another" }]) assert.equal((await fetch(`${url}comments`, { headers })).status, 409);
+    assert.equal((await send({ id: "x1", anchor: "", text: "x" }, { "content-type": "application/json", "x-proto-project": "another" })).status, 409);
     const { version } = await state();
     for (const id of ["a1", "b2", "c3"]) assert.equal((await send({ id, anchor: "first/start #go", text: `${id} が小さい` })).status, 200);
     await send({ id: "c3", anchor: "", text: "" });
@@ -97,7 +106,7 @@ try {
     await ok(fresh, "comments", "reply", "b2", "どれくらいにしますか？");
     const back = { id: "b2", anchor: "first/start #go", text: "b2 が小さい", reply: { id: "r1", by: "person", text: "44px" } };
     for (const one of [back, back]) await send(one);
-    assert.equal((await send({ ...back, reply: { id: "r2", by: "someone", text: "x" } })).status, 400);
+    assert.equal((await send({ ...back, reply: { id: "r2" } })).status, 400);
     assert.match(await ok(fresh, "comments"), /b2  first\/start #go\n  b2 が小さい\n  agent: どれくらいにしますか？\n  person: 44px\n$/);
     for (const wrong of [["zz", "x"], ["b2"]]) assert.equal((await run(fresh, "comments", "reply", ...wrong)).status, 1);
     await ok(fresh, "comments", "done", "a1");
@@ -110,15 +119,47 @@ try {
     assert.equal((await state()).notes[0].done, undefined, "人が返信したら、対応済みから戻す");
     await send({ id: "a1", anchor: "first/start #go", text: "a1 が大きい" });
     assert.equal((await state()).notes[0].replies.length, 2, "文を直しても、返信は残る");
+    // ページからの返信は、名乗りに関わらず人の返信。消されたコメントへの返信は、コメントごと戻す
+    await send({ id: "gone", anchor: "first/start", text: "消えた", reply: { id: "r4", by: "agent", text: "まだ要る" } });
+    assert.deepEqual((await state()).notes.at(-1), { id: "gone", anchor: "first/start", text: "消えた", replies: [{ id: "r4", by: "person", text: "まだ要る" }] });
+    await send({ id: "gone", anchor: "", text: "" });
+    // serve と comments が同時に書いても、どれも消えない
+    const many = Array.from({ length: 6 }, (_, i) => i);
+    await Promise.all(many.flatMap((i) => [ok(fresh, "comments", "reply", "b2", `手元 ${i}`), send({ id: `m${i}`, anchor: "first/start", text: `同時 ${i}` })]));
+    const { notes } = await state();
+    assert.equal(notes.filter((n) => n.text.startsWith("同時")).length, many.length);
+    assert.equal(notes.find((n) => n.id === "b2").replies.filter((r) => r.text.startsWith("手元")).length, many.length);
+    assert.ok(!readdirSync(fresh).some((file) => /\.(lock|tmp)$/.test(file)));
     assert.equal((await state()).version, version, "コメントだけでは開き直さない");
     writeFileSync(join(fresh, "tokens/more.css"), "");
     assert.notEqual((await state()).version, version);
     rmSync(join(fresh, "tokens/more.css"));
+    renameSync(join(fresh, "screens/first"), join(fresh, "screens/second"));
+    assert.notEqual((await state()).version, version, "フォルダの名前だけが変わっても開き直す");
+    renameSync(join(fresh, "screens/second"), join(fresh, "screens/first"));
   } finally { server.kill(); }
 
   // 文の中の </script> や $& で HTML が壊れない
   writeFileSync(join(fresh, "screens/first/requirements.md"), "# 変な名前 $& </script>\n\n困る\n\n- first: 押せる\n");
   assert.ok((await built(fresh)).includes("変な名前 $& \\u003c/script>"));
+
+  // 題は最初の # で、前に文があってもよい。長い ``` の中の ``` や項目は、コードのまま。Object が持つ名前も項目にできる
+  writeFileSync(join(fresh, "screens/first/requirements.md"), "前置き\n\n````\n# 違う\n```\n- inner: 違う\n```\n````\n\n# 本当の題\n\n- first: 押せる\n- constructor: 作れる\n");
+  const [told] = [...(await built(fresh)).matchAll(/protoDocs\((\{.*\})\)/g)].map(([, one]) => JSON.parse(one));
+  assert.equal(told.docs[0].title, "本当の題");
+  assert.deepEqual(told.items, { first: "押せる", constructor: "作れる" });
+  assert.match(told.docs[0].body[1], /^<pre># 違う\n```\n- inner: 違う\n```<\/pre>$/);
+  assert.doesNotMatch(await built(fresh), /appears twice/);
+  writeFileSync(join(fresh, "screens/first/requirements.md"), "# 変な名前 $& </script>\n\n困る\n\n- first: 押せる\n");
+
+  // 置き場の外を指すリンクは、HTML に入れずに知らせる
+  mkdirSync(join(fresh, "images"), { recursive: true });
+  writeFileSync(join(work, "secret.md"), "ひみつ");
+  const links = [["secret.md", "screens/first/link.md"], ["logo.svg", "images/link.svg"]];
+  for (const [from, to] of links) symlinkSync(join(work, from), join(fresh, to));
+  const linked = await built(fresh);
+  assert.doesNotMatch(linked, /ひみつ|"link\.svg":"data:/);
+  for (const [, to] of links) { assert.ok(linked.includes(`${to}: not read (a link to outside the folder)`)); rmSync(join(fresh, to)); }
 
   // ほかの Markdown はタブになり、書いた HTML はそのまま動かない
   writeFileSync(join(fresh, "screens/first/notes.md"), '# 調べたこと\n\n**太字** と <img src=x onerror="alert(1)"> と [外](https://example.com/a) と [悪](javascript:alert)\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n- 一\n  続き\n- 二\n');
@@ -178,6 +219,8 @@ try {
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
       async () => assert.ok((await shot("strike/struck #page>>>h1"))[1] < 120, "部品の中の要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
+      // 名前の無い要素は、上から数えた宛先で指せる
+      async () => assert.ok((await shot("strike/struck?undo=C :host>:nth-child(1)>:nth-child(2)"))[1] < 200, "数えた先の要素だけを撮る"),
       // 画面全体と、要素に付いた説明の宛先も、そのまま渡せる
       ...["strike/open :host", "strike/open :host::doc", "strike/open #牛乳::tap"].map((ref) => async () => { await shot(ref); }),
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),
@@ -207,6 +250,28 @@ try {
       caught(flow, '{ state: { last: "卵", done: ["卵"] } }', '{ state: { last: "卵", done: ["牛乳"] } }', /"struck" \(undo=B\): the state in flow\.js differs from the result: done is \["牛乳"\] in flow\.js but \["卵"\] in the result/),
       caught(screen, ".back {", "#page::before { content: ''; position: absolute; inset: 0; z-index: 9; } .back {", /is covered by/),
       caught(screen, "last: {}, ", "", /state "last" is not in static properties/),
+
+      // 押す所の真ん中が絵でも押せる。欄の中身だけの違いも、案の違いとして見つける
+      async () => {
+        const dir = sample();
+        edit(dir, screen, ">買った物を片付ける</button>", '><svg width="200" height="40"><rect width="200" height="40"/></svg></button>');
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
+      },
+      async () => {
+        const dir = join(work, "fields");
+        await ok(work, "create", "app", dir);
+        mkdirSync(join(dir, "screens/f"), { recursive: true });
+        writeFileSync(join(dir, "screens/f/screen.js"), 'customElements.define("screen-f", class extends LitElement { static properties = { v: {} }; render() { return html`<input .value=${this.v === "A" ? "あ" : "い"}>`; } });');
+        const nodes = (more) => `flow({ title: "f", choices: { v: { A: "a", B: "b" } }, nodes: { open: { as: "開く", state: {} }${more} } });`;
+        writeFileSync(join(dir, "screens/f/flow.js"), nodes(""));
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
+        // 画面が有るか無いかだけの違いは、選ぶ所が無いので知らせる
+        writeFileSync(join(dir, "screens/f/screen.js"), 'customElements.define("screen-f", class extends LitElement { static properties = { v: {} }; render() { return html`<p>同じ</p>`; } });');
+        writeFileSync(join(dir, "screens/f/flow.js"), nodes(', next: { from: "open", as: "次", "v=A": null }'));
+        assert.match((await run(dir, "diagnostics")).out, /choice "v" only adds or removes screens/);
+      },
+      // 外と通信しようとしたら知らせる
+      caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 
       // flow.js の書き間違いを知らせる
       caught(flow, 'as: "一覧を開く", ', "", /"open" has no heading \(as\)/),

@@ -16,7 +16,7 @@ design/
 
 Everything in `tokens/` and `components/` is loaded in name order and available to every screen, with no import or registration. Files anywhere else are not read; `diagnostics` reports the ones put in the wrong place.
 
-Nothing outside the folder is read, and the HTML it builds loads nothing from outside.
+Nothing outside the folder is read, and the HTML it builds loads nothing from outside. While you work, `serve` and the commands that open Chrome also block connections to the outside, and `diagnostics` reports the attempt.
 
 ## Words
 

@@ -239,9 +239,10 @@ export class ProtoApp extends LitElement {
     const condition = studio.conditionOf(query, id);
     const plays = !file && asks === id && rest.length > 0;
     // 図の URL に条件があれば、全体の条件にする。触る画面の URL の条件は、その画面だけのもの
-    if (!plays && !file && condition.looks) {
-      const asked = new URLSearchParams(condition.looks);
-      this.view = { ...this.view, ...Object.fromEntries([...asked].map(([axis, key]) => [axis, [key]])) };
+    const asked = new URLSearchParams(query);
+    const told = studio.axes.flatMap(({ id: axis, options }) => { const key = asked.get(axis); return key !== null && Object.hasOwn(options, key) ? [[axis, [key]]] : []; });
+    if (!plays && !file && told.length) {
+      this.view = { ...this.view, ...Object.fromEntries(told) };
       history.replaceState(null, "", `#${id}${condition.chosen && `?${condition.chosen}`}`);
     }
     const { view } = this;
@@ -304,7 +305,7 @@ export class ProtoApp extends LitElement {
     // 書いた時の条件を出す。図では、いま選んでいる物に足す
     const { live } = this.#player;
     this.view = Object.fromEntries(wanted.picked.map(({ id, key }) => [id, live ? [key] : [...studio.chosenOf(this.view, id), key]]));
-    if (live) await live.turn(studio.dressed(live.condition, wanted.looks, owner));
+    if (live) await live.turn((now) => studio.dressed(now, wanted.looks, owner));
     else { await this.route(); await this.board.drawn(); }
   }
 
@@ -315,8 +316,9 @@ export class ProtoApp extends LitElement {
     const left = this.#notebook?.left.length ?? 0;
     return html`
       <main>
-        <div id="board"></div>
-        <div id="player" hidden></div>
+        <!-- 中身の言葉は置き場ごとに違う。英語なのは枠だけなので、決めずに読み上げ側に任せる -->
+        <div id="board" lang=""></div>
+        <div id="player" lang="" hidden></div>
         ${file ? this.#sheet(file) : nothing}
       </main>
       <ui-resizable id="side" auto-save-id="proto-side">
@@ -363,7 +365,7 @@ export class ProtoApp extends LitElement {
     const next = live ? [key] : now.includes(key) ? now.filter((one) => one !== key) : [...now, key];
     if (!next.length) return this.requestUpdate();
     this.view = { ...this.view, [id]: next };
-    if (live) await live.turn(live.condition.next(id, key));
+    if (live) await live.turn((now) => now.next(id, key));
     else await this.route();
     this.requestUpdate();
   }
@@ -372,7 +374,7 @@ export class ProtoApp extends LitElement {
     const { model, pane } = this;
     const head = pane === "spec" && model ? html`<h1><button type="button" class="up" aria-label="${model.F.title}: back to features" @click=${() => { this.pane = "list"; }}>${icon("back")}<span>${model.F.title}</span></button></h1>`
       : html`<h1 class="app">${this.#face ? html`<img src=${this.#face} alt="">` : nothing}<span>${this.studio.APP.title}</span></h1>`;
-    return html`<aside id="panel" class="float" aria-label="Features and requirements" @pointerover=${whole} @pointerleave=${whole} @focusin=${whole}>
+    return html`<aside id="panel" class="float" lang="" aria-label="Features and requirements" @pointerover=${whole} @pointerleave=${whole} @focusin=${whole}>
       <header>${head}
         ${tool("panel", "Hide panel", { go: () => { this.folded = true; }, expanded: true })}
       </header>
@@ -492,7 +494,7 @@ export class ProtoApp extends LitElement {
   }
   #sheet(path: string) {
     const image = path.startsWith("images/") ? window.protoImages?.[path.slice(7)] : undefined;
-    return html`<article id="file"><header>${tool("back", "Back to flow", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
+    return html`<article id="file" lang=""><header>${tool("back", "Back to flow", { go: this.model ? homeOf(this.model) : "#", hint: "Esc" })}<h2>${path}</h2></header>
       ${isTokens(path) ? this.#tokens(path) : image ? html`<img src=${image} alt=${path}>` : html`<pre tabindex="0">${FILES[path]}</pre>`}</article>`;
   }
 }
