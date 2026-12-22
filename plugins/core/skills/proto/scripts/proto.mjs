@@ -1,0 +1,508 @@
+#!/usr/bin/env node
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: cb5d36a743c8b55ad75fd535871f10b258ae60cd45493738798871f7cf3ce82d
+// cli/main.ts
+import { appendFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import { dirname as dirname2, join as join4, resolve } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+import { parseArgs } from "node:util";
+
+// cli/bundle.ts
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join as join2 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// cli/markdown.ts
+var ITEM = /^([a-z][\w-]*):\s+(.+)$/;
+var KINDS = [
+  ["code", /^```/],
+  ["heading", /^#{1,6}\s/],
+  ["table", /^\s*\|/],
+  ["quote", /^>/],
+  ["ol", /^\d+[.)]\s/],
+  ["ul", /^[-*]\s/]
+];
+var kindOf = (line) => KINDS.find(([, test]) => test.test(line))?.[0] ?? "p";
+var escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+var inline = (text) => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+var join = (lines) => lines.map((l) => l.trim()).reduce((a, b) => a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b, "");
+var cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+var markdown = (text) => {
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  while (lines.length) {
+    const line = lines[0] ?? "";
+    if (!line.trim()) {
+      lines.shift();
+      continue;
+    }
+    const kind = kindOf(line);
+    const take = (more) => {
+      const got = lines.splice(0, 1);
+      while (lines[0] !== undefined && more(lines[0]))
+        got.push(...lines.splice(0, 1));
+      return got;
+    };
+    const same = (l) => l.trim() !== "" && kindOf(l) === kind;
+    if (kind === "code") {
+      const body = take((l) => !/^```/.test(l)).slice(1);
+      lines.shift();
+      out.push(`<pre>${escape(body.join(`
+`))}</pre>`);
+    } else if (kind === "heading") {
+      lines.shift();
+      out.push(`<h3>${inline(line.replace(/^#+\s+/, "").trim())}</h3>`);
+    } else if (kind === "table") {
+      const [head = [], ...rows] = take(same).filter((l) => !/^[\s|:-]+$/.test(l)).map(cells);
+      out.push(`<table><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`);
+    } else if (kind === "quote") {
+      out.push(`<blockquote>${inline(join(take(same).map((l) => l.replace(/^>\s?/, ""))))}</blockquote>`);
+    } else if (kind === "p") {
+      out.push(`<p>${inline(join(take(same)))}</p>`);
+    } else {
+      const mark = kind === "ol" ? /^\d+[.)]\s/ : /^[-*]\s/;
+      const items = [];
+      for (const l of take((l) => same(l) || /^\s+\S/.test(l))) {
+        if (mark.test(l))
+          items.push([l.replace(mark, "")]);
+        else
+          items.at(-1)?.push(l.replace(/^\s+([-*]|\d+[.)])\s/, "・"));
+      }
+      out.push(`<${kind}>${items.map((item) => {
+        const text = join(item);
+        const [, id = "", body = text] = text.match(ITEM) ?? [];
+        return `<li${id ? ` data-item="${id}"` : ""}>${inline(body)}</li>`;
+      }).join("")}</${kind}>`);
+    }
+  }
+  return out;
+};
+
+// cli/bundle.ts
+var SKILL = join2(dirname(fileURLToPath(import.meta.url)), "..");
+var read = (file) => existsSync(file) ? readFileSync(file, "utf8") : "";
+var TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
+var json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
+var script = (code, name) => `<script>${code.replace(/<\/script/gi, "<\\/script")}
+//# sourceURL=${name}</script>`;
+var bundle = (dir) => {
+  const problems = [];
+  const at = (file) => read(join2(dir, file));
+  const list = (path) => existsSync(join2(dir, path)) ? readdirSync(join2(dir, path), { withFileTypes: true }).filter((d) => !/^[._]/.test(d.name)).sort((a, b) => a.name < b.name ? -1 : 1) : [];
+  const files = (path, ext) => list(path).filter((d) => d.isFile() && d.name.endsWith(ext)).map((d) => `${path}/${d.name}`);
+  const images = Object.fromEntries(list("images").flatMap(({ name }) => {
+    const type = TYPES[name.split(".").at(-1)?.toLowerCase() ?? ""];
+    return type ? [[name, `data:${type};base64,${readFileSync(join2(dir, "images", name)).toString("base64")}`]] : [];
+  }));
+  const pages = list("screens").filter((d) => d.isDirectory()).map((d) => d.name);
+  const pageOf = (id) => {
+    const names = list(`screens/${id}`).map((d) => d.name).filter((name) => !["screen.js", "flow.js"].includes(name));
+    problems.push(...names.filter((name) => !name.endsWith(".md")).map((name) => `screens/${id}/${name}: 読まれません（置けるのは screen.js・flow.js・*.md。見た目は screen.js の static styles に書く）`));
+    const items = {};
+    const docs = names.filter((name) => name.endsWith(".md")).map((name) => {
+      const file = `screens/${id}/${name}`;
+      const text = at(file);
+      text.split(`
+`).forEach((line, i) => {
+        if (line.includes("TODO"))
+          problems.push(`${file}: ${i + 1}行目: TODO が残っています`);
+      });
+      const [, title = "", rest = ""] = text.match(/^\s*#\s+(.+?)[ \t]*(?:\r?\n([^]*))?$/) ?? [, "", text];
+      const body = markdown(rest);
+      for (const [, item = "", words = ""] of body.join("").matchAll(/<li data-item="([^"]+)">(.*?)<\/li>/g)) {
+        if (items[item])
+          problems.push(`${file}: 「${item}:」という項目が、screens/${id}/ に2つあります`);
+        items[item] = words.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code));
+      }
+      return { name, title: title || name.replace(/\.md$/, ""), headed: Boolean(title), body };
+    });
+    return [
+      script(`protoDocs(${json({ id, items, docs })})`, `screens/${id}/*.md`),
+      ...["flow.js", "screen.js"].map((file) => script(`{${at(`screens/${id}/${file}`)}
+}`, `screens/${id}/${file}`))
+    ];
+  };
+  const scripts = pages.flatMap(pageOf);
+  const used = [
+    "proto.js",
+    ...["tokens", "components"].flatMap((path) => files(path, ".css")),
+    ...files("components", ".js"),
+    ...pages.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))
+  ];
+  const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
+  const css = (path) => files(path, ".css").map(at).join(`
+`);
+  const viewer = (file) => read(join2(SKILL, "assets", file));
+  return viewer("index.html").replace("/* viewer.css */", () => viewer("viewer.css")).replace("<!-- scripts -->", () => [
+    script(`window.protoProblems = ${json(problems)}; window.protoCss = ${json({ tokens: css("tokens"), shared: css("components") })}; window.protoImages = ${json(images)}; window.protoFiles = ${json(sources)};`, "proto.mjs"),
+    script(viewer("viewer.js"), "viewer.js"),
+    ...["proto.js", ...files("components", ".js")].map((file) => script(at(file), file)),
+    ...scripts
+  ].join(`
+`));
+};
+
+// cli/chrome.ts
+import { spawn } from "node:child_process";
+import { accessSync, constants, existsSync as existsSync2, mkdtempSync, readdirSync as readdirSync2, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, join as join3 } from "node:path";
+import { pathToFileURL } from "node:url";
+
+// cli/fail.ts
+class Refusal extends Error {
+}
+var fail = (message) => {
+  throw new Refusal(message);
+};
+
+// cli/chrome.ts
+var usable = (path) => {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+var findChrome = () => {
+  if (process.env.CHROME_PATH)
+    return process.env.CHROME_PATH;
+  const downloaded = [join3(homedir(), "Library/Caches/ms-playwright"), join3(homedir(), ".cache/ms-playwright"), "/opt/pw-browsers"].flatMap((root) => existsSync2(root) ? readdirSync2(root).filter((d) => d.startsWith("chromium-")).sort().reverse().flatMap((d) => [
+    join3(root, d, "chrome-linux64/chrome"),
+    join3(root, d, "chrome-linux/chrome"),
+    ...["arm64", "x64"].map((cpu) => join3(root, d, `chrome-mac-${cpu}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`))
+  ]) : []);
+  return [
+    ...["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"].map((name) => `/Applications/${name}.app/Contents/MacOS/${name}`),
+    ...(process.env.PATH ?? "").split(delimiter).flatMap((dir) => ["google-chrome", "google-chrome-stable", "chromium"].map((name) => join3(dir, name))),
+    ...downloaded
+  ].find(usable) ?? fail("Chrome か Chromium が見つかりません。CHROME_PATH に実行ファイルを渡してください");
+};
+var browse = async (source, work) => {
+  const program = findChrome();
+  const profile = mkdtempSync(join3(tmpdir(), "proto-"));
+  const chrome = spawn(program, [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+    "--hide-scrollbars",
+    ...process.getuid?.() === 0 ? ["--no-sandbox"] : [],
+    "about:blank"
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  const gone = new Promise((done) => {
+    chrome.once("exit", done);
+    chrome.once("error", done);
+  });
+  let socket;
+  try {
+    writeFileSync(join3(profile, "index.html"), source);
+    const endpoint = await new Promise((done, stop) => {
+      let said = "";
+      const refuse = (why = "理由が分かりません") => {
+        try {
+          fail(`Chrome を始められません: ${why}`);
+        } catch (error) {
+          stop(error);
+        }
+      };
+      chrome.stderr.on("data", (chunk) => {
+        said += chunk;
+        const found = said.match(/DevTools listening on (ws:\S+)/)?.[1];
+        if (found)
+          done(found);
+      });
+      chrome.once("error", (error) => refuse(error.message));
+      chrome.once("exit", () => refuse(said.trim().split(`
+`).at(-1)));
+      setTimeout(() => refuse("30秒待っても返事がありません"), 30000).unref();
+    });
+    const wire = socket = new WebSocket(endpoint);
+    await new Promise((done, stop) => {
+      wire.onopen = () => done();
+      wire.onerror = () => stop(new Error("Chrome につながりません"));
+    });
+    const waiting = new Map;
+    const errors = [];
+    let count = 0;
+    wire.onmessage = ({ data }) => {
+      const { id, result, error, params } = JSON.parse(String(data));
+      if (id) {
+        if (error)
+          waiting.get(id)?.stop(new Error(error.message));
+        else
+          waiting.get(id)?.done(result);
+        waiting.delete(id);
+      } else if (params?.exceptionDetails) {
+        const { exception, text, url = "", lineNumber } = params.exceptionDetails;
+        errors.push((/\.js$/.test(url) ? `${url} ${lineNumber + 1}行目: ` : "") + ((exception?.description ?? text).split(`
+`)[0] ?? ""));
+      } else if (params?.entry?.level === "error")
+        errors.push(`${params.entry.text} ${params.entry.url ?? ""}`.trim());
+    };
+    const call = (method, params = {}, sessionId) => new Promise((done, stop) => {
+      waiting.set(count += 1, { done, stop });
+      wire.send(JSON.stringify({ id: count, method, params, sessionId }));
+    });
+    const { targetId } = await call("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await call("Target.attachToTarget", { targetId, flatten: true });
+    const send = (method, params) => call(method, params, sessionId);
+    const kit = async (name, ...args) => {
+      const { result, exceptionDetails } = await send("Runtime.evaluate", {
+        expression: `window.protoKit.then((kit) => kit.${name}(${args.map((a) => JSON.stringify(a)).join()}))`,
+        awaitPromise: true,
+        returnByValue: true
+      });
+      if (exceptionDetails)
+        fail([(exceptionDetails.exception?.description ?? exceptionDetails.text).replace(/^Error: /, "").replace(/\n\s+at [^]*$/, ""), ...errors].join(`
+`));
+      return result.value;
+    };
+    await Promise.all(["Runtime.enable", "Log.enable", "Page.enable"].map((method) => send(method)));
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Page.navigate", { url: pathToFileURL(join3(profile, "index.html")).href });
+    for (let n = 0;!(await send("Runtime.evaluate", { expression: "Boolean(window.protoKit)" })).result.value; n += 1) {
+      if (n > 200)
+        fail(["viewer.js を読めません", ...errors].join(`
+`));
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    return await work({ kit, send, errors });
+  } finally {
+    socket?.close();
+    chrome.kill();
+    await gone;
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+};
+
+// cli/templates.ts
+var PROJECT_JS = (title, [w, h]) => `// アプリの名前・画面の大きさ・条件
+window.APP = {
+  title: ${JSON.stringify(title)},
+  size: [${w}, ${h}],
+
+  // 画面ごとに切り替えられる条件。先頭がふだんの姿。選んだ名前は :host([data-theme="dark"]) のように CSS からも見える
+  conditions: {
+    theme: { light: { title: "ライト" }, dark: { title: "ダーク" } },
+  },
+};
+`;
+var TOKENS_CSS = `/* アプリの token の CSS をそのまま写す（:root は :host に直す） */
+:host { color-scheme: light; --ground: #fff; --ink: #1a1a1a; background: var(--ground); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+:host([data-theme="dark"]) { color-scheme: dark; --ground: #161616; --ink: #f2f2f2; }
+`;
+var REQUIREMENTS_MD = `# 要件
+
+TODO: 誰がどんな時に困っているか
+
+- first: TODO はい・いいえで答えられる1文
+`;
+var FLOW_JS = (title) => `flow({
+  title: ${JSON.stringify(title)},
+  nodes: {
+    open: { as: "画面を開く", state: { pressed: false } },
+    pressed: { from: "open", click: "#press", as: "「押す」を押す", state: { pressed: true } },
+  },
+});
+`;
+var SCREEN_JS = (id) => `customElements.define("screen-${id}", class extends LitElement {
+  static properties = { pressed: {} };
+
+  render() {
+    return html\`
+      <main>
+        <button id="press" data-meets="first" @click=\${() => { this.pressed = true; }}>\${this.pressed ? "押した" : "押す"}</button>
+      </main>\`;
+  }
+
+  static styles = css\`
+    main { padding: 24px; }
+  \`;
+});
+`;
+
+// cli/main.ts
+var HELP = `使い方: proto.mjs <command> [options]
+
+  man [topic]         書き方を引く。topic 無しで全体の作りと topic の一覧
+
+  init [dir]          置き場を作る（既定 design）
+                        --title <アプリの名前>  --size <幅x高さ>（既定 390x780）
+  add <id>            機能を screens/<id>/ に足す（1フォルダ = 1ページ）
+                        --title <機能の名前>
+
+  tree [id]           文書の項目と、画面の ref を出す
+                        --json
+  diagnostics         flow に書いた操作を条件を替えながら行い、書いた state になるかなどを見る。問題があれば exit 1
+  render <ref>        PNG を撮る
+                        -o, --output <file>  --context <条件か案>=<値>（何度でも）  --scale <倍率>（既定 1）
+  build               1つの HTML にする
+                        -o, --output <file>（既定 .build/index.html）
+  brief <id>          決まった案だけの、作るのと確かめるのに要ることを1つの文にする
+
+  ref は、流れの図なら strike、画面なら strike/struck、別の案の画面なら strike/struck?undo=B。
+  要素だけなら後ろに selector を足す: 'strike/struck #restore'（コメントの宛先と同じ形）
+
+  init 以外は、今いる dir か、その下の design を置き場として使う。ほかなら --dir <dir>。
+  Chrome が見つからない時は CHROME_PATH に実行ファイルを渡す。`;
+var { values: opt, positionals: [command, target] } = (() => {
+  try {
+    return parseArgs({ allowPositionals: true, options: {
+      dir: { type: "string" },
+      title: { type: "string" },
+      size: { type: "string", default: "390x780" },
+      output: { type: "string", short: "o" },
+      context: { type: "string", multiple: true, default: [] },
+      scale: { type: "string", default: "1" },
+      json: { type: "boolean" },
+      help: { type: "boolean", short: "h" }
+    } });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(2);
+  }
+})();
+var place = () => [opt.dir ?? ".", ...opt.dir ? [] : ["design"]].map((d) => resolve(d)).find((d) => existsSync3(join4(d, "proto.js"))) ?? fail(`${resolve(opt.dir ?? ".")} にプロトタイプの置き場（proto.js）がありません。先に init を実行してください`);
+var save = (file, body) => {
+  mkdirSync(dirname2(file), { recursive: true });
+  writeFileSync2(file, body);
+  console.log(file);
+};
+var man = () => {
+  const pages = join4(SKILL, "man");
+  const topics = readdirSync3(pages).map((file) => file.replace(/\.md$/, "")).sort();
+  const topic = target ?? "index";
+  if (!topics.includes(topic))
+    fail(`man ${topic} はありません。あるのは ${topics.filter((t) => t !== "index").join("・")}`);
+  console.log(readFileSync2(join4(pages, `${topic}.md`), "utf8").trim());
+};
+var init = () => {
+  const dir = resolve(target ?? opt.dir ?? "design");
+  const [, w, h] = opt.size.match(/^(\d+)x(\d+)$/) ?? fail("--size は 390x780 のように書いてください");
+  if (existsSync3(join4(dir, "proto.js")))
+    fail(`${dir} はもうプロトタイプの置き場です`);
+  mkdirSync(join4(dir, "tokens"), { recursive: true });
+  writeFileSync2(join4(dir, "proto.js"), PROJECT_JS(opt.title ?? "プロトタイプ", [Number(w), Number(h)]));
+  if (!existsSync3(join4(dir, "tokens/colors.css")))
+    writeFileSync2(join4(dir, "tokens/colors.css"), TOKENS_CSS);
+  if (!read(join4(dir, ".gitignore")).split(`
+`).includes(".build/"))
+    appendFileSync(join4(dir, ".gitignore"), `.build/
+`);
+  console.log(`作りました: ${dir}
+次は: add <id> --title "<機能の名前>"`);
+};
+var add = () => {
+  const id = target ?? "";
+  if (!/^[a-z][a-z0-9-]*$/.test(id))
+    fail("id は小文字の英数字とハイフンで書いてください");
+  const dir = join4(place(), "screens", id);
+  if (existsSync3(dir))
+    fail(`${dir} はもうあります`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync2(join4(dir, "requirements.md"), REQUIREMENTS_MD);
+  writeFileSync2(join4(dir, "flow.js"), FLOW_JS(opt.title ?? id));
+  writeFileSync2(join4(dir, "screen.js"), SCREEN_JS(id));
+  console.log(`足しました: ${dir}`);
+};
+var build = () => save(resolve(opt.output ?? join4(place(), ".build/index.html")), bundle(place()));
+var tree = () => browse(bundle(place()), async ({ kit }) => {
+  const { features, ...app } = await kit("tree");
+  const shown = target ? features.filter((p) => p.id === target) : features;
+  if (target && !shown.length)
+    fail(`screens/${target} はありません`);
+  if (opt.json)
+    return console.log(JSON.stringify({ ...app, features: shown }, null, 2));
+  console.log(`${app.title}
+条件: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "なし"}`);
+  for (const p of shown) {
+    console.log(`
+${p.id}  ${p.title}`);
+    for (const [id, text] of Object.entries(p.items))
+      console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "要素が無い"}`);
+    for (const [id, options] of Object.entries(p.choices))
+      console.log(`  案 ${id}: ${Object.entries(options).map((one) => one.join(" ")).join("・")}${p.agreed[id] ? `（${p.agreed[id]} に決定）` : ""}`);
+    for (const screen of p.screens)
+      console.log(`  ${screen.ref}  ${screen.as}${screen.from ? `（${screen.from} から）` : ""}`);
+  }
+});
+var brief = () => browse(bundle(place()), async ({ kit }) => {
+  if (!target)
+    return fail("id がありません。tree で一覧を見てください");
+  const { title, choices, items, rules, flow } = await kit("brief", target);
+  const at = join4(place(), "screens", target);
+  const docs = readdirSync3(at).filter((file) => file.endsWith(".md")).sort().map((file) => read(join4(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join(`
+`).replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, `
+
+`).trim());
+  const part = (heading, lines) => lines.length ? `## ${heading}
+
+${lines.map((line) => `- ${line}`).join(`
+`)}` : "";
+  console.log([
+    `# ${title}`,
+    `守るのは「要件」と「決まり」。「流れ」は、その通りに動く例で、品名や数は見本。ここに無い動き・余白・色は仮なので、製品の今の作りに合わせる。ここに無い場合分けに当たったら、何を決めたかを書き残す。
+姿を見るには: node ${fileURLToPath2(import.meta.url)} render ${target}/<画面> --dir ${place()} -o <file>.png`,
+    part("決まった案", choices),
+    part("要件と、確かめる手順", items),
+    part("決まり", rules),
+    `## 流れ
+
+[ ] は押せる物。+ と - は、前の画面から増えた物と消えた物。
+
+${flow.join(`
+`)}`,
+    ...docs.length ? [`## 背景
+
+案を決める前に書いた文書。理由と使う場面を知るために読む。`, ...docs] : []
+  ].filter(Boolean).join(`
+
+`));
+});
+var diagnostics = () => browse(bundle(place()), async ({ kit, errors }) => {
+  const found = new Set([...await kit("check"), ...errors]);
+  for (const problem of found)
+    console.log(problem);
+  if (found.size)
+    process.exitCode = 1;
+  else
+    console.log("問題はありません");
+});
+var render = () => browse(bundle(place()), async ({ kit, send }) => {
+  if (!target)
+    return fail("撮る ref がありません。tree で一覧を見てください");
+  const { features, ...app } = await kit("tree");
+  const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
+  const conditions = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
+  for (const pair of opt.context) {
+    const [axis = "", name = ""] = pair.split("=");
+    if (!conditions[axis]?.includes(name))
+      fail(`--context ${pair} はありません。使えるのは ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
+  }
+  const scale = Number(opt.scale);
+  if (!(scale > 0 && scale <= 4))
+    fail("--scale は 4 までの数で書いてください");
+  const box = await kit("show", target, opt.context.join("&"));
+  await send("Emulation.setDeviceMetricsOverride", { width: Math.ceil(box.x + box.width), height: Math.ceil(box.y + box.height), deviceScaleFactor: 1, mobile: false });
+  await kit("settled");
+  const { data } = await send("Page.captureScreenshot", { clip: { ...box, scale }, captureBeyondViewport: true });
+  save(resolve(opt.output ?? join4(tmpdir2(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
+});
+var commands = { man, init, add, tree, brief, diagnostics, render, build };
+var run = command === undefined ? undefined : commands[command];
+if (opt.help || !command)
+  console.log(HELP);
+else if (!run) {
+  console.error(`「${command}」という command はありません
+
+${HELP}`);
+  process.exitCode = 2;
+} else
+  try {
+    await run();
+  } catch (error) {
+    console.error(error instanceof Refusal ? error.message : error);
+    process.exitCode = 1;
+  }
