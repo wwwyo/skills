@@ -24,6 +24,7 @@ Elyx（デザインツール）の代わりになる道具として、proto を�
 
 ## 守る機能
 
+- 置き場は home repo の直下の `design/`。アプリごとに分けず、`tokens/`・`components/` は全部のアプリで同じ物を使う。機能は `design/screens/<id>/` に置き、Issue を close したら消す
 - 1フォルダ = 1機能 = 1ページ。`screens/<id>/` に `*.md`（名前も中身も自由、ファイル名の順にタブ）、`flow.js`、`screen.js`。共有は `tokens/`・`components/`・`images/`、設定は `proto.js`
 - 画面は Lit の要素1つ。見た目も同じファイルに書く。state はプロパティとして渡す（最初から操作をやり直さない）
 - `flow.js`: 画面ごとの state と、前の画面からの操作（click / type / wait）。案は `choices`、決まった案は `agreed`、案の中は配列で何枚でも
