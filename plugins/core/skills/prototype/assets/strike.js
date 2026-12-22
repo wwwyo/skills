@@ -59,8 +59,13 @@ prototype("strike", {
       start: { items: [item("牛乳"), item("卵"), item("食パン"), item("玉ねぎ")], last: "", toast: false, asking: false },
       meets: ["left"],
       steps: [
-        { do: "toggle", arg: "卵", as: "「卵」を押す", id: "struck", meets: ["tap"] },
-        // 案で手順が違う所は、choice と案ごとの手順を書く
+        // 案で手順や満たす要件が違う所は、choice と案ごとの手順を書く。C は2回押すので tap を満たさない
+        {
+          choice: "undo", id: "struck",
+          A: { do: "toggle", arg: "卵", as: "「卵」を押す", meets: ["tap"] },
+          B: { do: "toggle", arg: "卵", as: "「卵」を押す", meets: ["tap"] },
+          C: { do: "toggle", arg: "卵", as: "「卵」を押す" },
+        },
         {
           choice: "undo",
           A: { do: "undo", as: "「元に戻す」を押す", meets: ["back"] },
