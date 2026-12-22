@@ -72,11 +72,21 @@ kbd { margin-left: 8px; font: inherit; opacity: .6; }
 .body:not(.prose) { padding-inline: 8px; }
 .list { display: grid; gap: 1px; }
 .list .row { display: flex; align-items: center; border-radius: 9px; }
-.list a { flex: 1; min-width: 0; padding: 8px; border-radius: inherit; font-size: 14px; line-height: 1.45; }
+.list a { flex: 1; min-width: 0; padding: 8px 8px 8px 0; border-radius: inherit; font-size: 14px; line-height: 1.45; }
 .list .tool { margin-right: 2px; color: var(--proto-quiet); }
 @media (hover: hover) { .list .row:hover { background: var(--proto-hover); } .list .tool:hover { color: var(--proto-ink); } }
-.list ul { display: grid; margin: 0 0 8px; padding: 0; list-style: none; }
-.list li button { width: 100%; padding: 6px 8px 6px 24px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
+.mark { display: grid; flex: none; align-self: stretch; place-items: center; padding: 0 8px; border-radius: 9px; color: var(--proto-quiet); }
+.mark .icon { grid-area: 1 / 1; transition: opacity .14s, transform .2s var(--proto-spring); }
+.mark .icon + .icon { opacity: 0; }
+.mark[aria-expanded="true"] .icon + .icon { transform: rotate(90deg); }
+/* 指すと、畳むための矢印に替わる。指せない画面では、いつも矢印を出す */
+.mark:focus-visible .icon:first-child { opacity: 0; }
+.mark:focus-visible .icon + .icon { opacity: 1; }
+@media (hover: hover) { .row:hover button.mark .icon:first-child { opacity: 0; } .row:hover button.mark .icon + .icon { opacity: 1; } .mark:hover { color: var(--proto-ink); } }
+@media (hover: none) { button.mark .icon:first-child { opacity: 0; } button.mark .icon + .icon { opacity: 1; } }
+.list ul { position: relative; display: grid; margin: 2px 0 8px; padding: 0 0 0 24px; list-style: none; }
+.list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--proto-line); }
+.list li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 9px; color: var(--proto-quiet); font-size: 13px; line-height: 1.45; text-align: start; }
 @media (hover: hover) { .list li button:hover { background: var(--proto-hover); color: var(--proto-ink); } }
 .list .here { background: var(--proto-fill); font-weight: 600; }
 

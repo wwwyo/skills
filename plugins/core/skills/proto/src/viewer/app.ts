@@ -12,9 +12,9 @@ import { icon, tool } from "./ui.ts";
 
 const narrow = () => innerWidth <= 760;
 const FILES = window.protoFiles ?? {};
-// 要件を開いていたか。serve がファイルの変更で開き直しても、読んでいた所に戻す
-const PANE = `proto-pane:${location.pathname}`;
-const opened = () => { try { return sessionStorage.getItem(PANE) === "spec"; } catch { return false; } };
+// パネルの開き方。serve がファイルの変更で開き直しても、見ていた形に戻す
+const KEPT = `proto-panel:${location.pathname}`;
+const kept = (): { pane?: unknown; shut?: unknown } => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
 interface Branch { name: string; path: string; children?: Branch[] }
 const branchOf = (paths: string[], at = ""): Branch[] => {
   const names = [...new Set(paths.map((path) => path.slice(at.length).split("/")[0] ?? ""))];
@@ -44,9 +44,11 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
+  /** 一覧で use case を畳んだ機能 */
+  declare shut: string[];
   /** 右のファイルを開いているか */
   declare filing: boolean;
   declare tab: string;
@@ -69,7 +71,8 @@ export class ProtoApp extends LitElement {
   constructor(studio: Studio) {
     super();
     this.studio = studio;
-    Object.assign(this, { pane: opened() ? "spec" : "list", filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
+    const { pane, shut } = kept();
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -122,7 +125,7 @@ export class ProtoApp extends LitElement {
     if (this.board) this.board.host.inert = this.playing || Boolean(this.file);
     document.body.classList.toggle("filing", this.filing);
     if (changed.has("folded") || changed.has("filing")) this.#player?.layout();
-    if (changed.has("pane")) try { sessionStorage.setItem(PANE, this.pane); } catch { /* 残せないブラウザでは、一覧から始まる */ }
+    if (changed.has("pane") || changed.has("shut")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
   }
 
@@ -254,7 +257,11 @@ export class ProtoApp extends LitElement {
     // 行は図を替えるだけにし、パネルの中身は、隣のボタンを押した時だけ要件に替える
     return html`<nav class="list" aria-label="Features">${[...this.studio.models.values()].map(({ id, F, flows }) => {
       const here = id === this.model?.id;
-      return html`<div class="row ${here ? "here" : ""}"><a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
+      const cases = flows.some((f) => f.title);
+      const shut = this.shut.includes(id);
+      return html`<div class="row ${here ? "here" : ""}">${cases
+        ? html`<button type="button" class="mark" aria-label="Use cases: ${F.title}" aria-expanded=${shut ? "false" : "true"} @click=${() => { this.shut = shut ? this.shut.filter((one) => one !== id) : [...this.shut, id]; }}>${icon("feature")}${icon("next")}</button>`
+        : html`<span class="mark">${icon("feature")}</span>`}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         // いま図に出ている機能なら、図はそのままにする
         if (here && !this.file && !this.playing) e.preventDefault();
@@ -262,8 +269,8 @@ export class ProtoApp extends LitElement {
       }}>${F.title}</a>${F.docs.length ? tool("page", `Requirements: ${F.title}`, { go: () => {
         this.pane = "spec";
         if (!here) location.hash = id;
-      }, side: "right" }) : nothing}</div>${flows.some((f) => f.title) ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
-        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${title}</button></li>` : nothing)}</ul>` : nothing}`;
+      }, side: "right" }) : nothing}</div>${cases && !shut ? html`<ul aria-label=${F.title ?? id}>${flows.map(({ title }, nth) => title
+        ? html`<li><button type="button" @click=${() => this.#scene(id, nth)}>${icon("flow")}<span>${title}</span></button></li>` : nothing)}</ul>` : nothing}`;
     })}</nav>`;
   }
   /** その機能の図の、nth 番目の場面へ動かす */
@@ -292,7 +299,7 @@ export class ProtoApp extends LitElement {
     const { model } = this;
     const current = this.file || (model ? `screens/${model.id}/` : "");
     const row = ({ name, path, children }: Branch): unknown => html`<ui-tree-item value=${path}>
-      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "flow" : isTokens(path) ? "swatch" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
+      <ui-tree-item-label>${children ? html`<ui-tree-item-indicator>${icon("next")}</ui-tree-item-indicator>` : html`<i></i>`}${icon(children ? (/^screens\/[^/]+\/$/.test(path) ? "feature" : isTokens(path) ? "swatch" : "folder") : "page")}<span>${name}</span></ui-tree-item-label>
       ${children ? html`<ui-tree-group>${children.map(row)}</ui-tree-group>` : nothing}
     </ui-tree-item>`;
     return html`<ui-tree aria-label="Files" mode="none" expand-on-press="false" .current=${current} default-expanded=${folders(tree).join(",")} @action=${(e: CustomEvent<{ value: string }>) => this.#pick(e.detail.value)}>${tree.map(row)}</ui-tree>`;
