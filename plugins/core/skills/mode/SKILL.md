@@ -1,6 +1,6 @@
 ---
 name: mode
-description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when implementing a feature, designing or polishing UI, adding motion, making a web app feel native on a phone, building a 3D scene, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, or video, or when asked to work in this style or run /mode.
+description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when deciding what to build and agreeing on its requirements, implementing a feature, designing or polishing UI, adding motion, making a web app feel native on a phone, building a 3D scene, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, or video, or when asked to work in this style or run /mode.
 icon: crown
 color: yellow
 ---
@@ -28,7 +28,7 @@ The remaining triggers live only here:
 - A number you measured → **benchmark-checklist**.
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
-- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, screen options, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
+- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, screen options, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed. Requirements settled under the **Requirements** playbook skip this: the owner is the reviewer.
 
 ## Principles
 
@@ -100,6 +100,7 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
+- Define: Requirements.
 - Build: Feature, 3D.
 - Refine: Polish, Motion, Refactoring, Perf issue.
 - Fix: Bug fix, Investigation, Runtime forensics, Trace forensics.

@@ -83,3 +83,11 @@ UI は全体を通して mode の design と Apple のデザインを意識し�
 - claude.ai と Mac アプリで見本を開き、下のコメントのボタンから要素を選んで書けるか。Claude に送ると宛先つきで届くか
 - タッチパッドの拡大縮小（claude.ai のブラウザと Mac アプリの両方）
 - 手元の Chrome で render と diagnostics が動くか
+
+## 使ってみて見つかった、今の版の足りない所
+
+要件定義の playbook から別の agent に1回使わせた（12/22）。作り直す時に直す。
+
+- `diagnostics` が、定義の無い要素（`<day-thread>` のような部品の書き忘れ）を知らせず「問題はありません」になった
+- 暗い画面で `:host` の背景が効かず、文字が読めないままでも通った
+- `init` が `components/` を作らない
