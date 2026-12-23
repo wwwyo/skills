@@ -10,7 +10,7 @@
 4. Run the app with every PR of the change in it, drive it by that map, and judge each expectation `PASS` or `FAIL` with evidence. What you could not check is a `FAIL`. Correct how the map drives the app when it is wrong, never what it expects.
 5. Post the verdicts on the PR with the head SHA. They cover that diff: when its `git patch-id` changes by more than a `low` change, start over.
 6. On a `FAIL`, stop. Do not fix the code. When the requirements leave that behavior undecided, or the same requirement failed before, ask the owner.
-7. When everything passes, land the feature map with the change. When the change adds or redefines a core concept of the [domain model](../../domain-modeling/SKILL.md), update the Glossary in the home repo's AGENTS.md with it. When the blast radius is `high`, ask the owner before you merge.
+7. When everything passes, land the feature map with the change, and delete the feature's prototype in the same PR. When the change adds or redefines a core concept of the [domain model](../../domain-modeling/SKILL.md), update the Glossary in the home repo's AGENTS.md with it. When the blast radius is `high`, ask the owner before you merge.
 8. Merge from the bottom PR up, each once it is reviewed, its checks are green, and its review threads are resolved. A rebase or a repair needs no new review. Confirm it reached trunk, then rebase the next PR onto trunk and point it there. When that conflicts, repair it as in step 1. After the last one, close the [Issue](../../issue/SKILL.md).
 
 **Reply:** only what the owner has to decide, with what changes for the user.
