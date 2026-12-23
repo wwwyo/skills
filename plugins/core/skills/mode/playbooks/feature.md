@@ -2,7 +2,7 @@
 
 **You own the design and the implementation. Plan, build, review, verify.**
 
-1. Read the requirements, then trace the affected subsystem.
+1. Understand the requirements: who needs this, why, and what they can do once it ships. Use the prototype yourself when there is one. Then trace the affected subsystem.
 2. `architect` for the shape. When the shape includes a domain model or an agent-facing CLI, read [domain-modeling](../../domain-modeling/SKILL.md) or [agent-friendly-cli](../../agent-friendly-cli/SKILL.md) first.
 3. Implement it yourself, in surgical edits. Before writing logic, choose the data shape and its organizing structure per **principle-model-the-domain**: a state machine over scattered booleans, a table/registry over branching, a typed model over repeated shape assumptions. For upstream-derived files, re-ground against the source. Port shared-primitive improvements to all consumers and verify each. For UI, follow [Motion](motion.md). Commit liberally.
 4. Verify every requirement on the matching surface. "Inconclusive" or wrong-surface is not a pass. Flag it. Pick tests in the order E2E, API, unit, at the entry point users touch, and run only the E2E the change affects. Run a database migration on a throwaway database, never on a production or shared one. For UI, run **break-ui** and compare desktop and mobile screenshots with the agreed screens.
