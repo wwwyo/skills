@@ -18,42 +18,6 @@ const read = (n: globalThis.Node): string => {
 };
 export const lookOf = (screen: Screen) => [...screen.shadowRoot.childNodes].map(read).join("");
 
-/** 見える言葉と押せる物を、上から1行ずつにする。brief が、前の画面との差を出すのに使う */
-export const linesOf = (screen: Screen) => {
-  const out: string[] = [];
-  let line = "";
-  const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
-  const close = () => { const text = tidy(line); if (text) out.push(text); line = ""; };
-  const inside = (n: HTMLElement): globalThis.Node[] => (n instanceof HTMLSlotElement ? n.assignedNodes() : [...(n.shadowRoot ?? n).childNodes]);
-  const words = (n: globalThis.Node): string => (isText(n) ? n.data : isElement(n) && seen(n) ? inside(n).map(words).join(" ") : "");
-  const walk = (n: globalThis.Node, id: string) => {
-    if (isText(n)) { line += n.data; return; }
-    if (!isElement(n)) return;
-    const slot = n.localName === "slot";
-    if (!slot && !seen(n)) return;
-    if (n.localName === "br") return close();
-    const own = n.id || id;
-    if (n.matches(PRESSABLE)) {
-      close();
-      const field = n as HTMLInputElement;
-      const told = ["pressed", "checked", "expanded", "disabled"].filter((name) => n.getAttribute(`aria-${name}`) === "true" || Reflect.get(n, name) === true);
-      out.push([`[${tidy(words(n)) || field.value || n.getAttribute("aria-label") || ""}]`, own && `#${own}`, !field.value && field.placeholder && `e.g. ${field.placeholder}`, ...told].filter(Boolean).join(" "));
-      return;
-    }
-    const first = out.length;
-    const alone = !/^(inline|contents)/.test(getComputedStyle(n).display);
-    if (alone) close();
-    for (const child of inside(n)) walk(child, n.shadowRoot || slot ? own : "");
-    if (alone) close();
-    // 決まりを書いた要素は、どの行のことかが分かるように名前を添える
-    const said = out[first];
-    if (n.dataset.doc && n.id && said && !said.includes(`#${n.id}`)) out[first] = `${said} #${n.id}`;
-  };
-  for (const child of screen.shadowRoot.childNodes) walk(child, "");
-  close();
-  return out;
-};
-
 const INTO = ">>>";
 /** 要素に付いた説明の名前は「要素の名前::doc」か「要素の名前::<項目>」 */
 const ABOUT = /::[\w-]+$/;
