@@ -13,14 +13,13 @@ from datetime import datetime, timedelta, timezone
 
 OWNER = "wwwyo"
 REVIEWER = "mu-wwwy"
-# They fix their own PRs from the threads on GitHub, so mu neither pushes to their branches nor tells the owner.
+# They pick up their own PRs from the threads on GitHub, so the owner is not told.
 TEAM_AGENTS = {"wwwyo-muse", REVIEWER}
 # The worker posts as whichever account gh holds on the PC.
 WORKER_ACCOUNTS = {OWNER, REVIEWER}
 # mu's GitHub trigger reviews most pushes. The patrol only picks up what the trigger missed.
 REVIEW_AFTER = timedelta(minutes=15)
 STALLED_AFTER = timedelta(hours=1)
-MAX_REPAIRS = 3
 
 QUERY = """query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){
  pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:ASC}){nodes{
@@ -64,29 +63,24 @@ def decide(pr, now):
     reviewed_at = max((t for _, t in reviews), default=datetime.min.replace(tzinfo=timezone.utc))
     verdicts = [value for value, _ in markers(pr, "shipping-head", WORKER_ACCOUNTS) if value.startswith(head)]
 
+    if not reviewed or any(answered(t, reviewed_at) for t in open_threads):
+        return ("review", []) if quiet >= REVIEW_AFTER else (None, [])
+
     waits = []
-    if pr["mergeable"] == "CONFLICTING":
-        waits.append("conflict")
-    if checks in ("FAILURE", "ERROR"):
-        waits.append("failed checks")
-    if not waits and (not reviewed or any(answered(t, reviewed_at) for t in open_threads)):
-        ready = checks in (None, "SUCCESS") and quiet >= REVIEW_AFTER
-        return ("review", []) if ready else (None, [])
     if open_threads or threads["totalCount"] > len(threads["nodes"]):
         waits.append("open threads")
+    # Shipping repairs a failed check only on a bot's PR, and a conflict on any PR.
+    if checks in ("FAILURE", "ERROR") and not is_bot:
+        waits.append("failed checks")
     if verdicts and verdicts[-1].endswith("FAIL"):
         waits.append("Shipping FAIL")
 
     if not waits:
-        return ("ship", []) if checks in (None, "SUCCESS") and not verdicts else (None, [])
-    if quiet < STALLED_AFTER or author.get("login") in TEAM_AGENTS:
-        return None, []
-    repairs = [value for value, _ in markers(pr, "repair-head", WORKER_ACCOUNTS)]
-    repairable = {"conflict", "failed checks"} if is_bot else {"conflict"}
-    if set(waits) <= repairable and head not in repairs and len(repairs) < MAX_REPAIRS:
-        return "ship", waits
+        return ("ship", []) if checks not in ("PENDING", "EXPECTED") and not verdicts else (None, [])
     told = any(value == head for value, _ in markers(pr, "stalled-head", WORKER_ACCOUNTS))
-    return (None, []) if told else ("notify", waits)
+    if quiet < STALLED_AFTER or told or author.get("login") in TEAM_AGENTS:
+        return None, []
+    return "notify", waits
 
 
 def open_prs(name):

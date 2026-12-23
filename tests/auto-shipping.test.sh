@@ -48,8 +48,11 @@ CONFLICT = {"mergeable": "CONFLICTING"}
 cases = {
     "reviewed and green": (pr(posts=[REVIEWED], moved=0, threads=[thread(("mu-wwwy", 200), resolved=True)]), "ship"),
     "no checks": (pr("dependabot", checks=None, posts=[REVIEWED]), "ship"),
+    "conflict": (pr(posts=[REVIEWED], **CONFLICT), "ship"),
+    "Dependabot failed checks": (pr("dependabot", checks="FAILURE", posts=[REVIEWED]), "ship"),
     "verdict on an older head": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {OLD} FAIL")]), "ship"),
     "verdict by a stranger": (pr(posts=[REVIEWED, post("stranger", f"shipping-head: {SHA} PASS")]), "ship"),
+    "team agent, reviewed": (pr("wwwyo-muse", posts=[REVIEWED]), "ship"),
     "passed, waits for the owner": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} PASS")]), None),
     "checks running": (pr(checks="PENDING", posts=[REVIEWED]), None),
     "draft": (pr(isDraft=True, posts=[REVIEWED]), None),
@@ -57,28 +60,21 @@ cases = {
     "mergeable unknown": (pr(mergeable="UNKNOWN", posts=[REVIEWED]), None),
 
     "not reviewed": (pr(), "review"),
+    "not reviewed, failed checks": (pr(checks="FAILURE"), "review"),
     "just opened": (pr(moved=5), None),
     "older head reviewed": (pr(posts=[post("mu-wwwy", f"reviewed-head: {OLD}")]), "review"),
     "reviewed by a stranger": (pr(posts=[post("stranger", f"reviewed-head: {SHA}")]), "review"),
     "thread answered since the review": (pr(posts=[REVIEWED], threads=[thread(("coderabbitai", 200), ("wwwyo", 60), ("coderabbitai", 59))]), "review"),
 
-    "Dependabot conflict": (pr("dependabot", **CONFLICT), "repair"),
-    "Dependabot failed checks": (pr("dependabot", checks="FAILURE"), "repair"),
-    "Dependabot open thread": (pr("dependabot", posts=[REVIEWED], threads=[OPEN]), "notify"),
-    "Dependabot Shipping FAIL": (pr("dependabot", posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "notify"),
-    "Dependabot just moved": (pr("dependabot", moved=30, checks="FAILURE"), None),
-    "owner's conflict": (pr(posts=[REVIEWED], **CONFLICT), "repair"),
-    "repair did not fix it": (pr("dependabot", checks="FAILURE", posts=[post("mu-wwwy", f"repair-head: {SHA}")]), "notify"),
-    "repaired three times": (pr("dependabot", checks="FAILURE", posts=[post("mu-wwwy", f"repair-head: {OLD}")] * 3), "notify"),
-
-    "owner's failed checks": (pr(checks="FAILURE", posts=[REVIEWED]), "notify"),
-    "owner's failed checks, moving": (pr(moved=30, checks="FAILURE", posts=[REVIEWED]), None),
-    "owner's conflict and failed checks": (pr(checks="ERROR", **CONFLICT), "notify"),
+    "failed checks": (pr(checks="FAILURE", posts=[REVIEWED]), "notify"),
+    "failed checks, moving": (pr(moved=30, checks="FAILURE", posts=[REVIEWED]), None),
+    "conflict and failed checks": (pr(checks="ERROR", posts=[REVIEWED], **CONFLICT), "notify"),
     "open thread": (pr(posts=[REVIEWED], threads=[OPEN]), "notify"),
-    "Shipping FAIL": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "notify"),
+    "Dependabot open thread": (pr("dependabot", posts=[REVIEWED], threads=[OPEN]), "notify"),
     "more threads than one page": (pr(posts=[REVIEWED], reviewThreads={"totalCount": 101, "nodes": [thread(resolved=True)] * 100}), "notify"),
-    "owner already told": (pr(checks="FAILURE", posts=[post("mu-wwwy", f"stalled-head: {SHA}")]), None),
-    "team agent": (pr("wwwyo-muse", checks="FAILURE", **CONFLICT), None),
+    "Shipping FAIL": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "notify"),
+    "owner already told": (pr(checks="FAILURE", posts=[REVIEWED, post("mu-wwwy", f"stalled-head: {SHA}")]), None),
+    "team agent, stalled": (pr("wwwyo-muse", checks="FAILURE", posts=[REVIEWED]), None),
 }
 names = list(cases)
 with open(os.environ["FIXTURE"], "w") as f:
@@ -92,7 +88,7 @@ def run(*repos):
 
 
 code, out = run("wwwyo/skills")
-got = {names[p["number"]]: "repair" if p["action"] == "ship" and p["waits_on"] else p["action"] for p in out}
+got = {names[p["number"]]: p["action"] for p in out}
 wrong = {n: (got.get(n), want) for n, (_, want) in cases.items() if got.get(n) != want}
 assert code == 0 and not wrong, f"(got, want): {wrong}"
 assert run("wwwyo/empty") == (1, [])
