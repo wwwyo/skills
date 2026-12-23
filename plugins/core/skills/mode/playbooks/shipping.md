@@ -10,8 +10,6 @@
 4. Post the verdicts on the PR with the head SHA. They cover that diff: when its `git patch-id` changes by more than a `low` change, start over.
 5. On a `FAIL`, stop. Do not fix the code. When the requirements leave that behavior undecided, or the same requirement failed before, ask the owner.
 6. When everything passes, land the feature map with the change. When the change adds or redefines a core concept of the [domain model](../../domain-modeling/SKILL.md), update the Glossary in the home repo's AGENTS.md with it. When the blast radius is `high`, ask the owner before you merge.
-7. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then rebase the next PR onto trunk and point it there. After the last one, close the [Issue](../../issue/SKILL.md).
+7. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then rebase the next PR onto trunk and point it there. When a PR conflicts with trunk, resolve it and merge; when you cannot keep what both sides meant, ask the owner. After the last one, close the [Issue](../../issue/SKILL.md).
 
-Whenever you ask the owner, say what changes for the user and what they have to decide.
-
-**Reply:** the blast radius, the verdict and evidence for each expectation, what the owner has to decide, what merged, and what changed in the feature map.
+**Reply:** only what the owner has to decide, with what changes for the user.

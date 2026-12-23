@@ -8,9 +8,9 @@
   },
   "repository": "https://github.com/wwwyo/skills",
   "skills": [
+    "./skills/auto-shipping",
     "./skills/delegate",
     "./skills/ingest-to-markdown",
-    "./skills/pr-auto-merge",
     "./skills/pr-review",
     "./skills/secret-env",
     "./skills/skillctrl"
