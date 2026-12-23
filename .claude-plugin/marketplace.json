@@ -28,7 +28,6 @@
         "./skills/correct",
         "./skills/create-formal-verification-skill",
         "./skills/create-verification-skill",
-        "./skills/database-design",
         "./skills/design-system",
         "./skills/document",
         "./skills/domain-modeling",
