@@ -10,7 +10,6 @@
   "skills": [
     "./skills/delegate",
     "./skills/ingest-to-markdown",
-    "./skills/pr-review",
     "./skills/secret-env",
     "./skills/skillctrl"
   ]

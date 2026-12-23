@@ -13,13 +13,13 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - PR は ready で開く
 - watch-pr の bootstrap は原本どおり frozen な bun.lock を使う。dev 依存は `latest` ではなく lock が解決した版を exact で書く（repo の exact ピンの規約）
 - playbook から watcher を指す path は `../scripts/watch-pr/watch-pr` と playbook からの相対で書く
-- wwwyo 独自の Review playbook（`playbooks/review.md`）を持つ。PR を head の内容で判定する側の手順で、受けたレビューを捌く review-triage とは逆向き。観点は Principles の leaf と blast-radius に結び付け、wwwyo の must（平文の秘密・`*.local.*` の commit・依存の範囲指定）を持つ。投稿の仕方と approve の条件は呼び出し側（Orca の Auto Approve bot の pr-review など）に残す。Non-negotiables と playbook 一覧、description に Review を足す
+- wwwyo 独自の Review playbook（`playbooks/review.md`）を持つ。PR を head の内容で判定する側の手順で、受けたレビューを捌く review-triage とは逆向き。観点は Principles の leaf と blast-radius に結び付け、wwwyo の must（平文の秘密・`*.local.*` の commit・依存の範囲指定）を持つ。投稿の仕方と approve の条件は呼び出し側（dotfiles の auto-review）に残す。Non-negotiables と playbook 一覧、description に Review を足す
 - Review playbook で書くレビューは、Non-negotiables の「返答で原則を名指しする」の例外にする（指摘は結果の重さで書く）
 - mode と playbook が指す skill は、全部相対 path のリンクにする。原本は太字の名前で指すが、command only の skill は名前だけでは開けないため。principle は略さず `principle-<title>` の名前で書く
 - UI の見た目・動き・3D・画像音声動画も mode の入口で拾う。playbook は作る（Feature・3D・Authoring a skill）・整える（Polish・Motion・Refactoring・Perf issue）・直す・確かめる・出す・長く回す・素材（Media）に分けて並べる。Review は UI の変更も同じ playbook で見る
 - Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは Shipping かユーザーに残る
 - stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（stack 拡張の skill を削除）。stack を扱う playbook（Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
-- pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込む。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
+- Review playbook の repository rules は次の 2 つも持つ。ログ・エラーメッセージへの header・token・cookie・request body の書き出しは must、見慣れない publisher の依存や install script を足す依存は should
 - Review playbook の repository rules で読むのは AGENTS.md だけにする（判断の理由は commit と PR から辿る）
 - 設計だけの依頼は document skill で受ける。形式と置き場を document が持つので、mode には設計だけで止まる分岐を置かない
 - 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Multi-phase plan からそこを指す
