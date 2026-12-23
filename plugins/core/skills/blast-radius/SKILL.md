@@ -30,9 +30,11 @@ Step 4 is usually one small script that imports the same library the app ships a
 
 ## Rate it
 
-- `high`: a revert would not undo it. It rewrites or deletes data, moves money, changes who can do what, or breaks a public API.
-- `mid`: a revert undoes it, but it reaches past the feature it changes: shared code, config, CI.
-- `low`: a revert undoes it, and only the feature it changes is affected.
+Rate what happens to the users if the change goes wrong.
+
+- `high`: they are hit, and it is critical. They lose data or money, someone sees or does what they should not, or they can't use the app for what it is for.
+- `mid`: they are hit, but it is a small inconvenience, or a revert puts it back.
+- `low`: they are not hit. A wording or color change, or a change they never see.
 
 Follow the rating with one sentence on what could break and for whom.
 
