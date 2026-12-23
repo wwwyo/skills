@@ -9,7 +9,7 @@
 3. On a `FAIL`, post the verdicts on the PR and stop. Do not fix the code.
 4. Rate the change's [blast radius](../../blast-radius/SKILL.md) yourself. When you disagree with the PR's rating, comment on the PR with your rating and why.
 5. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when the blast radius is `high`. Say what changes for the user and what the owner has to decide.
-6. When everything passes, add the feature's new terms to the Glossary in the home repo's AGENTS.md, and land it and the feature map with the change.
+6. When everything passes, land the feature map with the change. When the change adds or redefines a core concept of the [domain model](../../domain-modeling/SKILL.md), update the Glossary in the home repo's AGENTS.md with it.
 7. Post the verdicts on the PR with the head SHA. They cover that diff: when a later push changes its `git patch-id`, start over.
 8. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then point the next PR at trunk. After the last one, close the [Issue](../../issue/SKILL.md).
 
