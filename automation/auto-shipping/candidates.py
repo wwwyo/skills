@@ -80,8 +80,13 @@ def decide(pr, now):
 
     if shipping == "ASK":
         return ("notify", ["owner"]) if told is None else (None, [])
+    # A head that the worker pushed is a repair or a rebase of a reviewed one, so it needs no new review.
     # A thread closed without a new commit still goes back to the reviewer, who found it.
-    if review is None or answered(threads["nodes"], reviewed_at) or (review != "LGTM" and not open_threads):
+    if review is None:
+        needs_review = shipping is None
+    else:
+        needs_review = answered(threads["nodes"], reviewed_at) or (review != "LGTM" and not open_threads)
+    if needs_review:
         return ("review", []) if now - updated >= REVIEW_AFTER else (None, [])
 
     waits = {}
@@ -94,9 +99,11 @@ def decide(pr, now):
         waits["changes requested"] = max((when(r["createdAt"]) for r in pr["reviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"), default=updated)
     if shipping == "FAIL":
         waits["Shipping FAIL"] = shipped_at
+    elif shipping is not None:
+        waits["Shipping not finished"] = shipped_at
 
     if not waits:
-        return ("ship", []) if rollup["state"] not in ("PENDING", "EXPECTED") and shipping is None else (None, [])
+        return ("ship", []) if rollup["state"] not in ("PENDING", "EXPECTED") else (None, [])
     if now - max(waits.values()) < STALLED_AFTER or told is not None or login in TEAM_AGENTS:
         return None, []
     return "notify", list(waits)

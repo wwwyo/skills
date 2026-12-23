@@ -16,5 +16,6 @@ Run [candidates.py](candidates.py) with the repos the automation names, and act 
 
 The spec, or the Slack post, holds the PR URLs, the PR branch to check out, the absolute path of the Shipping playbook, and these rules:
 
-- End the last comment on the PR with a line `shipping-head: <40-character SHA>` and `PASS`, `FAIL`, or `ASK`.
+- After pushing a repair or a rebase, comment on the PR with a line `shipping-head: <40-character SHA> REPAIRED`. That head needs no new review.
+- End the last comment on the PR with the same line, with `PASS`, `FAIL`, or `ASK` in place of `REPAIRED`.
 - A worker cannot post in Slack. To ask the owner, write the question on the PR, end it with `ASK`, and stop.
