@@ -70,6 +70,13 @@ What it is written in:
 
 [assets/sample/](assets/sample/) is a complete prototype: `strike` has alternative flows, `offline` has none.
 
+## Checking your work
+
+Check a prototype this way before you show it to anyone, and again after each change.
+
+1. Run `diagnostics` and fix what it reports. It checks that the flow works, not how it looks.
+2. `render` every screen you changed, at each breakpoint and in each condition and alternative that affects it. Open the PNGs and look at them yourself. Fix what is broken or looks wrong, such as cut-off text, overlaps and uneven spacing, then render again.
+
 ## Viewing and comments
 
 The viewer shows the diagram on a board that can be moved and zoomed. Screens can be used in place or opened at full size. `man` describes each control.
