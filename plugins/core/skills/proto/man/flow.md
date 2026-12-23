@@ -47,8 +47,4 @@ Alternative flows: ways a step could go, of which one will be built. Optional. E
 - Where a screen differs by alternative, the diagram shows tabs for the alternatives under `as`, with the name and the screens of the picked one
 - A following `from: "struck"` connects to the last of them, `from: "struck/1"` to the first
 
-`agreed`, next to `choices`, records the decided one. It becomes the usual one, and `brief` describes only that one.
-
-```js
-agreed: { undo: "A" },
-```
+Once one is chosen, write its screens as ordinary steps. Delete `choices`, the other alternatives, and what only they used in `screen.js`.

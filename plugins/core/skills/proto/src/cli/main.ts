@@ -2,9 +2,8 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { SKILL, TYPES, bundle, read, sealed } from "./bundle.ts";
+import { SKILL, TYPES, bundle, sealed } from "./bundle.ts";
 import { browse } from "./chrome.ts";
 import { Refusal, fail } from "./fail.ts";
 import { finish, ignore, notesOf, reply } from "./notes.ts";
@@ -23,8 +22,6 @@ const HELP = `Usage: proto.mjs <command> [options]
   create feature <id> Create a feature in screens/<id>/ of the prototype (1 folder = 1 feature)
                         --title <feature name>
 
-  tree [id]           List the items in the documents and the ref of each screen
-                        --json
   diagnostics         Run every step in the flows under each condition and check the result. Exits 1 if there is a problem
   render <ref>        Take a PNG
                         -o, --output <file>  --context <condition or choice>=<value> (repeatable)  --scale <number> (default: 1)
@@ -37,7 +34,6 @@ const HELP = `Usage: proto.mjs <command> [options]
   comments reply <id> "<text>"
                       Reply to a comment. It stays open
   comments done <id>  Resolve comments (one or more ids)
-  brief <id>          Print what is needed to build and check a feature, with the agreed choices only
 
   A ref is strike for the flow, strike/struck for a screen, strike/struck?undo=B for a screen of another choice.
   Add a selector for one element: 'strike/struck #restore' (the same form as a comment anchor)
@@ -122,44 +118,6 @@ const comments = () => {
   console.log(left.map((n) => `${n.id}  ${n.anchor}\n${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].map((text) => text.replace(/^/gm, "  ")).join("\n")}`).join("\n\n") || "No open comments");
 };
 
-const tree = () => browse(sealed(place()), async ({ kit }) => {
-  const { features, ...app } = await kit("tree");
-  const shown = target ? features.filter((p) => p.id === target) : features;
-  if (target && !shown.length) fail(`screens/${target} does not exist`);
-  if (opt.json) return console.log(JSON.stringify({ ...app, features: shown }, null, 2));
-  console.log(`${app.title}\nconditions: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "none"}`);
-  for (const p of shown) {
-    console.log(`\n${p.id}  ${p.title}`);
-    for (const [id, text] of Object.entries(p.items)) console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "no element"}`);
-    for (const [id, options] of Object.entries(p.choices)) console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
-    for (const flow of new Set(p.screens.map((s) => s.flow))) {
-      if (flow) console.log(`  flow: ${flow}`);
-      let [group, option] = ["", ""];
-      for (const s of p.screens) if (s.flow === flow) {
-        // 案で分かれる所は、画面の一覧と同じ入れ子にする
-        const { under } = s;
-        const edge = flow ? "    " : "  ";
-        if (under && under.no !== group) console.log(`${edge}${under.no} ${under.as}`);
-        if (under && under.no + under.o !== option) console.log(`${edge}  ${under.o}. ${under.title}`);
-        [group, option] = under ? [under.no, under.no + under.o] : ["", ""];
-        console.log(`${edge}${under ? "    " : ""}${under ? s.no.replace(/^.*\./, "") + "." : s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
-      }
-    }
-  }
-});
-const brief = () => browse(sealed(place()), async ({ kit }) => {
-  if (!target) return fail("Missing id. Run tree to list them");
-  const { title, choices, items, rules, flow } = await kit("brief", target);
-  const at = join(place(), "screens", target);
-  // 項目は確かめる手順と並べて出すので、文書からは除く
-  const docs = readdirSync(at).filter((file) => file.endsWith(".md")).sort()
-    .map((file) => read(join(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join("\n").replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, "\n\n").trim());
-  const part = (heading: string, lines: string[]) => (lines.length ? `## ${heading}\n\n${lines.map((line) => `- ${line}`).join("\n")}` : "");
-  console.log([`# ${title}`,
-    `Keep to Requirements and Rules. Flow is a working example; its names and numbers are samples. Behavior, spacing and colors not listed here are placeholders, so follow how the product works today. If you hit a case that is not covered, write down what you decided.\nTo see a screen: node ${fileURLToPath(import.meta.url)} render ${target}/<screen> --dir ${place()} -o <file>.png`,
-    part("Agreed choices", choices), part("Requirements and how to check them", items), part("Rules", rules),
-    `## Flow\n\n[ ] can be pressed. + and - are what appeared and disappeared since the previous screen.\n\n${flow.join("\n")}`, ...(docs.length ? ["## Background\n\nWritten before the choices were made. Read it for the reasons and the situations of use.", ...docs] : [])].filter(Boolean).join("\n\n"));
-});
 const diagnostics = () => browse(sealed(place()), async ({ kit, errors }) => {
   const found = new Set([...await kit("check"), ...errors]);
   for (const problem of found) console.log(problem);
@@ -167,13 +125,11 @@ const diagnostics = () => browse(sealed(place()), async ({ kit, errors }) => {
   else console.log("No problems");
 });
 const render = () => browse(sealed(place()), async ({ kit, send }) => {
-  if (!target) return fail("Missing ref. Run tree to list them");
-  const { features, ...app } = await kit("tree");
-  const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
-  const conditions: Record<string, string[]> = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
+  if (!target) return fail("Missing ref. See man refs");
+  const contexts = await kit("contexts", target);
   for (const pair of opt.context) {
     const [axis = "", name = ""] = pair.split("=");
-    if (!conditions[axis]?.includes(name)) fail(`Unknown --context ${pair}. Available: ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
+    if (!contexts[axis]?.includes(name)) fail(`Unknown --context ${pair}. Available: ${Object.entries(contexts).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
   }
   const scale = Number(opt.scale);
   if (!(scale > 0 && scale <= 4)) fail("--scale must be a number up to 4");
@@ -184,7 +140,7 @@ const render = () => browse(sealed(place()), async ({ kit, send }) => {
   save(resolve(opt.output ?? join(tmpdir(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
 
-const commands: Record<string, () => void | Promise<void>> = { man, create, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
+const commands: Record<string, () => void | Promise<void>> = { man, create, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 const run = command === undefined ? undefined : commands[command];
 if (opt.help || !command) console.log(HELP);
 else if (!run) { console.error(`Unknown command: ${command}\n\n${HELP}`); process.exitCode = 2; }

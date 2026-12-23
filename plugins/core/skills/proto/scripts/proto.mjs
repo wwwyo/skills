@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: f766f56e1138398ffd399e0fe5fb66d6768f033338c966efac383585d8da2ee6
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 51dcef263f477ad2a4e4cfba5f8a3982c4a3ea8fe46847a6a06b772c14f7f101
 /*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
 The MIT License (MIT)
 
@@ -27,7 +27,6 @@ THE SOFTWARE.
 import { copyFileSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { dirname as dirname2, extname, join as join6, resolve } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { parseArgs } from "node:util";
 
 // cli/bundle.ts
@@ -1045,8 +1044,6 @@ var HELP = `Usage: proto.mjs <command> [options]
   create feature <id> Create a feature in screens/<id>/ of the prototype (1 folder = 1 feature)
                         --title <feature name>
 
-  tree [id]           List the items in the documents and the ref of each screen
-                        --json
   diagnostics         Run every step in the flows under each condition and check the result. Exits 1 if there is a problem
   render <ref>        Take a PNG
                         -o, --output <file>  --context <condition or choice>=<value> (repeatable)  --scale <number> (default: 1)
@@ -1059,7 +1056,6 @@ var HELP = `Usage: proto.mjs <command> [options]
   comments reply <id> "<text>"
                       Reply to a comment. It stays open
   comments done <id>  Resolve comments (one or more ids)
-  brief <id>          Print what is needed to build and check a feature, with the agreed choices only
 
   A ref is strike for the flow, strike/struck for a screen, strike/struck?undo=B for a screen of another choice.
   Add a selector for one element: 'strike/struck #restore' (the same form as a comment anchor)
@@ -1167,73 +1163,6 @@ ${[n.text, ...(n.replies ?? []).map((r) => `${r.by}: ${r.text}`)].map((text) => 
 
 `) || "No open comments");
 };
-var tree = () => browse(sealed(place()), async ({ kit }) => {
-  const { features, ...app } = await kit("tree");
-  const shown = target ? features.filter((p) => p.id === target) : features;
-  if (target && !shown.length)
-    fail(`screens/${target} does not exist`);
-  if (opt.json)
-    return console.log(JSON.stringify({ ...app, features: shown }, null, 2));
-  console.log(`${app.title}
-conditions: ${Object.entries(app.conditions).map(([axis, names]) => `${axis}=${names.join("|")}`).join("  ") || "none"}`);
-  for (const p of shown) {
-    console.log(`
-${p.id}  ${p.title}`);
-    for (const [id, text] of Object.entries(p.items))
-      console.log(`  ${id}: ${text}  → ${(p.screens.find((s) => s.proves.includes(id)) ?? p.screens.find((s) => s.meets.includes(id)))?.ref ?? "no element"}`);
-    for (const [id, options] of Object.entries(p.choices))
-      console.log(`  choice ${id}: ${Object.entries(options).map((one) => one.join(" ")).join(" | ")}${p.agreed[id] ? ` (agreed: ${p.agreed[id]})` : ""}`);
-    for (const flow of new Set(p.screens.map((s) => s.flow))) {
-      if (flow)
-        console.log(`  flow: ${flow}`);
-      let [group, option] = ["", ""];
-      for (const s of p.screens)
-        if (s.flow === flow) {
-          const { under } = s;
-          const edge = flow ? "    " : "  ";
-          if (under && under.no !== group)
-            console.log(`${edge}${under.no} ${under.as}`);
-          if (under && under.no + under.o !== option)
-            console.log(`${edge}  ${under.o}. ${under.title}`);
-          [group, option] = under ? [under.no, under.no + under.o] : ["", ""];
-          console.log(`${edge}${under ? "    " : ""}${under ? s.no.replace(/^.*\./, "") + "." : s.no} ${s.ref}  ${s.as}${s.from ? ` (from ${s.from})` : ""}`);
-        }
-    }
-  }
-});
-var brief = () => browse(sealed(place()), async ({ kit }) => {
-  if (!target)
-    return fail("Missing id. Run tree to list them");
-  const { title, choices, items, rules, flow } = await kit("brief", target);
-  const at = join6(place(), "screens", target);
-  const docs = readdirSync4(at).filter((file) => file.endsWith(".md")).sort().map((file) => read(join6(at, file)).split(/\r?\n/).filter((line) => !/^[-*]\s+[a-z][\w-]*:\s/.test(line)).join(`
-`).replace(/^(?=#+ )/gm, "##").replace(/\n{3,}/g, `
-
-`).trim());
-  const part = (heading, lines) => lines.length ? `## ${heading}
-
-${lines.map((line) => `- ${line}`).join(`
-`)}` : "";
-  console.log([
-    `# ${title}`,
-    `Keep to Requirements and Rules. Flow is a working example; its names and numbers are samples. Behavior, spacing and colors not listed here are placeholders, so follow how the product works today. If you hit a case that is not covered, write down what you decided.
-To see a screen: node ${fileURLToPath2(import.meta.url)} render ${target}/<screen> --dir ${place()} -o <file>.png`,
-    part("Agreed choices", choices),
-    part("Requirements and how to check them", items),
-    part("Rules", rules),
-    `## Flow
-
-[ ] can be pressed. + and - are what appeared and disappeared since the previous screen.
-
-${flow.join(`
-`)}`,
-    ...docs.length ? [`## Background
-
-Written before the choices were made. Read it for the reasons and the situations of use.`, ...docs] : []
-  ].filter(Boolean).join(`
-
-`));
-});
 var diagnostics = () => browse(sealed(place()), async ({ kit, errors }) => {
   const found = new Set([...await kit("check"), ...errors]);
   for (const problem of found)
@@ -1245,14 +1174,12 @@ var diagnostics = () => browse(sealed(place()), async ({ kit, errors }) => {
 });
 var render = () => browse(sealed(place()), async ({ kit, send }) => {
   if (!target)
-    return fail("Missing ref. Run tree to list them");
-  const { features, ...app } = await kit("tree");
-  const choices = features.find((p) => p.id === target.split(/[/? ]/)[0])?.choices ?? {};
-  const conditions = { ...app.conditions, ...Object.fromEntries(Object.entries(choices).map(([id, options]) => [id, Object.keys(options)])) };
+    return fail("Missing ref. See man refs");
+  const contexts = await kit("contexts", target);
   for (const pair of opt.context) {
     const [axis = "", name = ""] = pair.split("=");
-    if (!conditions[axis]?.includes(name))
-      fail(`Unknown --context ${pair}. Available: ${Object.entries(conditions).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
+    if (!contexts[axis]?.includes(name))
+      fail(`Unknown --context ${pair}. Available: ${Object.entries(contexts).map(([a, names]) => `${a}=${names.join("|")}`).join("  ")}`);
   }
   const scale = Number(opt.scale);
   if (!(scale > 0 && scale <= 4))
@@ -1263,7 +1190,7 @@ var render = () => browse(sealed(place()), async ({ kit, send }) => {
   const { data } = await send("Page.captureScreenshot", { clip: { ...box, scale }, captureBeyondViewport: true });
   save(resolve(opt.output ?? join6(tmpdir2(), `${[target, ...opt.context].join("-").replace(/[^\w=-]+/g, "-")}.png`)), Buffer.from(data, "base64"));
 });
-var commands = { man, create, tree, brief, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
+var commands = { man, create, diagnostics, render, build, comments, serve: () => serve(place(), opt.port) };
 var run = command === undefined ? undefined : commands[command];
 if (opt.help || !command)
   console.log(HELP);

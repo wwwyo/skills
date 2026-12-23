@@ -16,7 +16,6 @@ export interface Feature {
   docs: Doc[];
   title: string;
   choices?: Record<string, Record<string, string>>;
-  agreed?: Record<string, string>;
   nodes: Record<string, Told>;
 }
 export interface Choice { id: string; options: Record<string, string>; pick: string }
@@ -44,9 +43,7 @@ export interface Condition {
 /** 描いてみて分かること */
 export interface Look {
   look: string;
-  lines: string[];
   meets: string[];
-  docs: [text: string, name: string][];
   asks: string[];
   targets: Record<string, string[]>;
   /** 押す所・打つ所の、画面の中での高さ */

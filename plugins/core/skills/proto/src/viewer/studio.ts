@@ -1,7 +1,7 @@
 // flow.js の nodes を、選んだ案と条件の画面にする
 import { LitElement } from "lit";
 import { features, problems, settle, still } from "./author.ts";
-import { PRESSABLE, itemsOf, linesOf, lookOf, seen } from "./look.ts";
+import { PRESSABLE, itemsOf, lookOf, seen } from "./look.ts";
 import type { AppConfig, Choice, Condition, ConditionOption, Feature, Look, Model, Node, Screen, State, Step, Told, View } from "./types.ts";
 
 export const ACTIONS = ["click", "type", "wait"] as const;
@@ -12,11 +12,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export const same = (a: unknown, b: unknown): boolean => a === b || (isObject(a) && isObject(b) && Array.isArray(a) === Array.isArray(b)
   && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((name) => Object.hasOwn(b, name) && same(a[name], b[name])));
 
-/** 決まった案（agreed）があればそれを、無ければ先頭の案をふだんの姿にする */
-export const choicesOf = (F?: Feature): Choice[] => Object.entries(F?.choices ?? {}).map(([id, options]) => {
-  const agreed = F?.agreed?.[id];
-  return { id, options, pick: agreed !== undefined && Object.hasOwn(options, agreed) ? agreed : Object.keys(options)[0] ?? "" };
-});
+export const choicesOf = (F?: Feature): Choice[] => Object.entries(F?.choices ?? {}).map(([id, options]) => ({ id, options, pick: Object.keys(options)[0] ?? "" }));
 const operated = (F: Feature) => [...new Set(Object.values(F.nodes).flatMap((told) => [told, ...Object.values(told).flat()])
   .map((step) => (isObject(step) ? (step as Step).click ?? (step as Step).type : undefined)).filter((s) => typeof s === "string"))];
 
@@ -174,8 +170,7 @@ export const createStudio = (APP: AppConfig) => {
       const root = screen.shadowRoot;
       const marked = [...root.querySelectorAll("[data-meets]")].filter(seen);
       return {
-        look: lookOf(screen), lines: linesOf(screen), meets: marked.flatMap(itemsOf),
-        docs: [...root.querySelectorAll<HTMLElement>("[data-doc]")].filter(seen).map((n) => [n.dataset.doc ?? "", n.id && `#${n.id}`]),
+        look: lookOf(screen), meets: marked.flatMap(itemsOf),
         asks: marked.filter((n) => n.matches(PRESSABLE)).flatMap(itemsOf),
         // flow.js で操作する要素が指す要件
         targets: Object.fromEntries(operated(F).map((selector) => [selector, itemsOf(root.querySelector(selector))])),
@@ -261,7 +256,6 @@ export const createStudio = (APP: AppConfig) => {
       if (!drawable) problems.push(`screens/${id}/screen.js failed to load, or customElements.define("screen-${id}", class extends LitElement {…}) is missing`);
       if (!F.nodes || !drawable) continue;
       if (!F.title) problems.push(`screens/${id}/flow.js: title is missing`);
-      for (const [choice, o] of Object.entries(F.agreed ?? {})) if (!Object.hasOwn(F.choices?.[choice] ?? {}, o)) problems.push(`screens/${id}/flow.js: agreed ${choice}: "${o}" is not in choices`);
       const model = await make(id, conditionOf("", id));
       models.set(id, model);
       const rest = await Promise.all(others(model).map(async (one) => ({ ...one, model: await make(id, one.condition) })));
@@ -283,5 +277,5 @@ export const createStudio = (APP: AppConfig) => {
     const pairs = [...(model.splits.get(n.name) ?? []).map((c) => `${c.id}=${set[c.id]}`), ...(looks ? [looks] : [])];
     return pairs.length ? `?${pairs.join("&")}` : "";
   };
-  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf, noOf, groupOf, keyOf, rowsOf };
+  return { APP, axes, models, conditionOf, chosenOf, combos, dressed, make, compare, others, load, placeOf, queryOf, noOf, keyOf, rowsOf };
 };

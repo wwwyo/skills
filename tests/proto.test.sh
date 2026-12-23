@@ -178,7 +178,7 @@ try {
   const files = JSON.parse(page.match(/window\.protoFiles = (\{.*\});/)[1]);
   assert.deepEqual(Object.keys(files).sort(), ["proto.js", "screens/first/flow.js", "screens/first/notes.md", "screens/first/requirements.md", "screens/first/screen.js", "tokens/colors.css"]);
 
-  const probe = await run(fresh, "tree");
+  const probe = await run(fresh, "diagnostics");
   if (/Chrome or Chromium not found/.test(probe.out)) {
     console.log("Chrome が無いので、ブラウザを使う確認は飛ばします");
   } else {
@@ -209,34 +209,18 @@ try {
         assert.match((await run(fresh, "diagnostics")).out, /"pressed": the state matches but the screen did not change/);
       },
       async () => assert.match(await ok(still, "diagnostics"), /No problems/),
-      async () => {
-        const { features } = JSON.parse(await ok(still, "tree", "--json"));
-        assert.deepEqual(features.map((p) => p.id), ["offline", "strike"]);
-        // 案で違う画面だけが案の付いた ref になり、何枚か続く案は番号が付く
-        assert.deepEqual(features[1].screens.map((x) => x.ref), ["strike/open", "strike/struck", "strike/struck/2", "strike/struck?undo=B", "strike/struck?undo=C", "strike/struck/2?undo=C", "strike/cleared", "strike/second", "strike/restored", "strike/finished"]);
-      },
-      // 案で分かれる所は1つの番号になり、案、その案の画面の順に入れ子になる
-      async () => assert.match(await ok(still, "tree"), / {4}1\. strike\/open .*\n {4}2\. 「卵」を押す\n {6}A\. .*\n {8}1\. strike\/struck .*\n {8}2\. strike\/struck\/2 .*\n {6}B\. .*\n {8}1\. strike\/struck\?undo=B .*\n {6}C\. .*\n {8}1\. .*\n {8}2\. .*\n {4}3\. strike\/cleared .*\n {4}4\. strike\/second .*\n {4}5\. strike\/restored /),
       async () => assert.deepEqual(await shot("strike/struck?undo=B", "--scale", "2"), [780, 1560]),
       async () => assert.deepEqual(await shot("strike/struck", "--context", "breakpoint=tablet"), [768, 1024]),
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
       async () => assert.ok((await shot("strike/struck #page>>>h1"))[1] < 120, "部品の中の要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
+      // 案の何枚目かも指せる
+      async () => assert.deepEqual(await shot("strike/struck/2?undo=C"), [390, 780]),
       // 名前の無い要素は、上から数えた宛先で指せる
       async () => assert.ok((await shot("strike/struck?undo=C :host>:nth-child(1)>:nth-child(2)"))[1] < 200, "数えた先の要素だけを撮る"),
       // 画面全体と、要素に付いた説明の宛先も、そのまま渡せる
       ...["strike/open :host", "strike/open :host::doc", "strike/open #牛乳::tap"].map((ref) => async () => { await shot(ref); }),
       ...[["strike/none"], ["none"], ["strike", "--context", "theme=none"], ["strike", "--context", "undo=D"], ["offline", "--context", "undo=B"]].map((args) => async () => assert.equal((await run(still, "render", ...args)).status, 1)),
-
-      // brief は決まった案だけを出し、決まる前は断る
-      async () => assert.match((await run(still, "brief", "strike")).out, /No agreed choice yet/),
-      async () => {
-        const dir = sample();
-        edit(dir, flow, "  nodes: {", '  agreed: { undo: "B" },\n  nodes: {');
-        const brief = await ok(dir, "brief", "strike");
-        for (const words of ["- 行の中に「戻す」を出す (not chosen: ", "- back: 押し間違えても、その場で戻せる → seen in struck", "- tidy: 消した物をまとめて片付けられる → struck: press #clear → cleared", "  + [卵 戻す] #卵 pressed", "write down what you decided"]) assert.ok(brief.includes(words), `brief に「${words}」が無い\n${brief}`);
-        assert.ok(!brief.includes("#toast"), "見送った案の決まりは出さない");
-      },
 
       // 要件と画面のずれを知らせる
       caught(requirements, "- tidy:", "- neat:", /no screen has an element for "neat: 消した物をまとめて片付けられる"[^]*data-meets "tidy" is not an item in any \.md/),
@@ -309,7 +293,6 @@ try {
       // flow.js の書き間違いを知らせる
       caught(flow, 'as: "一覧を開く", ', "", /"open" has no heading \(as\)/),
       caught(flow, 'from: "struck",', 'from: "nowhere",', /from "nowhere" is not an earlier screen/),
-      caught(flow, "  nodes: {", '  agreed: { undo: "D" },\n  nodes: {', /agreed undo: "D" is not in choices/),
       caught(flow, 'from: "struck", click: "#clear",', 'from: "struck",', /"tidy" is on a pressable element, but nothing in flow\.js presses it/),
       caught(flow, "wait: 4000", "waits: 4000", /waits is not allowed/),
       caught("screens/offline/screen.js", "render() {", "render( {", /offline\/screen\.js/),
