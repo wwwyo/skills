@@ -7,7 +7,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - pstack で取り込まなかった skill（arena・swarm・show-me-your-work・why・how・bro・principle-guard-the-context-window など）を参照しない。arena は代替の手順を足さず、指定を消すだけにする。N 体並べる手順は入れない
 - 文章は unslop-writing、UI の確認は e2e skill
 - playbook から worktree-cleanup（と worktree-audit.sh）・session-pickup を外す。環境ごとの手順はこの repo の他 skill が持つ
-- Feature は原本の手順の並びを保つ。原本と違うのは、誰が・なぜ・何をできるようになるかを理解する所から始めること（条件の一覧として読むだけだと、書いていない所の判断が目的からずれるため）、実装を subagent に渡す手順を持たないことの 2 つ。コードの設計・データモデル・API は agent が決め、人の合意を待つ手順を持たない。何を作るかと画面は Requirements で決める。テストは E2E・API・unit の順で選ぶ
+- Feature は原本の手順の並びを保つ。原本と違うのは、誰が・なぜ・何をできるようになるかを理解する所から始めること（条件の一覧として読むだけだと、書いていない所の判断が目的からずれるため）、実装を subagent に渡す手順を持たないことの 2 つ。コードの設計・データモデル・API は agent が決め、人の合意を待つ手順を持たない。何を作るかと画面は Requirements で決める。テストの種類や順番は決めない。mock を使うテストは書かない。mock は実物とのずれを隠すため。単体テストは、CI の時間に見合う所にだけ書く。全部に書くと、CI が遅くなる割に見つかる不具合が少ないため。画面は、proto の試作と同じ見た目かを agent が目で見比べる。合意した見た目とのずれは、動作のテストでは見つからないため
 - 原本の Prototype playbook と、Non-negotiables の「走らせれば決まる分岐は prototype で決める」の行は持たない。見た目・流れ・手触りの案は Requirements playbook から proto で比べる。multi-phase-plan・Principles の Exhaust the Design Space も prototype を前提にしない書き方にする
 - review-triage は bot と人間の両方のレビューコメントを同じ基準で裁く（原本の bugbot-triage を一般化）
 - PR は ready で開き、pr-auto-merge の対象にしてよい
