@@ -27,7 +27,7 @@ The remaining triggers live only here:
 - A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Checking a finished change and landing it → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
-- A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
+- A design or plan the user will see (Design Doc, domain model, multi-PR plan, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
 
 ## Principles
 

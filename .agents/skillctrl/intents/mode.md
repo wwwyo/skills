@@ -22,7 +22,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Review playbook の repository rules は次の 2 つも持つ。ログ・エラーメッセージへの header・token・cookie・request body の書き出しは must、見慣れない publisher の依存や install script を足す依存は should
 - Review playbook の repository rules で読むのは AGENTS.md だけにする（判断の理由は commit と PR から辿る）
 - 設計だけの依頼は document skill で受ける。形式と置き場を document が持つので、mode には設計だけで止まる分岐を置かない
-- 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Multi-phase plan からそこを指す
+- 本人に見せる設計・計画（Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Multi-phase plan からそこを指す
 - skill にテストを持たせない。原本の watch-pr のテスト（`*.test.ts`・`fakes.test-helper.ts`・`types.compile.ts`）と package.json の test script は外す
 - Feature は単体で成り立つ形にする。どの機能をいつ始めるか、Issue の選び方とラベル、同時に進める数、リリースした後の片付けは書かない。それらは起動する側（定期実行など）が指示する。Feature に書くと、Issue の無い依頼で使えなくなるため。feature map と Glossary を直す手順も持たない。それは Shipping でするため
 - review thread は直した実装側が返信して resolve する（review-triage の fix・dismiss）。実装側が閉じていなければ、レビュアーが Review の再レビューで直ったことを確かめて resolve する。再レビューは前回の指摘を resolve 済みも含めてすべて head で確かめ、直っていなければ指摘し直す。誰が閉じたかではなく、レビュアーが直ったかを確かめることで指摘の取りこぼしを防ぐため
