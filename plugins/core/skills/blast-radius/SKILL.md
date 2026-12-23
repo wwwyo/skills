@@ -28,6 +28,11 @@ For each fact the change's safety depends on, get it as far down this list as is
 
 Step 4 is usually one small script that imports the same library the app ships and calls the exact function you're worried about.
 
+## Rate it
+
+- `high`: a revert would not undo it. It rewrites or deletes data, moves money, changes who can do what, or breaks a public API.
+- `low`: everything else.
+
 ## Steps
 
 1. Read the change. The diff, the symbols it adds, changes, and deletes, and what it now does differently, including the part the diff doesn't spell out. Pull the PR and its commits.
@@ -38,6 +43,7 @@ Step 4 is usually one small script that imports the same library the app ships a
 
 ## What to hand back
 
+- **Rating.** `low` or `high`.
 - **What it does.** What changed, including the part that isn't obvious.
 - **The one fact it's safe because of.** State it, say which step you got it to, and show the proof. If you couldn't prove it, write unproven.
 - **Risks.** Each names how it breaks, the `file:line`, how likely and how bad, and how to check. Paste the proof for the ones that matter.

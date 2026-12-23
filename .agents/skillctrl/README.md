@@ -51,7 +51,7 @@ CLI の pin は信頼済み base commit の `mise.toml` から取得する。独
 
 レビュー報告と定期更新の PR 本文は英語で生成する。
 
-定期更新は repo のテストを実行し、main の進行を確認して ready の PR を作る。Actions の「Allow GitHub Actions to create and approve pull requests」が必要。workflow 自身は merge しない。merge は pr-auto-merge の lane が行う — skill 本体は lane の always-hold 領域だが、この App が `automation/skillctrl-update` から出し skill 本体と lock だけを変える PR に限って judge に回す（`pr_triage.py` の `is_skillctrl_update`）。draft で出していた頃は lane が draft を対象外にするため誰も merge せず、2026-11 に更新が 2 週間届かなかった。`GITHUB_TOKEN` による push は CI を再起動しないため、修正前の check を新しい commit の証明にしない。
+定期更新は repo のテストを実行し、main の進行を確認して ready の PR を作る。Actions の「Allow GitHub Actions to create and approve pull requests」が必要。workflow 自身は merge しない。draft では出さない（draft のままだと誰も merge しない）。`GITHUB_TOKEN` による push は CI を再起動しないため、修正前の check を新しい commit の証明にしない。
 
 ## 接続の検証
 
