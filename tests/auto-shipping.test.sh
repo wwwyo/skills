@@ -15,7 +15,7 @@ import json, os, subprocess, sys
 from datetime import datetime, timedelta, timezone
 
 SHA, OLD = "a" * 40, "b" * 40
-KINDS = {"dependabot": "Bot", "coderabbitai": "Bot"}
+KINDS = {"dependabot": "Bot", "coderabbitai": "Bot", "some-app": "Bot"}
 
 
 def ago(minutes):
@@ -26,55 +26,74 @@ def user(login):
     return {"login": login, "__typename": KINDS.get(login, "User")}
 
 
-def post(login, body, minutes=120):
-    return {"author": user(login), "body": body, "createdAt": ago(minutes)}
+def post(login, body, minutes=120, state="COMMENTED"):
+    return {"author": user(login), "body": body, "createdAt": ago(minutes), "state": state}
 
 
 def thread(*comments, resolved=False):
     return {"isResolved": resolved, "comments": {"nodes": [{"author": user(a), "createdAt": ago(m)} for a, m in comments]}}
 
 
-def pr(login="wwwyo", moved=120, checks="SUCCESS", threads=(), posts=(), **over):
-    return {"title": "t", "url": "https://example.com", "isDraft": False, "mergeable": "MERGEABLE",
+def pr(login="wwwyo", moved=120, checks="SUCCESS", ended=120, threads=(), posts=(), reviews=(), **over):
+    contexts = [{"__typename": "CheckRun", "conclusion": checks, "completedAt": ago(ended)}]
+    return {"title": "t", "url": "https://example.com", "isDraft": False, "mergeable": "MERGEABLE", "reviewDecision": None,
             "updatedAt": ago(moved), "headRefOid": SHA, "baseRefName": "main", "author": user(login),
             "reviewThreads": {"totalCount": len(threads), "nodes": list(threads)},
-            "comments": {"nodes": list(posts)}, "reviews": {"nodes": []},
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": checks and {"state": checks}}}]}, **over}
+            "comments": {"nodes": list(posts)}, "reviews": {"nodes": list(reviews)},
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": checks and {"state": checks, "contexts": {"nodes": contexts}}}}]}, **over}
 
 
-REVIEWED = post("mu-wwwy", f"LGTM\n\nreviewed-head: {SHA}")
+LGTM = post("mu-wwwy", f"LGTM\n\nreviewed-head: {SHA} LGTM", 180)
+FINDINGS = post("mu-wwwy", f"返答待ち\n\nreviewed-head: {SHA} findings", 180)
 OPEN = thread(("coderabbitai", 200))
 CONFLICT = {"mergeable": "CONFLICTING"}
+
+
+def shipped(word, sha=SHA, login="wwwyo", minutes=120):
+    return post(login, f"verdict\nshipping-head: {sha} {word}", minutes)
+
+
+TOLD = post("mu-wwwy", f"stalled-head: {SHA}", 30)
 cases = {
-    "reviewed and green": (pr(posts=[REVIEWED], moved=0, threads=[thread(("mu-wwwy", 200), resolved=True)]), "ship"),
-    "no checks": (pr("dependabot", checks=None, posts=[REVIEWED]), "ship"),
-    "conflict": (pr(posts=[REVIEWED], **CONFLICT), "ship"),
-    "Dependabot failed checks": (pr("dependabot", checks="FAILURE", posts=[REVIEWED]), "ship"),
-    "verdict on an older head": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {OLD} FAIL")]), "ship"),
-    "verdict by a stranger": (pr(posts=[REVIEWED, post("stranger", f"shipping-head: {SHA} PASS")]), "ship"),
-    "team agent, reviewed": (pr("wwwyo-muse", posts=[REVIEWED]), "ship"),
-    "passed, waits for the owner": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} PASS")]), None),
-    "checks running": (pr(checks="PENDING", posts=[REVIEWED]), None),
-    "draft": (pr(isDraft=True, posts=[REVIEWED]), None),
-    "stranger": (pr("stranger", posts=[REVIEWED]), None),
-    "mergeable unknown": (pr(mergeable="UNKNOWN", posts=[REVIEWED]), None),
+    "reviewed and green": (pr(posts=[LGTM], moved=0, threads=[thread(("mu-wwwy", 200), resolved=True)]), "ship"),
+    "reviewed in a review body": (pr(reviews=[LGTM]), "ship"),
+    "no checks": (pr("dependabot", checks=None, posts=[LGTM]), "ship"),
+    "conflict": (pr(posts=[LGTM], **CONFLICT), "ship"),
+    "Dependabot failed checks": (pr("dependabot", checks="FAILURE", posts=[LGTM]), "ship"),
+    "verdict on an older head": (pr(posts=[LGTM, shipped("FAIL", OLD)]), "ship"),
+    "verdict by a stranger": (pr(posts=[LGTM, shipped("PASS", login="stranger")]), "ship"),
+    "team agent, reviewed": (pr("wwwyo-muse", posts=[LGTM]), "ship"),
+    "passed": (pr(posts=[LGTM, shipped("PASS")]), None),
+    "checks running": (pr(checks="PENDING", posts=[LGTM]), None),
+    "draft": (pr(isDraft=True, posts=[LGTM]), None),
+    "stranger": (pr("stranger", posts=[LGTM]), None),
+    "unknown app": (pr("some-app", posts=[LGTM]), None),
+    "mergeable unknown": (pr(mergeable="UNKNOWN", posts=[LGTM]), None),
 
     "not reviewed": (pr(), "review"),
+    "not reviewed, conflict": (pr(**CONFLICT), "review"),
     "not reviewed, failed checks": (pr(checks="FAILURE"), "review"),
     "just opened": (pr(moved=5), None),
-    "older head reviewed": (pr(posts=[post("mu-wwwy", f"reviewed-head: {OLD}")]), "review"),
-    "reviewed by a stranger": (pr(posts=[post("stranger", f"reviewed-head: {SHA}")]), "review"),
-    "thread answered since the review": (pr(posts=[REVIEWED], threads=[thread(("coderabbitai", 200), ("wwwyo", 60), ("coderabbitai", 59))]), "review"),
+    "older head reviewed": (pr(posts=[post("mu-wwwy", f"reviewed-head: {OLD} LGTM")]), "review"),
+    "reviewed by a stranger": (pr(posts=[post("stranger", f"reviewed-head: {SHA} LGTM")]), "review"),
+    "thread answered since the review": (pr(posts=[LGTM], threads=[thread(("coderabbitai", 200), ("wwwyo", 60), ("coderabbitai", 59))]), "review"),
+    "finding resolved without a commit": (pr(reviews=[FINDINGS], threads=[thread(("mu-wwwy", 180), resolved=True)]), "review"),
 
-    "failed checks": (pr(checks="FAILURE", posts=[REVIEWED]), "notify"),
-    "failed checks, moving": (pr(moved=30, checks="FAILURE", posts=[REVIEWED]), None),
-    "conflict and failed checks": (pr(checks="ERROR", posts=[REVIEWED], **CONFLICT), "notify"),
-    "open thread": (pr(posts=[REVIEWED], threads=[OPEN]), "notify"),
-    "Dependabot open thread": (pr("dependabot", posts=[REVIEWED], threads=[OPEN]), "notify"),
-    "more threads than one page": (pr(posts=[REVIEWED], reviewThreads={"totalCount": 101, "nodes": [thread(resolved=True)] * 100}), "notify"),
-    "Shipping FAIL": (pr(posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "notify"),
-    "owner already told": (pr(checks="FAILURE", posts=[REVIEWED, post("mu-wwwy", f"stalled-head: {SHA}")]), None),
-    "team agent, stalled": (pr("wwwyo-muse", checks="FAILURE", posts=[REVIEWED]), None),
+    "failed checks": (pr(checks="FAILURE", posts=[LGTM]), "notify"),
+    "checks just failed": (pr(checks="FAILURE", ended=10, posts=[LGTM]), None),
+    "commented since the checks failed": (pr(checks="FAILURE", moved=1, posts=[LGTM]), "notify"),
+    "conflict and failed checks": (pr(checks="ERROR", posts=[LGTM], **CONFLICT), "notify"),
+    "open thread": (pr(posts=[LGTM], threads=[OPEN]), "notify"),
+    "new thread": (pr(posts=[LGTM], threads=[thread(("coderabbitai", 10))]), None),
+    "open finding": (pr(reviews=[FINDINGS], threads=[thread(("mu-wwwy", 180))]), "notify"),
+    "Dependabot open thread": (pr("dependabot", posts=[LGTM], threads=[OPEN]), "notify"),
+    "more threads than one page": (pr(posts=[LGTM], reviewThreads={"totalCount": 101, "nodes": [thread(resolved=True)] * 100}), "notify"),
+    "changes requested": (pr(posts=[LGTM], reviews=[post("wwwyo", "", state="CHANGES_REQUESTED")], reviewDecision="CHANGES_REQUESTED"), "notify"),
+    "Shipping FAIL": (pr(posts=[LGTM, shipped("FAIL")]), "notify"),
+    "worker asks": (pr("wwwyo-muse", posts=[LGTM, shipped("PASS", minutes=20), shipped("ASK", minutes=1)]), "notify"),
+    "already asked": (pr(posts=[LGTM, shipped("ASK"), TOLD]), None),
+    "owner already told": (pr(checks="FAILURE", posts=[LGTM, TOLD]), None),
+    "team agent, stalled": (pr("wwwyo-muse", checks="FAILURE", posts=[LGTM]), None),
 }
 names = list(cases)
 with open(os.environ["FIXTURE"], "w") as f:

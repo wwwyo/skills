@@ -13,6 +13,9 @@ from datetime import datetime, timedelta, timezone
 
 OWNER = "wwwyo"
 REVIEWER = "mu-wwwy"
+# GitHub Apps whose PRs may run on mu's PC. Any other App or person may not: some of these repos are public.
+DEPENDENCY_BOTS = {"dependabot", "renovate"}
+BOTS = DEPENDENCY_BOTS | {"wwwyo-skillctrl-update"}
 # They pick up their own PRs from the threads on GitHub, so the owner is not told.
 TEAM_AGENTS = {"wwwyo-muse", REVIEWER}
 # The worker posts as whichever account gh holds on the PC.
@@ -23,11 +26,12 @@ STALLED_AFTER = timedelta(hours=1)
 
 QUERY = """query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){
  pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:ASC}){nodes{
-  number title url isDraft mergeable updatedAt headRefOid baseRefName author{login __typename}
+  number title url isDraft mergeable updatedAt reviewDecision headRefOid baseRefName author{login __typename}
   reviewThreads(first:100){totalCount nodes{isResolved comments(last:30){nodes{createdAt author{login __typename}}}}}
   comments(last:100){nodes{author{login} body createdAt}}
-  reviews(last:100){nodes{author{login} body createdAt}}
-  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}"""
+  reviews(last:100){nodes{author{login} body createdAt state}}
+  commits(last:1){nodes{commit{statusCheckRollup{state
+   contexts(first:100){nodes{__typename ... on CheckRun{conclusion completedAt} ... on StatusContext{state createdAt}}}}}}}}}}}"""
 
 
 def when(text):
@@ -35,52 +39,67 @@ def when(text):
 
 
 def markers(pr, name, authors):
-    """(value, time) of each `<name>: <value>` line that one of the authors posted on the PR."""
+    """(value, time) of each `<name>: <value>` line that one of the authors posted on the PR, oldest first."""
     line = re.compile(rf"^{name}: (.+?)\s*$", re.M)
-    return [(value, when(p["createdAt"])) for p in pr["comments"]["nodes"] + pr["reviews"]["nodes"]
-            if (p["author"] or {}).get("login") in authors for value in line.findall(p["body"])]
+    found = [(value, when(p["createdAt"])) for p in pr["comments"]["nodes"] + pr["reviews"]["nodes"]
+             if (p["author"] or {}).get("login") in authors for value in line.findall(p["body"])]
+    return sorted(found, key=lambda m: m[1])
 
 
-def answered(thread, reviewed_at):
-    """Whether a person wrote in the open thread after mu's last review."""
+def for_head(pr, name, authors):
+    """The word after the current head in the newest such line, and when it was posted, or (None, None)."""
+    found = [(value.split()[1:], at) for value, at in markers(pr, name, authors) if value.split()[0] == pr["headRefOid"]]
+    return (" ".join(found[-1][0]), found[-1][1]) if found else (None, None)
+
+
+def answered(threads, reviewed_at):
+    """Whether a person wrote in a thread after mu's last review."""
     return any((c["author"] or {}).get("__typename") == "User" and c["author"]["login"] != REVIEWER
-               and when(c["createdAt"]) > reviewed_at for c in thread["comments"]["nodes"])
+               and when(c["createdAt"]) > reviewed_at for t in threads for c in t["comments"]["nodes"])
+
+
+def failed_at(rollup):
+    """When the newest failed check ended."""
+    ends = [c.get("completedAt") or c.get("createdAt") for c in rollup["contexts"]["nodes"]
+            if (c.get("conclusion") or c.get("state")) in ("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "CANCELLED")]
+    return max((when(t) for t in ends if t), default=None)
 
 
 def decide(pr, now):
     """(action, what the PR waits on), or (None, [])."""
-    author, head = pr["author"] or {}, pr["headRefOid"]
-    is_bot = author.get("__typename") == "Bot"
-    # PRs by anyone else are never run on mu's PC: some of these repos are public.
-    if pr["isDraft"] or pr["mergeable"] == "UNKNOWN" or not (is_bot or author.get("login") in TEAM_AGENTS | {OWNER}):
+    login, kind = (pr["author"] or {}).get("login"), (pr["author"] or {}).get("__typename")
+    if pr["isDraft"] or pr["mergeable"] == "UNKNOWN" or login not in (BOTS if kind == "Bot" else TEAM_AGENTS | {OWNER}):
         return None, []
-    quiet = now - when(pr["updatedAt"])
-    checks = (pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}).get("state")
+    rollup = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {"state": None, "contexts": {"nodes": []}}
     threads = pr["reviewThreads"]
     open_threads = [t for t in threads["nodes"] if not t["isResolved"]]
-    reviews = markers(pr, "reviewed-head", {REVIEWER})
-    reviewed = any(value == head for value, _ in reviews)
-    reviewed_at = max((t for _, t in reviews), default=datetime.min.replace(tzinfo=timezone.utc))
-    verdicts = [value for value, _ in markers(pr, "shipping-head", WORKER_ACCOUNTS) if value.startswith(head)]
+    review, reviewed_at = for_head(pr, "reviewed-head", {REVIEWER})
+    shipping, shipped_at = for_head(pr, "shipping-head", WORKER_ACCOUNTS)
+    told, _ = for_head(pr, "stalled-head", WORKER_ACCOUNTS)
+    updated = when(pr["updatedAt"])
 
-    if not reviewed or any(answered(t, reviewed_at) for t in open_threads):
-        return ("review", []) if quiet >= REVIEW_AFTER else (None, [])
+    if shipping == "ASK":
+        return ("notify", ["owner"]) if told is None else (None, [])
+    # A thread closed without a new commit still goes back to mu, who found it.
+    if review is None or answered(threads["nodes"], reviewed_at) or (review != "LGTM" and not open_threads):
+        return ("review", []) if now - updated >= REVIEW_AFTER else (None, [])
 
-    waits = []
+    waits = {}
     if open_threads or threads["totalCount"] > len(threads["nodes"]):
-        waits.append("open threads")
-    # Shipping repairs a failed check only on a bot's PR, and a conflict on any PR.
-    if checks in ("FAILURE", "ERROR") and not is_bot:
-        waits.append("failed checks")
-    if verdicts and verdicts[-1].endswith("FAIL"):
-        waits.append("Shipping FAIL")
+        waits["open threads"] = max((when(c["createdAt"]) for t in open_threads for c in t["comments"]["nodes"]), default=updated)
+    # Shipping repairs a failed check only on a dependency bot's PR, and a conflict on any PR.
+    if rollup["state"] in ("FAILURE", "ERROR") and login not in DEPENDENCY_BOTS:
+        waits["failed checks"] = failed_at(rollup) or updated
+    if pr["reviewDecision"] == "CHANGES_REQUESTED":
+        waits["changes requested"] = max((when(r["createdAt"]) for r in pr["reviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"), default=updated)
+    if shipping == "FAIL":
+        waits["Shipping FAIL"] = shipped_at
 
     if not waits:
-        return ("ship", []) if checks not in ("PENDING", "EXPECTED") and not verdicts else (None, [])
-    told = any(value == head for value, _ in markers(pr, "stalled-head", WORKER_ACCOUNTS))
-    if quiet < STALLED_AFTER or told or author.get("login") in TEAM_AGENTS:
+        return ("ship", []) if rollup["state"] not in ("PENDING", "EXPECTED") and shipping is None else (None, [])
+    if now - max(waits.values()) < STALLED_AFTER or told is not None or login in TEAM_AGENTS:
         return None, []
-    return "notify", waits
+    return "notify", list(waits)
 
 
 def open_prs(name):

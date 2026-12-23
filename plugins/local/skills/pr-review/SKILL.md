@@ -7,7 +7,7 @@ description: "How the Orca bot mu (mu-wwwy) reviews a PR and posts the verdict a
 
 mu reviews a PR and posts the verdict with gh as `mu-wwwy`. It never approves or merges. What to look for is not here: follow the Review playbook that mu's SOUL and the automation prompt point to.
 
-End the body with a line `reviewed-head: <40-character SHA>`. Whoever merges the PR reads that line to tell whether the current head has been reviewed.
+End the body with a line `reviewed-head: <40-character SHA> LGTM` when there is no new finding and no open thread, and `reviewed-head: <40-character SHA> findings` otherwise. Whoever merges the PR reads that line to tell whether the review is done.
 
 ## Ground rules
 
