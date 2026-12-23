@@ -7,9 +7,10 @@
    - With agreed requirements: read them and the prototype at the version the owner agreed to, and judge each requirement.
    - Without: run the parent and the head, and judge whether the change does what the PR says.
 3. On a `FAIL`, post the verdicts on the PR and stop. Do not fix the code.
-4. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when the [blast radius](../../blast-radius/SKILL.md) is `high`. Say what changes for the user and what the owner has to decide.
-5. When every requirement passes, write the feature into the feature map in the `verify-<app>` skill, add its new terms to the Glossary in AGENTS.md, and push both to the last PR.
-6. Post the verdicts on the PR with the head SHA. They cover that diff: when a later push changes its `git patch-id`, start over.
-7. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then point the next PR at trunk.
+4. Rate the change's [blast radius](../../blast-radius/SKILL.md) yourself. When you disagree with the PR's rating, correct it in the PR with your reason.
+5. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when the blast radius is `high`. Say what changes for the user and what the owner has to decide.
+6. When every requirement passes, write the feature into the feature map in the `verify-<app>` skill, add its new terms to the Glossary in AGENTS.md, and push both to the last PR.
+7. Post the verdicts on the PR with the head SHA. They cover that diff: when a later push changes its `git patch-id`, start over.
+8. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then point the next PR at trunk.
 
 **Reply:** the verdict and evidence for each requirement, what the owner has to decide, what merged, and what changed in the feature map.
