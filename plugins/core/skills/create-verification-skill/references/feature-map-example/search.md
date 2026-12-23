@@ -7,7 +7,7 @@ Search lets a user find notes by title or body text, inspect a matching note, an
 People remember a word from a note but not where it is, so search must find it without browsing.
 
 - Notes are found by a word in the title or the body.
-- A query with no match says so, and looks different from a search that failed.
+- A query with no match says so.
 
 ## Sub-features
 

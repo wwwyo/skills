@@ -33,7 +33,7 @@ Step 4 is usually one small script that imports the same library the app ships a
 Rate what happens to the users if the change goes wrong.
 
 - `high`: they are hit, and it is critical. They lose data or money, someone sees or does what they should not, or they can't use the app for what it is for.
-- `mid`: they are hit, but it is a small inconvenience, or a revert puts it back.
+- `mid`: they are hit, but not critically. It is a small inconvenience, or a revert puts everything back.
 - `low`: they are not hit. A wording or color change, or a change they never see.
 
 Follow the rating with one sentence on what could break and for whom.
