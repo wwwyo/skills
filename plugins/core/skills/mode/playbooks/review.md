@@ -17,8 +17,7 @@
    - should: a dependency from an unfamiliar publisher or with an install script.
    - should: a release under seven days old, when the PR body does not name the security fix it brings and the date the seven days end.
    - should: a hand-written version of something a standard library already does.
-4. With a checkout of the head, run the change the way a user would, and report `PASS` or `FAIL` with what you ran, plus before and after screenshots for UI. Otherwise say the review was read-only.
-5. Write each finding as `must`, `should`, or `nit` at `path:line`, with what breaks, for whom, and when. `must` breaks behavior, data, or security, or a must rule above. "No findings" is a valid review.
-6. Close with "safe to merge", or "fix first" and the must items.
+4. Write each finding as `must`, `should`, or `nit` at `path:line`, with what breaks, for whom, and when. `must` breaks behavior, data, or security, or a must rule above. "No findings" is a valid review.
+5. Close with "safe to merge", or "fix first" and the must items.
 
 Never push, edit code, request changes, or merge. How to post and when to approve belong to the caller.
