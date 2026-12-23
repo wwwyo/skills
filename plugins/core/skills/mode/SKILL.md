@@ -20,7 +20,7 @@ The remaining triggers live only here:
 - Code → name the data shape first. Across a function boundary → [architect](../architect/SKILL.md). Fan-out → parallel subagents. Contested design → [interrogate](../interrogate/SKILL.md).
 - Prose, your reply included → [unslop-writing](../unslop-writing/SKILL.md). Docs, PR descriptions, commit messages → [technical-writing](../technical-writing/SKILL.md).
 - Before review → [no-comments](../no-comments/SKILL.md).
-- Shipping UI → drive it the way a user would with the [e2e](../e2e/SKILL.md) skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
+- Shipping UI → drive it the way a user would, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
 - UI → implementation and review follow the screens agreed in [proto](../proto/SKILL.md), under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
 - UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → [design-system](../design-system/SKILL.md) first). Never hard-code a value the tokens lack. Before adding a UI library → [pick-ui-library](../pick-ui-library/SKILL.md). Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.

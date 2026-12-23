@@ -53,9 +53,5 @@
   {"id":"langfuse-boundary-positive","skill":"langfuse","should_trigger":true,"query":"Langfuseのprompt管理とdatasetを使って、同じ入力で2種類のpromptを評価したい。CLIのresource discoveryから確認して。"},
   {"id":"langfuse-boundary-negative","skill":"langfuse","should_trigger":false,"query":"LLM APIのJSONレスポンスをローカルfixtureでunit testしたい。観測SaaSやLangfuseへデータを送る必要はない。"},
   {"id":"secret-positive","skill":"secret-env","should_trigger":true,"query":"新しいAPI keyをmise+ageで安全に管理し、project scopeだけに注入したい。暗号化した設定の追加手順を確認して。"},
-  {"id":"secret-near-miss","skill":"secret-env","should_trigger":false,"query":"shell変数と環境変数の違いを説明して。keyやtokenの追加・移動・設定変更をする依頼ではありません。"},
-  {"id":"e2e-positive","skill":"e2e","should_trigger":true,"query":"tester-army/e2eをこのアプリに導入し、PRDのログインとノート作成・編集・削除を検証するテストを書いて。既存fixtureを再利用してローカルで実行して。"},
-  {"id":"e2e-near-miss","skill":"e2e","should_trigger":false,"query":"この純粋関数の境界条件をunit testに追加して。ブラウザ操作やE2E runnerの導入は不要。"},
-  {"id":"e2e-cache-positive","skill":"e2e","should_trigger":true,"query":"e2e runnerのagent.actで書いたログインが毎回モデルを呼んでいる。cache replayの設定と固定Playwright操作への切り替えを確認して。"},
-  {"id":"e2e-cache-near-miss","skill":"e2e","should_trigger":false,"query":"APIのHTTPキャッシュが更新後も古いレスポンスを返す原因を調べて。ブラウザのE2Eテストやagent.actのcacheを扱う依頼ではない。"}
+  {"id":"secret-near-miss","skill":"secret-env","should_trigger":false,"query":"shell変数と環境変数の違いを説明して。keyやtokenの追加・移動・設定変更をする依頼ではありません。"}
 ]

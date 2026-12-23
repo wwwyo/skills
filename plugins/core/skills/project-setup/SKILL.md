@@ -121,12 +121,6 @@ product・公開 PJ では**ロゴ・ワードマークを独立した完了項�
 
 [導入手順](references/project-skills.md) に従い、合意した技術スタックの skill を探す。ユーザーが承認したものだけを対象 repo に配置し、Claude 用の相対 symlink と取得元・commit SHA の記録を残す。
 
-#### e2e 初期化（ブラウザ・モバイル UI がある場合）
-
-[e2e skill](../e2e/SKILL.md) の導入手順（[OpenCode Go setup](../e2e/references/opencode-go.md)）に従う。`e2e init` は対話 terminal が必須で非対話 session では実行できず、`--yes` は Vercel 既定・共通 skill・MCP 登録を強制するため使わない。
-
-[config template](../e2e/assets/e2e.config.ts) を repo root にコピーし、URL・起動コマンドを対象アプリに合わせる。依存関係は `bun add -d` で導入し、ステップ 5 の exact pin・cooldown に従う。Go など JS/TS 以外の repo でも、e2e を入れるなら Bun を mise の tool に加え（`setup.sh tools bun`）、`bunfig.toml` を置く。e2e skill の手順にある `npx`・`pnpm exec`・`pnpm dlx` は `bun x --bun` に読み替え、`test:e2e` script でも `--bun` を残す（PATH に別の Node.js があると、`--bun` 無しではそちらで動く）。`test:e2e` script と `.e2e/` の gitignore を加え、config・テストの雛形を初回 commit に含める。
-
 ### 10. GitHub リポジトリ作成
 
 ユーザーに public / private を確認してから実行する。**public を選んだ場合は LICENSE を入れるかも確認する**（入れるなら license の種類も。迷ったら MIT。private なら不要）。入れる場合は初回 commit 前に生成する（`gh repo create --license` は `--source`/`--push` と併用できないため）。key 一覧は `gh api licenses --jq '.[].key'`。script は年と著作者の placeholder を埋め、残った placeholder を `placeholders_remaining` で返す。空でなければ手で埋める。

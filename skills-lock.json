@@ -92,13 +92,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
-    "e2e": {
-      "computedHash": "98ff266c649a552ffe8991eb26d433566b5c38ec83283bd4af79bcaa2684a7d7",
-      "skillPath": "skills/e2e/SKILL.md",
-      "source": "tester-army/e2e",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/tester-army/e2e.git"
-    },
     "emil-design-eng": {
       "computedHash": "43248a2940206f1b9a2074b0416539a1f53b42943647d383d060f02dc799b5dd",
       "skillPath": "skills/emil-design-eng/SKILL.md",
