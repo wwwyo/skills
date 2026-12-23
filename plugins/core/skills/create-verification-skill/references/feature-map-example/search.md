@@ -1,6 +1,13 @@
 # Search notes
 
-Search lets a user find notes by title or body text, inspect a matching note, and distinguish no matches from an unavailable search.
+Search lets a user find notes by title or body text and open a matching note.
+
+## Requirements
+
+People remember a word from a note but not where it is, so search must find it without browsing.
+
+- Notes are found by a word in the title or the body.
+- A query with no match says so.
 
 ## Sub-features
 
