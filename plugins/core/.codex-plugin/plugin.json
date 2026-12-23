@@ -1,7 +1,7 @@
 {
   "name": "core",
   "version": "0.1.0",
-  "description": "環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D を扱う skill（unslop・design-system・emilkowalski/skills・CloudAI-X/threejs-skills 由来）。入口は mode。claude.ai アカウントと local の両方で使う。3D のモデル作りと描画は baku（`ba` CLI）で行う",
+  "description": "環境に依存しない汎用 skill と、UI の見た目・動き・モバイルの挙動・3D を扱う skill（unslop・design-system・emilkowalski/skills・CloudAI-X/threejs-skills 由来）。入口は mode。claude.ai アカウントと local の両方で使う。3D のモデル作りと描画は、`ba` が入っている環境で baku を使う",
   "author": {
     "name": "wwwyo",
     "url": "https://github.com/wwwyo"
