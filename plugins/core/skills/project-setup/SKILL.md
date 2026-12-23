@@ -101,7 +101,7 @@ format は Bun に標準で入っている `bun fmt`、lint は oxlint を既定
 
 プロジェクトの概要と規約を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックを技術スタックの節に反映する。
 
-コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。重要な要件だけ `document` skill で PRD を Artifact に書く。
+コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 11）に置く。
 
 #### playground の場合
 
@@ -179,7 +179,7 @@ updates:
 
 package ごとに PR を分けると、同じ lockfile の更新が merge のたびにずれて rebase 待ちになり、版を揃える必要のある `ai` と `@ai-sdk/*` 等が別 PR では型検査を通らないこともある。まとめることで、version update の open PR 上限（既定で ecosystem ごとに5件）に詰まって他の更新が出ない状況も減らす。
 
-生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記するようステップ 12 の handoff に含める。
+生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記することを完了報告に書く。
 
 JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request` で動かす理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
 
@@ -201,14 +201,6 @@ public の repo は、未解消の review thread があると merge できない
 - `wiki/life/project-focus.md` の PJ 一覧・フォーカスに反映する
 - `wwwyo/me` の root `AGENTS.md` の「他 repo」の個人 PJ 一覧に 1 行足す（`wwwyo/me` は個人の home。[home repo](references/home-repo.md)）
 - `wwwyo/me` の `wiki/AGENTS.md` の書き込み後チェックで検証し、`wwwyo/me` の `AGENTS.md` の checkout 規約に従って、この PJ 登録で変更したファイルだけを stage・commit・push する。push の成功までをステップ 11 の完了条件とする
-
-### 12. 最初の PRD へ handoff
-
-setup 完了後、作成した repo を作業ディレクトリとする agent session へ handoff し、`document` skill で最初の PRD を書く。
-
-- 引き継ぎ prompt に、対象 repo の絶対パス・GitHub URL・合意済みの目的と tech stack・setup の完了状況を含める。wiki の PJ ページを作成した場合はその参照先も渡す
-- 対象 repo の `AGENTS.md` と `document` skill の PRD ガイドラインを読み、最初の機能のヒアリングから PRD 作成を進めるよう依頼する。最初に扱う機能が未定なら、その確認から始める。playground の場合は最初に取り組む PoC を対象にする
-- handoff の送信と引き継ぎ先のターン開始を確認し、repo・session の参照先をユーザーへ報告する。todo list の最終項目は、この開始確認で完了にする
 
 ## 完了報告の表現
 
