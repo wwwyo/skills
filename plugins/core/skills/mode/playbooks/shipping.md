@@ -11,6 +11,6 @@
 5. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when the blast radius is `high`. Say what changes for the user and what the owner has to decide.
 6. When every requirement passes, write the feature into that skill's feature map, add its new terms to the Glossary in the home repo's AGENTS.md, and land both with the change.
 7. Post the verdicts on the PR with the head SHA. They cover that diff: when a later push changes its `git patch-id`, start over.
-8. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then point the next PR at trunk.
+8. Merge from the bottom PR up, each once its current head is reviewed, its checks are green, and its review threads are resolved. Confirm it reached trunk, then point the next PR at trunk. After the last one, close the [Issue](../../issue/SKILL.md).
 
 **Reply:** the verdict and evidence for each requirement, what the owner has to decide, what merged, and what changed in the feature map.
