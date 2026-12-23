@@ -16,6 +16,7 @@
 6. **合意した内容を PR にし、GitHub Issue と紐付ける。**
    - 選ばれた案も含めて、合意した内容を全部 proto に入れる
    - home repo に GitHub Issue を作成し、ラベル `ready` と `priority: high` を付ける。1 つの機能につき 1 件にする。同じ機能の Issue が既にあれば、それを使う
+   - 未決の点が残っている時は、`ready` の代わりに `draft` を付けて作る。全部決まったら `ready` に替える
    - 優先度のラベルは `priority: high`・`priority: medium`・`priority: low` の 3 段階で、要件を書いた機能は high にする
    - Issue の本文には、その機能のフォルダの path だけを書く
    - [Opening a PR](opening-a-pr.md) に従い、home repo に PR を作る。本文に `Refs #<Issue の番号>` と書いて、Issue と紐付ける。`Closes` と書くと、PR を merge した時に Issue が閉じる
