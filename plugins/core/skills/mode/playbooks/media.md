@@ -1,8 +1,8 @@
 ### Media
 
-画像・音声・動画を生成・編集する。既存ファイルの変換・トリムだけの依頼はここに来ない。
+Generate or edit images, audio, or video. Requests that only convert or trim an existing file don't belong here.
 
-1. **経路を選ぶ。** 画像の生成・1枚の編集・複数画像の合成は [image-generation](../../image-generation/SKILL.md)、読み上げ・ナレーションは [audio-generation](../../audio-generation/SKILL.md)、動画は [video-generation](../../video-generation/SKILL.md) を開く。動画にナレーションを付けるなら両方読む
-2. **公式で確かめてから動く。** 料金・機能・API schema は公式資料で確認する。価格・提供形態は変わるので、skill に書いた値は確認日時点の記録として扱う
-3. **実課金の前に止まる。** 実課金・素材アップロード・実生成は、オーナーが明示的に許可するまで行わない。それまでの検証は `--help`・dry-run・公開 schema の読解で行う
-4. **見て確かめる。** 画像は実物を開いて見る。動画は複数フレームのスクリーンショットか録画で見る。音声は agent が聞けないので、文字起こしで台本と照合し、最後はオーナーに聞いてもらう
+1. **Pick the route.** To generate an image, edit one, or combine several, open [image-generation](../../image-generation/SKILL.md). For speech and narration, open [audio-generation](../../audio-generation/SKILL.md). For video, open [video-generation](../../video-generation/SKILL.md). For a video with narration, read both.
+2. **Check the official source before you act.** Confirm prices, features, and API schemas in the official docs. Prices and availability change, so treat values written in a skill as a record from the date they were checked.
+3. **Stop before spending.** Don't make paid calls, upload material, or generate for real until the owner explicitly allows it. Until then, verify with `--help`, dry runs, and public schemas.
+4. **Look at the result.** Open the image itself. Check a video in several frames or a recording. You can't hear audio, so compare a transcript with the script and have the owner listen last.

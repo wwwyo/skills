@@ -1,10 +1,10 @@
 ### Polish
 
-既存 UI の手直し。AI が作ったような見た目を、性格のあるデザインにし、スマホで触ったときにネイティブのように感じさせる。
+Rework an existing UI. Turn an AI-looking interface into a design with character that feels native on a phone.
 
-1. **方向を決める。** [unslop](../../unslop/SKILL.md) を読み、プロダクトから方向を決める
-2. **unslop の順で直す。** 余白 → 色 → icon → 文言 → 文字 → layout → 細部 → 動き。前の段が決まる前に後ろの段をいじらない。色と文字は `design/tokens/*.css` の token に寄せる
-3. **細部を詰める。** [emil-design-eng](../../emil-design-eng/SKILL.md) で押下・hover の状態、popover の起点、tooltip の間合い、transition と keyframe の使い分けを見る
-4. **壊してみる。** [break-ui](../../break-ui/SKILL.md) で最悪のデータを流す
-5. **前後を見比べる。** 直す前と後のスクリーンショットを並べて報告する
-6. **スマホで触って確かめる。** スマホで使う UI なら、[mobile-native](../../mobile-native/SKILL.md) で sticky な hover、tap highlight、100vh、入力時のズーム、notch、長押しの選択、status bar を順に確かめる。シートやスワイプがあれば [gestures](../../gestures/SKILL.md)、物理的な動きや素材感は [apple-design](../../apple-design/SKILL.md)。エミュレータだけで終えず実機で確かめ、確かめられなかった項目は未確認として報告に残す
+1. **Set the direction.** Read [unslop](../../unslop/SKILL.md) and derive the direction from the product.
+2. **Fix in unslop's order.** Spacing → color → icons → copy → type → layout → details → motion. Don't touch a later stage before the earlier one is settled. Move colors and type to the tokens in `design/tokens/*.css`.
+3. **Refine the details.** Use [emil-design-eng](../../emil-design-eng/SKILL.md) for press and hover states, popover origins, tooltip timing, and the choice between transitions and keyframes.
+4. **Try to break it.** Run worst-case data through it with [break-ui](../../break-ui/SKILL.md).
+5. **Compare before and after.** Put the screenshots side by side in the report.
+6. **Try it on a phone.** For a UI used on phones, go through [mobile-native](../../mobile-native/SKILL.md) in order: sticky hover, tap highlight, 100vh, input zoom, the notch, long-press selection, the status bar. For sheets and swipes use [gestures](../../gestures/SKILL.md); for physical motion and materials use [apple-design](../../apple-design/SKILL.md). Check on a real device, not only an emulator, and report anything you couldn't check as unverified.

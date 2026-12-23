@@ -30,6 +30,7 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Eval の transcript は、実行中の harness がこの workspace のために残す場所から読む。原本の `agent-transcripts/` は Cursor の system prompt が渡す path で、Claude Code では渡されない
 - UI の合意は proto に集める。画面・流れ・案を `design/screens/` に持ち、合意した画面を実装とレビューが従うものにする。token の正本は `design/tokens/*.css`、方向と理由は `design/README.md` で、repo root の design.md は持たない。proto とアプリが同じ CSS を読むので、合意した見た目と実物の値がずれない
 - 要件定義は Requirements playbook に置く。何を作るかと手触りは人が決め、コードの設計は agent が持つので、合意を要件の段階の 1 回に集める。要件・画面・流れを proto で 1 つにまとめ、オーナーが直接見る。曖昧な依頼は、案を作る前に grilling で詰める。何を作るかの判断に人の時間を使うため。用語は AGENTS.md の Glossary を参照するだけにし、新しい用語は feature map を作る時に反映する。状態は home repo の Issue のラベルで持つ。Issue は合意の後に作り、`ready` は実装を始めてよい印にする。未決の点が残っている時と、合意した要件を変えている間は `draft` にし、決まっていない要件や古い要件で実装が始まらないようにする。合意した内容は、画面の有無によらず全部 home repo の `design/` に入れて PR にする。Issue は path・状態・優先度だけを持ち、PR と紐付ける。状態は Issue だけが持ち、要件の文書には書かない。両方に書くと、片方の更新が漏れる。要件を決めた機能の優先度は `high` にする。オーナーが時間を使って決めた機能を先に作るため。`medium` と `low` は、要件を決めずに作った Issue に使う。要件を 2 か所に書くと食い違い、PR と紐付けておけば、合意した時の版をたどれる。参照する skill（grilling・document・proto・unslop）に書いてあることは playbook に写さず、いつ使うかと、この流れだけの決まりを書く。写すと、片方を直した時に食い違う
+- playbook は全部英語で書く。原本と言語がそろい、1 つの playbook の中で言葉が混ざらないため
 - playbook には、Non-negotiables や他の skill の規則をその playbook だけ外す文を書かない。食い違う時は元の規則を直す。外す文があると、どちらに従うかを読む agent が毎回判断することになる
 - Authoring a skill playbook は原本の文を保ち、Cursor 内蔵の create-skill の代わりに repo の AGENTS.md に従わせる。道具の使い方は道具の skill に書く、skill は単体で成り立たせる、例外を書かない、の 3 つを足す。同じ説明が複数の skill に散ると、片方だけ直って食い違うため
 - Opening a PR は、作業に Issue があれば PR と紐付ける。合意した要件から実装までを Issue でたどれるようにするため

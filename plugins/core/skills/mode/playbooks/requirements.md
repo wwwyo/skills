@@ -1,13 +1,13 @@
 ### Requirements
 
-**何を作るかはオーナーが決める。調べ、形にして、合意を取る。**
+**The owner decides what to build. You investigate, give it shape, and get agreement.**
 
-1. 依頼、home repo の GitHub Issue、AGENTS.md の Story と Glossary、feature map、動いているアプリを見る。合意した要件を変える時は、その Issue のラベルを `draft` に替える。
-2. [document](../../document/SKILL.md) skill の [PRD ガイドライン](../../document/references/prd.md) に従い、要件と変更する repo を home repo の [proto](../../proto/SKILL.md) に書く。別々にリリースしても役に立つものは、別の機能に分ける。
-3. 人が触る画面がある機能では、画面と流れも proto に作る。画面の要件は、screen に doc として書き込む。見た目は [unslop](../../unslop/SKILL.md) skill、動きは [Motion](motion.md) で決める。自分で決められない点だけを案に分け、推しを先頭に置く。
-4. スマホの幅で最初から最後まで操作し、要件を全部満たすことを確かめる。
-5. プロトタイプのリンク、触ってほしい流れ、決めてほしい点と推しをオーナーに見せる。オーナーが合意するまで、次に進まない。
-6. [Opening a PR](opening-a-pr.md) に従い、合意した内容を home repo の PR にする。
-7. 1 つの機能につき 1 件の GitHub Issue を home repo に作り、PR と紐付ける。本文には、機能のフォルダの path だけを書く。ラベルは `ready` と `priority: high` を付ける。未決の点が残る時は、`ready` の代わりに `draft` を付ける。
+1. Look at the request, the home repo's GitHub Issues, the Story and Glossary in AGENTS.md, the feature map, and the running app. When agreed requirements change, switch the Issue's label to `draft`.
+2. Follow the [PRD guidelines](../../document/references/prd.md) in [document](../../document/SKILL.md). Write the requirements and the repos to change in the home repo's [proto](../../proto/SKILL.md). Split out anything that is useful when released on its own as a separate feature.
+3. When people touch a screen in the feature, build the screens and the flow in proto too. Write each screen's requirements into the screen as docs. Use [unslop](../../unslop/SKILL.md) for the look and [Motion](motion.md) for movement. Make variants only for points you can't decide yourself, with your pick first.
+4. Walk through the whole flow at phone width and confirm it meets every requirement.
+5. Show the owner the prototype link, the flow to try, and the points to decide with your picks. Do not continue until the owner agrees.
+6. Run [Opening a PR](opening-a-pr.md) to put what was agreed into the home repo.
+7. Create one GitHub Issue per feature in the home repo and link it to the PR. The body holds only the path of the feature's folder. Label it `ready` and `priority: high`. While a point is still undecided, use `draft` instead of `ready`.
 
-**Reply:** 合意の前は、手順 5 の内容を伝える。合意の後は、PR と Issue のリンクを伝える。
+**Reply:** before agreement, what step 5 shows. After agreement, the links to the PR and the Issues.
