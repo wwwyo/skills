@@ -64,8 +64,8 @@ cases = {
 
     "Dependabot conflict": (pr("dependabot", **CONFLICT), "repair"),
     "Dependabot failed checks": (pr("dependabot", checks="FAILURE"), "repair"),
-    "Dependabot open thread": (pr("dependabot", posts=[REVIEWED], threads=[OPEN]), "repair"),
-    "Dependabot Shipping FAIL": (pr("dependabot", posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "repair"),
+    "Dependabot open thread": (pr("dependabot", posts=[REVIEWED], threads=[OPEN]), "notify"),
+    "Dependabot Shipping FAIL": (pr("dependabot", posts=[REVIEWED, post("wwwyo", f"shipping-head: {SHA} FAIL")]), "notify"),
     "Dependabot just moved": (pr("dependabot", moved=30, checks="FAILURE"), None),
     "owner's conflict": (pr(posts=[REVIEWED], **CONFLICT), "repair"),
     "repair did not fix it": (pr("dependabot", checks="FAILURE", posts=[post("mu-wwwy", f"repair-head: {SHA}")]), "notify"),
@@ -92,7 +92,7 @@ def run(*repos):
 
 
 code, out = run("wwwyo/skills")
-got = {names[p["number"]]: p["action"] for p in out}
+got = {names[p["number"]]: "repair" if p["action"] == "ship" and p["waits_on"] else p["action"] for p in out}
 wrong = {n: (got.get(n), want) for n, (_, want) in cases.items() if got.get(n) != want}
 assert code == 0 and not wrong, f"(got, want): {wrong}"
 assert run("wwwyo/empty") == (1, [])

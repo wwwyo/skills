@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the open PRs that need something from mu now, each with an action: review, ship, repair, or notify.
+"""List the open PRs that need something from mu now, each with an action: review, ship, or notify.
 
 Exits 1 when there are none, so it also serves as the automation's precheck.
 
@@ -82,8 +82,9 @@ def decide(pr, now):
     if quiet < STALLED_AFTER or author.get("login") in TEAM_AGENTS:
         return None, []
     repairs = [value for value, _ in markers(pr, "repair-head", WORKER_ACCOUNTS)]
-    if (is_bot or waits == ["conflict"]) and head not in repairs and len(repairs) < MAX_REPAIRS:
-        return "repair", waits
+    repairable = {"conflict", "failed checks"} if is_bot else {"conflict"}
+    if set(waits) <= repairable and head not in repairs and len(repairs) < MAX_REPAIRS:
+        return "ship", waits
     told = any(value == head for value, _ in markers(pr, "stalled-head", WORKER_ACCOUNTS))
     return (None, []) if told else ("notify", waits)
 
