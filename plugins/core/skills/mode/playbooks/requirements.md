@@ -14,10 +14,10 @@
 4. **要件とプロトタイプを照らし合わせる。** proto の `diagnostics` が出した問題を直す。その後、スマホの幅で最初から最後まで操作し、要件を全部満たすことを確かめる。
 5. **オーナーに見せて合意する。** プロトタイプのリンク、触ってほしい流れ、決めてほしい点と推しを伝える。画面が無い機能では、作る理由と要件を伝える。直したら同じリンクに出し、変えた所を伝える。オーナー本人が合意すると書くまで、次の手順に進まない。
 6. **合意した内容を PR にし、GitHub Issue と紐付ける。**
-   - 選ばれた案も含めて、合意した内容を全部 proto に入れ、home repo の PR にする
+   - 選ばれた案も含めて、合意した内容を全部 proto に入れる
    - home repo に GitHub Issue を作成し、ラベル `ready` と `priority: high` を付ける。1 つの機能につき 1 件にする。同じ機能の Issue が既にあれば、それを使う
    - 優先度のラベルは `priority: high`・`priority: medium`・`priority: low` の 3 段階で、要件を書いた機能は high にする
    - Issue の本文には、その機能のフォルダの path だけを書く
-   - PR の本文に `Refs #<Issue の番号>` と書いて紐付ける。`Closes` と書くと、PR を merge した時に Issue が閉じる
+   - [Opening a PR](opening-a-pr.md) に従い、home repo に PR を作る。本文に `Refs #<Issue の番号>` と書いて、Issue と紐付ける。`Closes` と書くと、PR を merge した時に Issue が閉じる
 
 **Reply:** 合意の前は、手順 5 の内容を伝える。合意の後は、PR と Issue のリンクを伝える。
