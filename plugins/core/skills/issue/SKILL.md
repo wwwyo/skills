@@ -16,7 +16,7 @@ An Issue is where a feature's state lives. It says what comes next, and nothing 
 
 An open Issue carries exactly one of these labels.
 
-- `draft`: a requirement is undecided or being changed. Do not build it.
+- `draft`: a requirement is undecided or being changed. Set it before you change agreed requirements. Do not build it.
 - `ready`: the owner agreed to the requirements. Anyone may start.
 - `in progress`: someone is building it. Set it before you write code, so no one else starts.
 
