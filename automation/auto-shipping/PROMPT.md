@@ -2,11 +2,11 @@
 
 Keep the open PRs moving. Only find and hand over: do not verify, fix, or merge.
 
-Go through the open PRs of the repos the automation names. Take the ones opened by the owner, the team's agents, Dependabot, Renovate, or `wwwyo-skillctrl-update`, and leave drafts and everyone else's alone: some of these repos are public. A `*-head` line counts only when the owner or the reviewer's account posted it for the current head.
+Run [candidates.py](candidates.py) with the repos the automation names, and act on the `action` of each PR it lists:
 
-- **Review** it with [pr-review](../../plugins/local/skills/pr-review/SKILL.md) when it has not moved for 15 minutes and has no `reviewed-head` line, or its threads were answered or resolved after that line.
-- **Ship** it when the review says `LGTM`, every thread is resolved, and the checks passed: start a worker on the [Shipping playbook](../../plugins/core/skills/mode/playbooks/shipping.md). A conflict, or failed checks on a Dependabot or Renovate PR, does not hold it back. PRs in one stack or for one Issue are one change: start it once all of them are ready.
-- **Tell the owner** in [Slack](../../plugins/team/skills/slack/SKILL.md) when a worker ended with `ASK`, or when the PR has waited an hour for its author on open threads, failed checks, requested changes, or a Shipping `FAIL`. Then comment on the PR with a line `stalled-head: <40-character SHA>`, and do not tell them again for that head.
+- `review`: the PR waits for a review. Review it with [pr-review](../../plugins/local/skills/pr-review/SKILL.md).
+- `ship`: the review is done. Start a worker on the [Shipping playbook](../../plugins/core/skills/mode/playbooks/shipping.md). PRs in one stack or for one Issue are one change: start it once all of them are `ship`.
+- `notify`: the PR has waited on its author for an hour, or waits on the owner. In [Slack](../../plugins/team/skills/slack/SKILL.md), tell the owner what `waits_on` says, or ask what the worker's comment on the PR asks. Then comment on the PR with a line `stalled-head: <40-character SHA>`.
 
 ## Start a worker
 
