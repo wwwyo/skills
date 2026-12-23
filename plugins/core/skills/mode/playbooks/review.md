@@ -12,7 +12,7 @@ Review triage (`../references/review-triage.md`) is the other direction: it hand
    - Types and reruns: [principle-type-system-discipline](../../principle-type-system-discipline/SKILL.md), [principle-make-operations-idempotent](../../principle-make-operations-idempotent/SKILL.md).
    - Risky surfaces (migrations, permissions, public APIs, CI workflows, shared config): run the [blast-radius](../../blast-radius/SKILL.md) skill and follow the breakage past the diff.
    - Leftovers: debug output, dead code, commented-out code, stray files.
-   - UI: before and after screenshots (or say the review was read-only) next to proto's `render` of the agreed screens, values off the `design/tokens/*.css` tokens, and the AI tells [unslop](../../unslop/SKILL.md) lists, [break-ui](../../break-ui/SKILL.md)'s worst data, [review-animations](../../review-animations/SKILL.md) for motion, [mobile-native](../../mobile-native/SKILL.md) for a phone UI. A look you would merely prefer is not a finding.
+   - UI: before and after screenshots (or say the review was read-only), values off the `design/tokens/*.css` tokens, and the AI tells [unslop](../../unslop/SKILL.md) lists, [break-ui](../../break-ui/SKILL.md)'s worst data, [review-animations](../../review-animations/SKILL.md) for motion, [mobile-native](../../mobile-native/SKILL.md) for a phone UI. A look you would merely prefer is not a finding.
 3. **Hold the repository rules.** Each item carries its own severity.
    - must: a plaintext secret, credential, or a committed `*.local.*` file.
    - must: a header, token, cookie, or request body written to a log or an error message.

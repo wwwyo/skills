@@ -2,6 +2,14 @@
 
 Create note lets a user save a titled note from the browser or CLI, cancel an unfinished draft, and confirm the saved note from a second user-facing view.
 
+## Requirements
+
+People jot something down in the middle of other work, so a note must be quick to start and safe once saved.
+
+- A note can be started from any screen in the browser, and from the terminal.
+- A saved note is still there after the app restarts.
+- A canceled draft leaves nothing behind.
+
 ## Sub-features
 
 - `create-open` opens a blank editor from each browser entry point.

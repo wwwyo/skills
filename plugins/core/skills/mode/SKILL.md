@@ -1,6 +1,6 @@
 ---
 name: mode
-description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when deciding what to build and agreeing on its requirements, implementing a feature, designing or polishing UI, adding motion, making a web app feel native on a phone, building a 3D scene, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, or video, writing or editing a skill, or when asked to work in this style or run /mode.
+description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when deciding what to build and agreeing on its requirements, implementing a feature, evaluating a finished feature against its requirements, designing or polishing UI, adding motion, making a web app feel native on a phone, building a 3D scene, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, or video, writing or editing a skill, or when asked to work in this style or run /mode.
 icon: crown
 color: yellow
 ---
@@ -103,7 +103,7 @@ Match the task to a playbook and open its steps at `playbooks/<title>.md`, with 
 - Build: Feature, 3D, Authoring a skill.
 - Refine: Polish, Motion, Refactoring, Perf issue.
 - Fix: Bug fix, Investigation, Runtime forensics, Trace forensics.
-- Verify: Review, Visual parity, Eval, Hillclimb.
+- Verify: Review, Evaluating a feature, Visual parity, Eval, Hillclimb.
 - Ship: Opening a PR, Shipping, Babysit.
 - Long runs: Multi-phase plan, Autonomous run, Autopilot-full, Autopilot-stack, Pause safely.
 - Assets: Media.
