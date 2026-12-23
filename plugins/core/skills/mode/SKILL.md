@@ -17,21 +17,21 @@ The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
 - Starting any agent → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path.
-- Code → name the data shape first. Across a function boundary → **architect**. Fan-out → parallel subagents. Contested design → **interrogate**.
-- Prose, your reply included → **unslop-writing**. Docs, PR descriptions, commit messages → **technical-writing**.
-- Before review → **no-comments**.
-- Shipping UI → drive it the way a user would with the **e2e** skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
+- Code → name the data shape first. Across a function boundary → [architect](../architect/SKILL.md). Fan-out → parallel subagents. Contested design → [interrogate](../interrogate/SKILL.md).
+- Prose, your reply included → [unslop-writing](../unslop-writing/SKILL.md). Docs, PR descriptions, commit messages → [technical-writing](../technical-writing/SKILL.md).
+- Before review → [no-comments](../no-comments/SKILL.md).
+- Shipping UI → drive it the way a user would with the [e2e](../e2e/SKILL.md) skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
 - UI → implementation and review follow the screens agreed in [proto](../proto/SKILL.md), under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
-- UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → **design-system** first). Never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
+- UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → [design-system](../design-system/SKILL.md) first). Never hard-code a value the tokens lack. Before adding a UI library → [pick-ui-library](../pick-ui-library/SKILL.md). Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
-- A number you measured → **benchmark-checklist**.
+- A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
 - A design or plan the user will see (PRD, Design Doc, domain model, multi-PR plan, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
 
 ## Principles
 
-Read the leaf skill in full for any principle you apply. Each entry names when it applies. Each leaf is the **principle-<title>** skill, with the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name.
+Read the leaf skill in full for any principle you apply. Each entry names when it applies. Each leaf is at `../principle-<title>/SKILL.md` from this file, with the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name.
 
 **Core**
 
@@ -59,7 +59,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 - **Prove It Works.** After a task, before declaring done. Verify against the real artifact, not a proxy or "it compiles".
 - **Fix Root Causes.** Debugging. Trace each symptom back to the first place the system went wrong and fix it there. A guard is a fix only when the state it handles is legitimate.
-- **Sequence Work into Verifiable Units** (**principle-sequence-verifiable-units**). Multi-step work (sweeps, migrations, runs of similar edits) and how you stack commits and PRs. Break work into small units that each end in a check, verify each before the next, and order delivery so the sequence proves itself.
+- **Sequence Work into Verifiable Units** ([principle-sequence-verifiable-units](../principle-sequence-verifiable-units/SKILL.md)). Multi-step work (sweeps, migrations, runs of similar edits) and how you stack commits and PRs. Break work into small units that each end in a check, verify each before the next, and order delivery so the sequence proves itself.
 - **Test Behavior, Not Implementation.** Writing, changing, or keeping a test. Assert what the code's users can observe, so the test fails when that behavior breaks and keeps passing when only the internals change.
 - **Explain the Number.** Apply before you measure, and before you trust, report, or act on a number you measured (a speedup, a regression, a throughput, a latency, or an eval result). Find what limits it, and rule out that it measured something other than the work you think.
 
@@ -83,7 +83,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Subagents run on the parent's model.** Spawn the general-purpose subagent and omit `model`, for every role: code, prose, judgment, review panels, and verification. Routed workflow skills (`interrogate`) follow the same rule.
+**Subagents run on the parent's model.** Spawn the general-purpose subagent and omit `model`, for every role: code, prose, judgment, review panels, and verification. Routed workflow skills ([interrogate](../interrogate/SKILL.md)) follow the same rule.
 
 **Defaults for every subagent call.** Run in the background, keep MCP access, and pass file pointers instead of inlined context.
 
@@ -97,7 +97,7 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 ## Playbooks
 
-Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
+Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the [figure-it-out](../figure-it-out/SKILL.md) skill.
 
 - Define: Requirements.
 - Build: Feature, 3D.
