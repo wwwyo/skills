@@ -10,14 +10,14 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - Feature は原本の手順の並びを保つ。原本と違うのは、誰が・なぜ・何をできるようになるかを理解する所から始めること（条件の一覧として読むだけだと、書いていない所の判断が目的からずれるため）、実装を subagent に渡す手順を持たないことの 2 つ。コードの設計・データモデル・API は agent が決め、人の合意を待つ手順を持たない。何を作るかと画面は Requirements で決める。テストの種類や順番は決めない。mock を使うテストは書かない。mock は実物とのずれを隠すため。単体テストは、CI の時間に見合う所にだけ書く。全部に書くと、CI が遅くなる割に見つかる不具合が少ないため。画面は、proto の試作と同じ見た目かを agent が目で見比べる。合意した見た目とのずれは、動作のテストでは見つからないため
 - 原本の Prototype playbook と、Non-negotiables の「走らせれば決まる分岐は prototype で決める」の行は持たない。見た目・流れ・手触りの案は Requirements playbook から proto で比べる。multi-phase-plan・Principles の Exhaust the Design Space も prototype を前提にしない書き方にする
 - review-triage は bot と人間の両方のレビューコメントを同じ基準で裁く（原本の bugbot-triage を一般化）
-- PR は ready で開く
+- PR は ready で開き、pr-auto-merge の対象にしてよい
 - watch-pr の bootstrap は原本どおり frozen な bun.lock を使う。dev 依存は `latest` ではなく lock が解決した版を exact で書く（repo の exact ピンの規約）
 - playbook から watcher を指す path は `../scripts/watch-pr/watch-pr` と playbook からの相対で書く
 - wwwyo 独自の Review playbook（`playbooks/review.md`）を持つ。PR を head の内容で判定する側の手順で、受けたレビューを捌く review-triage とは逆向き。観点は Principles の leaf と blast-radius に結び付け、wwwyo の must（平文の秘密・`*.local.*` の commit・依存の範囲指定）を持つ。投稿の仕方と approve の条件は呼び出し側（Orca の Auto Approve bot の pr-review など）に残す。Non-negotiables と playbook 一覧、description に Review を足す
 - Review playbook で書くレビューは、Non-negotiables の「返答で原則を名指しする」の例外にする（指摘は結果の重さで書く）
 - mode と playbook が指す skill は、全部相対 path のリンクにする。原本は太字の名前で指すが、command only の skill は名前だけでは開けないため。principle は略さず `principle-<title>` の名前で書く
 - UI の見た目・動き・3D・画像音声動画も mode の入口で拾う。playbook は作る（Feature・3D・Authoring a skill）・整える（Polish・Motion・Refactoring・Perf issue）・直す・確かめる・出す・長く回す・素材（Media）に分けて並べる。Review は UI の変更も同じ playbook で見る
-- Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは Shipping かユーザーに残る
+- Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは pr-auto-merge かユーザーに残る
 - stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（stack 拡張の skill を削除）。stack を扱う playbook（Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
 - pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込む。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
 - Review playbook の repository rules で読むのは AGENTS.md だけにする（判断の理由は commit と PR から辿る）

@@ -19,7 +19,7 @@ One channel per home repo:
 
 - Make the first line a headline that alone tells the kind, what, and what happens: `【相談】`, `【報告】`, `【連絡】`, and so on, then the subject (`【相談】レビュアーの thread を返信だけにする PR の merge 判断`, `【報告】fudoki#1211 の deploy が失敗した`).
 - Under the headline, put the conclusion first: what you found, decided or need. Then the details under **bold** headings (`**text**`; Slack's `*text*` comes out italic), as bullets (URLs, state, what you need from the reader), not long paragraphs.
-- Put a half-width space on both sides of `` `code` `` next to full-width text (brackets, particles): Slack doesn't make it inline code otherwise. Write `` （ `main.py` の ``, not `` （`main.py` の ``.
+- Put a half-width space on both sides of `` `code` `` next to full-width text (brackets, particles): Slack doesn't make it inline code otherwise. Write `` （ `pr_triage.py` の ``, not `` （`pr_triage.py` の ``.
 - Write lists in Markdown, which Orca turns into Slack lists. Never type `•` or `◦`: Slack shows them as plain characters that neither list nor indent.
   - Steps in order: `1.`, `2.`, `3.`.
   - Options to choose from: `-` items that start with `a.`, `b.`, `c.`.
