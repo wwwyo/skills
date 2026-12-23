@@ -1,10 +1,10 @@
-/* アプリの token の CSS をそのまま写す（:root は :host に直す） */
-:host {
+/* アプリもこのファイルをそのまま読める。:root はアプリに、:host はここの画面に効く */
+:root, :host {
   color-scheme: light;
   --paper: #fffdf8; --ink: #2b1d16; --quiet: #75655b; --line: #e6dccd; --field: #f3ebde; --tomato: #cf3a24; --leaf: #2f6b3c; --mint: #e5efe2; --butter: #fbe6c8; --bar: #2b1d16;
   color: var(--ink);
 }
-:host([data-theme="dark"]) {
+:root[data-theme="dark"], :host([data-theme="dark"]) {
   color-scheme: dark;
   --paper: #1c1511; --ink: #f6ece2; --quiet: #b5a498; --line: #3b2e26; --field: #30251e; --tomato: #d8452e; --leaf: #8fcf9b; --mint: #26382a; --butter: #4a3517; --bar: #44342a;
 }

@@ -1,115 +1,89 @@
 ---
 name: proto
-description: 要件と画面の流れを同じ画面で見て、触って確かめる HTML のプロトタイプを、毎回同じ形で作る。1フォルダが1機能のページになり、要件と、画面を線でつないだ流れを並べ、A・B・C の案をその場で選べる。画面は Lit で書く。CLI で置き場の作成・検査・スクリーンショットと、実装する agent に渡す要約ができる。
+description: Build an HTML prototype that shows requirements and the screen flow side by side, so people can check them by using them. One folder is one feature, with its requirements, a diagram of connected screens, and A/B/C choices to switch between on the spot. Screens are written in Lit; a CLI scaffolds, checks, takes screenshots and writes a single HTML file.
 disable-model-invocation: true
 ---
 
 # proto
 
-要件・流れ・手触りを、見て触って確かめるためのプロトタイプを作る。書くのは規約どおりのファイルだけで、一覧・要件のパネル・流れの図・触る画面は [CLI](scripts/proto.mjs) が土台と合わせて 1 つの HTML にする。土台は repo に写さない。足りないものがあれば、この skill の `assets/kit/` を直す。
+A prototype to see, use and check requirements, the screen flow and the feel of a product before the real thing is built. It is a folder of short text files. A CLI bundles them into one HTML file and adds the feature list, the requirements panel, the flow diagram, the playable screens and comments.
 
-どこに置き、いつまで残すかは、使う側が決める。この skill は置き場の中だけを扱う。コードは production に写さない。
+This page explains what proto is made of and what it can do. When to use it, in what order and how far to take it are up to you and the people you work with.
 
-## 規約
+## Concepts
 
-`proto.js` のあるフォルダが 1 つの置き場で、名前は何でもよい（`init` の既定は `design`）。中の `tokens/` と `components/` は、その置き場の全部の画面で共有する。
+- **One source for words, flow and screens.** A requirement, the screens that meet it and the actions between them are connected by name, so the diagram and the checks are drawn from the files and not maintained by hand
+- **Screens are real.** Each one is a working element that can be pressed and typed in, not a picture. The same element draws every state, so moving from one to the next can be tried as it would feel
+- **A screen is a state.** Loading, empty, failed and long content are screens in a flow like any other
+- **Alternatives are picked on the spot.** The flows a step could take have tabs where it happens, and the picked one is shown there and carried through the rest of the flow. The decided one is recorded in the files
+- **Everything can be pointed at.** Features, screens, alternatives, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
+- **Self-contained.** Nothing outside the folder is read, and the HTML loads nothing from outside
 
-```
-design/                        置き場
-├── proto.js               アプリの名前・画面の大きさ・条件（window.APP）
-├── tokens/                    色・文字・余白の値（*.css）
-├── components/                部品（*.js）と、どの画面・部品にも入る CSS（*.css）
-├── images/                    画像。画面では image("milk.jpg") で使う
-└── screens/<id>/              1フォルダ = 1機能 = 1ページ = パネルの1項目。id は URL と ref にもなる
-    ├── *.md                   要件など、パネルに出す文書。名前も中身も自由
-    ├── flow.js                どんな画面があり、何をすると次の画面になるか
-    └── screen.js              画面。<screen-<id>> という Lit の要素を1つ定義する
-```
+## Layers
 
-`tokens/`・`components/` のファイルは名前の順に全部読まれ、どの画面からも使える。import も登録も要らない。見る人は、パネルのフォルダのボタンからこの並びを開き、どのファイルの中身も見られる。手本は [assets/sample/](assets/sample/)（`strike` は A・B・C の案がある機能、`offline` は無い機能）。
+What the prototype says, from large to small:
 
-### *.md
-
-拡張子が `.md` のファイルは、ファイル名の順に全部パネルへそのまま出る。2 つ以上あれば 1 ファイルが 1 つのタブになり、`#` の見出し（無ければファイル名）がタブの名前になる。見出しや並べ方に決まりは無い。
-
-特別なのは、頭に名前を付けた箇条書きだけ。
-
-```md
-- tap: 片手で1回押すだけで消せる
-```
-
-画面の要素に `data-meets="tap"` と書くと、この文が要素の横に出る。名前は小文字の英数字で、機能の中で重ねない。指す要素が無い項目と、項目の無い名前は `diagnostics` が知らせるので、要件はこの形で、見る人が「はい・いいえ」で答えられる 1 文ずつに書く。誰がどんな時に困っているかと、案ごとに得るもの・失うものも、どこかの `.md` に書く。
-
-### screen.js
-
-Lit の要素を 1 つ、`customElements.define("screen-<id>", class extends LitElement {…})` で定義する。import は要らず、`html` `css` `svg` `nothing` `repeat` `when` `classMap` `styleMap` がそのまま使える。
-
-- どの姿も、プロパティだけから `render()` で描く。画面ごと・案ごとに分けず、値で描き分ける。プロパティは `static properties` に全部並べ、初期値は書かない（`flow.js` の `state` が入る）
-- 配列や object は中を書き換えず、新しい値を代入する
-- 見た目は `static styles` に書く。`tokens/` の値と `components/*.css` は初めから入っている
-- `flow.js` から操作する要素と、並びや開閉で動く要素には `id` を付ける
-- 時間で変わる所は `setTimeout` を使わず、要素に `${after(4000, () => { this.toast = false; }, this.last)}` と付ける。その要素が出ている間だけ数え、3 つ目の値が変わると数え直す
-
-2 つ以上の画面で使う部品は、`components/` に同じ書き方で置く。
-
-| 要素に書く | 意味 |
+| Layer | What it is |
 | --- | --- |
-| `data-meets` | この要素が満たす、`.md` の項目の名前。空白で区切って並べる。押して確かめる項目は押す要素に、見て確かめる項目は見える要素に付ける |
-| `data-doc` | 見ただけでは分からない決まり（いつ出るか、いつ消えるか、上限、続けて押した時）。見れば分かることは書かない |
+| App | The whole prototype: name, icon, screen sizes, conditions such as the theme |
+| Feature | One thing people can do with the app. One folder, with its own requirements |
+| Flow | Steps in order. There are two kinds, below |
+| Step | One numbered place in a flow. It shows a screen, or splits into alternative flows |
+| Screen | What people see at a step, in one state. The same screen can appear again at a later step in another state |
+| Element | A part of a screen, which can carry requirements and rules |
 
-秒数や上限のような決まりは `data-doc` だけに書き、`.md` には選ぶ理由を書く。同じことを 2 か所に書くと、片方だけ直って食い違う。
+The two kinds of flow mean different things to whoever builds the product:
 
-### flow.js
+| Kind | Starts from | Means |
+| --- | --- | --- |
+| Flow | A situation of its own | All of them are part of the feature |
+| Alternative flow (A, B, C) | A step of another flow, and is nested under it | Only one of them will be. When it ends, the outer flow goes on |
 
-```js
-flow({
-  title: "買った物を消す",
-  choices: { undo: { A: "下に「元に戻す」を出す", C: "消す前に聞く" } },
-  nodes: {
-    open: { flow: "押し間違えて、戻す", as: "一覧を開く", state: { items: […], done: [], asking: false } },
-    struck: {
-      from: "open", click: "#卵", as: "「卵」を押す",
-      "undo=A": { state: { done: ["卵"] } },
-      "undo=C": [
-        { state: { asking: true } },
-        { click: "#confirm", as: "「消す」を押す", state: { done: ["卵"], asking: false } },
-      ],
-    },
-  },
-});
-```
+One decision can change several screens. The alternatives then share a name (`choices` in `flow.js`), and switch together.
 
-`nodes` の 1 つが 1 枚の画面で、名前は ref になる。
+What it is written in:
 
-- `as`: 画面の見出し。見る人が読む言葉で、必ず書く。画面そのものの説明は `doc` に書く
-- `state`: 画面に渡すプロパティ。`from` のある画面は、前の画面から変わる所だけを書く
-- `from`: 前の画面。最初に書いた続きが右に並び、2 つ目からは下に枝分かれする。`from` の無い画面から新しい流れが始まり、`flow` がその名前になる
-- 前の画面で何をしたか: `click: "#id"`、`type: "#id"` と `text`、`wait: 4000`（`after` の時間）のどれか。通信の結果のように外から起きることには書かない
+| Layer | What it holds | Manual |
+| --- | --- | --- |
+| `proto.js` | The app and its conditions | `man project` |
+| `tokens/` | Colors, type and spacing, for every screen | `man project` |
+| `components/`, `images/` | Parts and images shared by screens | `man screen` |
+| `screens/<id>/*.md` | Requirements and any other documents | `man docs` |
+| `screens/<id>/flow.js` | Flows, their steps and the actions between them, alternatives | `man flow` |
+| `screens/<id>/screen.js` | The Lit element that draws every state | `man screen` |
 
-`choices` は、見る人に選んでもらう案（任意）。先頭が推しで、決まったら `agreed: { undo: "A" }` を `choices` の下に足す。選ばれた案は `undo` のような名前のプロパティにも入る。案で違う所だけを `"undo=C": {…}` で重ねる。案で違う画面は 1 つの枠に入り、案ごとに 1 段ずつ縦に積まれる。枠の見出しは `as`、段の見出しは案の名前で、ラジオで選んだ案の続きが枠の右に出る。何枚か続く案は配列で書き、その案に無い画面は `null` にする。続きの `from: "struck"` は最後の 1 枚、`from: "struck/1"` は 1 枚目につながる。
+## The CLI
 
-### proto.js と CSS
+[scripts/proto.mjs](scripts/proto.mjs) runs on Node 22+ or Bun with the local Chrome or Chromium. There is nothing to install. `proto` below means `node <this skill's directory>/scripts/proto.mjs`; `proto --help` lists every option.
 
-`size` はスマホ `[390, 780]`、PC `[1280, 800]`。`conditions` は画面ごとに切り替えて見る姿で、先頭がふだん。明るさは CSS の `:host([data-theme="dark"])` で、幅は `size`、文字の長さのように中身が変わるものは `state(s)` で書く。`tokens/` はアプリと同じ値にし、`:root, :host { … }` と書けばアプリでもそのまま読める。幅で変わる layout は `@container` で書く。
+| Command | What it does |
+| --- | --- |
+| `man [topic]` | The manual. The syntax of each file is only here |
+| `create app`, `create feature <id>` | Writes the starting files of a prototype or a feature |
+| `tree` | Features, requirements, flows, steps and screens, with their refs |
+| `render <ref>` | A PNG of a flow, a screen or an element, for any alternative and condition |
+| `diagnostics` | Performs every action for each alternative and condition, and compares the result with the next screen. Also reports elements that cannot be pressed, token names that nothing defines, requirements and screens that do not match, and alternatives that look the same |
+| `serve` | A local URL that follows file changes and saves comments in the project |
+| `comments`, `comments reply`, `comments done` | Reads, answers and resolves those comments |
+| `build` | One HTML file |
+| `brief <id>` | What is needed to build and check a feature, from the current files and the agreed alternatives |
 
-## 進める
+[assets/sample/](assets/sample/) is a complete prototype: `strike` has alternative flows, `offline` has none.
 
-CLI はこの skill の `scripts/proto.mjs`。Node 22 以上と Chrome か Chromium で動く。使い方は `--help`。
+## Viewing and comments
 
-1. `proto.js` が無ければ `init --title <アプリの名前>` で作り、`tokens/` と `components/` をアプリの今の姿に合わせる
-2. `add <id> --title <機能の名前>` で足し、要件の `.md`、`flow.js`、`screen.js` の順に書く。流れには、うまくいく道に加えて、その機能で起こる空・読み込み中・失敗・権限なしを入れる。文言・名前・数字は実際にありそうなものにする。案は、決め手が本当に分かれる所にだけ作る
-3. `diagnostics` を「問題はありません」にする。案と条件を替えながら、前の画面に `state` を渡して書いてある操作を本当に行い、次の画面に書いた `state` と同じになるかを見る。隠れていて押せない要素、`.md` の項目と画面のずれ、推しと見分けが付かない案も知らせる
-4. `render <id>` で流れの図を、`render <id>/<画面>` で画面を撮って目で見る。ref は `tree` で出る。`--context undo=B`・`--context theme=dark` のように案と条件も替えて見る
-5. `build` した HTML をブラウザで開き、動きを実際に操作して見る
+The viewer shows the diagram on a board that can be moved and zoomed. Screens can be used in place or opened at full size. `man` describes each control.
 
-## 見せる
+People comment on a requirement, a screen, an element or the text beside it. Where a comment is kept depends on where the prototype is open.
 
-`build` した `index.html` を Artifact として publish し、リンクを渡す。直す時は同じ Artifact に新しい版を出す。publish する tool が capability の宣言を受け取るなら `{ "comments": { "customAnchors": true } }` を渡す。見る人は下のコメントのボタンを押してから要素を選ぶ。コメントは `strike/struck?undo=A&theme=dark #restore` の形の宛先つきで届き、そのまま `render` の ref に渡せる。Artifact の tool が無ければ、HTML の path とスクリーンショットを渡す。
+| Opened as | Comments |
+| --- | --- |
+| `serve` URL | Saved in the project's `.comments.json`. Replies go both ways between the page and `comments`. A person's reply reopens a resolved comment |
+| HTML file | Kept in that browser. "Copy all" turns them into text with refs |
+| claude.ai Artifact | claude.ai comments, if it was published with the capability `{ "comments": { "customAnchors": true } }` |
 
-見る人には、触ってほしい流れと、決めてほしい所だけを伝える。
+The anchor of a comment on a screen can be passed to `render` as it is.
 
-## 渡す
+## What it is not
 
-決まった案を `agreed` に書き、`screens/<id>/` の場所を、受け取る agent に渡す。受け取った agent は `brief <id>` で読む。要件と確かめる手順・決まり・決まった案の流れだけを、その場で元のファイルから組み立てて出すので、画面のコードは読まなくてよい。正本は `screens/<id>/` だけなので、出力は別の所に写さない。姿は `render`、動きの速さは `screen.js` の `static styles` で見る。
-
-守るのは `.md` の項目と `data-doc`。`screen.js` にしか無い動きは仮なので、残したい動きは `data-doc` に、決めなかったことは `.md` に書いてから渡す。
+The code in `screen.js` is a stand-in, not product code. What a prototype settles is in its requirements, its `data-doc` rules and its agreed alternatives; `brief` collects them.

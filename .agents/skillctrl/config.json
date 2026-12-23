@@ -4,5 +4,6 @@
     "core": "plugins/core/skills",
     "local": "plugins/local/skills",
     "team": "plugins/team/skills"
-  }
+  },
+  "claudeLinks": false
 }

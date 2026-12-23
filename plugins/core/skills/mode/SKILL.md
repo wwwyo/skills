@@ -21,7 +21,7 @@ The remaining triggers live only here:
 - Prose, your reply included → **unslop-writing**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before review → **no-comments**.
 - Shipping UI → drive it the way a user would with the **e2e** skill, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
-- UI → implementation and review follow the screens agreed in **proto**, under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
+- UI → implementation and review follow the screens agreed in [proto](../proto/SKILL.md), under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
 - UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → **design-system** first). Never hard-code a value the tokens lack. Before adding a UI library → **pick-ui-library**. Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
 - A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
 - A number you measured → **benchmark-checklist**.

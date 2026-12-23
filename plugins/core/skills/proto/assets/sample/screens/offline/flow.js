@@ -21,5 +21,14 @@ flow({
     // 外から起きることには、操作を書かない
     delivered: { from: "waiting", as: "電波が戻る", state: { offline: false, waiting: [], sent: ["ごみ袋"] } },
     resent: { from: "waiting", click: "#resend", as: "「送り直す」を押す", state: { offline: false, waiting: [], sent: ["ごみ袋"] } },
+
+    // 崩れやすい中身も、1枚の画面として見せる
+    long: {
+      flow: "名前が長い", as: "1行に入らない名前を足したところ",
+      state: {
+        items: ["低脂肪の牛乳（赤いパックのほう、1リットルを2本）", "卵 10個入り、割れていないか見てから"].map(item), done: [],
+        waiting: ["卵 10個入り、割れていないか見てから"], sent: [], adding: false, draft: "", offline: true,
+      },
+    },
   },
 });
