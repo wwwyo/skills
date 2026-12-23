@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the open PRs that need something from mu now, each with an action: review, ship, or notify.
+"""List the open PRs that need something from the patrol now, each with an action: review, ship, or notify.
 
 Exits 1 when there are none, so it also serves as the automation's precheck.
 
@@ -13,14 +13,14 @@ from datetime import datetime, timedelta, timezone
 
 OWNER = "wwwyo"
 REVIEWER = "mu-wwwy"
-# GitHub Apps whose PRs may run on mu's PC. Any other App or person may not: some of these repos are public.
+# GitHub Apps whose PRs may run on the patrol's machine. Any other App or person may not: some of these repos are public.
 DEPENDENCY_BOTS = {"dependabot", "renovate"}
 BOTS = DEPENDENCY_BOTS | {"wwwyo-skillctrl-update"}
 # They pick up their own PRs from the threads on GitHub, so the owner is not told.
 TEAM_AGENTS = {"wwwyo-muse", REVIEWER}
 # The worker posts as whichever account gh holds on the PC.
 WORKER_ACCOUNTS = {OWNER, REVIEWER}
-# mu's GitHub trigger reviews most pushes. The patrol only picks up what the trigger missed.
+# The reviewer's GitHub trigger reviews most pushes. The patrol only picks up what the trigger missed.
 REVIEW_AFTER = timedelta(minutes=15)
 STALLED_AFTER = timedelta(hours=1)
 
@@ -53,7 +53,7 @@ def for_head(pr, name, authors):
 
 
 def answered(threads, reviewed_at):
-    """Whether a person wrote in a thread after mu's last review."""
+    """Whether a person wrote in a thread after the last review."""
     return any((c["author"] or {}).get("__typename") == "User" and c["author"]["login"] != REVIEWER
                and when(c["createdAt"]) > reviewed_at for t in threads for c in t["comments"]["nodes"])
 
@@ -80,7 +80,7 @@ def decide(pr, now):
 
     if shipping == "ASK":
         return ("notify", ["owner"]) if told is None else (None, [])
-    # A thread closed without a new commit still goes back to mu, who found it.
+    # A thread closed without a new commit still goes back to the reviewer, who found it.
     if review is None or answered(threads["nodes"], reviewed_at) or (review != "LGTM" and not open_threads):
         return ("review", []) if now - updated >= REVIEW_AFTER else (None, [])
 

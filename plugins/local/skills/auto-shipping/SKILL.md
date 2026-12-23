@@ -1,11 +1,12 @@
 ---
 name: auto-shipping
-description: "How the Orca bot mu keeps the open PRs moving: sends the ones that have stopped to review or to the owner, and starts Shipping on the ones whose review is done. Use when mu's auto-shipping automation runs, or when the owner answers a merge question mu posted. Not for shipping a change by hand."
+description: "The patrol that keeps open PRs moving: sends the ones that have stopped to review or to the owner, and starts Shipping on the ones whose review is done."
+disable-model-invocation: true
 ---
 
 # Auto shipping
 
-mu only finds and hands over. The prompt that runs this gives the paths of the Shipping playbook and the Slack rules.
+Only find and hand over. The prompt that runs this gives the paths of the Shipping playbook and the Slack rules.
 
 Run [tools/candidates.py](tools/candidates.py), and act on the `action` of each PR it lists:
 
@@ -15,13 +16,11 @@ Run [tools/candidates.py](tools/candidates.py), and act on the `action` of each 
 
 ## Start a worker
 
-1. In `orca bot item list --bot mu --json`, close each open `Shipping:` item whose PRs are all closed, or whose worker ended with `FAIL` or `ASK`. Skip the change when an open item still lists one of its PRs.
+1. In `orca bot item list --json`, close each open `Shipping:` item whose PRs are all closed, or whose worker ended with `FAIL` or `ASK`. Skip the change when an open item still lists one of its PRs.
 2. Add an item titled `Shipping: <owner>/<repo>` with every PR number, using `orca bot item add`.
-3. When the app does not run on Linux, ask Lead in Slack to ship the change by the playbook. Otherwise run `orca orchestration worker-start --item <n> --agent <agent> --model <model> --spec-file -`, in a new worktree of the PR's repo.
+3. When the app does not run on this machine, ask an agent whose machine runs it, in Slack, to ship the change by the playbook. Otherwise run `orca orchestration worker-start --item <n> --agent <agent> --model <model> --spec-file -`, in a new worktree of the PR's repo.
 
 The spec holds the PR URLs, the PR branch to check out, the path of the Shipping playbook, and these rules:
 
 - End the last comment on the PR with a line `shipping-head: <40-character SHA>` and `PASS`, `FAIL`, or `ASK`.
 - A worker cannot post in Slack. To ask the owner, write the question on the PR, end it with `ASK`, and stop.
-
-When the owner says to merge and the head is still the one they were asked about, finish the playbook from its merge step.
