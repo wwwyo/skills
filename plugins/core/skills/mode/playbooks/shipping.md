@@ -4,7 +4,7 @@
 
 Only what affects the app's behavior needs steps 1 to 3. Tests, docs, and lint config do not.
 
-1. Before running the app, update the feature map of the `verify-<app>` skill in the home repo to what this change should do. When there is no such skill, make one with [create-verification-skill](../../create-verification-skill/SKILL.md).
+1. Before running the app, update the feature map of the `verify-<app>` skill in the home repo to what this change should do. Extend a feature's existing file, and keep every expectation this change does not replace. When there is no such skill, make one with [create-verification-skill](../../create-verification-skill/SKILL.md).
    - With agreed requirements: write them and the end state that proves each, from the requirements and the prototype at the version the owner agreed to.
    - Without: write the behavior the PR says it changes, and leave the `Requirements` sections alone.
 2. Run the app with every PR of the change in it, drive it by that map, and judge each expectation `PASS` or `FAIL` with evidence. What you could not check is a `FAIL`. Correct how the map drives the app when it is wrong, never what it expects.
