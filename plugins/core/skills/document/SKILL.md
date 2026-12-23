@@ -1,6 +1,6 @@
 ---
 name: document
-description: README・PRD・設計書・提案書・技術仕様・事後分析を書く、直す、要約する、まとめ直すときの共同執筆の手順。機能の企画や要件の整理もここから。repo の初期化は project-setup を使う。
+description: README・PRD・設計書・提案書・技術仕様・事後分析を書く、直す、要約する、まとめ直すときの共同執筆の手順。repo の初期化は project-setup を使う。
 ---
 
 # ドキュメント共同作成
@@ -17,7 +17,7 @@ README、PRD、設計書、提案書、技術仕様などを作るときに使�
 
 コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki に置く。
 
-PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai の Artifact に書く。文章と表だけなら編集できる Claude Doc、図や試作品を含むなら canvas（Artifact の Design 型）にする。Artifact は作った人だけに見える状態で始まる。
+Design Doc・提案書などの repo の外で読む文書は、claude.ai の Artifact に書く。文章と表だけなら編集できる Claude Doc、図や試作品を含むなら canvas（Artifact の Design 型）にする。Artifact は作った人だけに見える状態で始まる。
 
 1 つの文書は 1 つの Artifact にまとめる。図・型・API・試作品を別の Artifact に分けると、読む人がページを行き来し、版もずれるため、同じ Artifact に入れる。
 
@@ -25,7 +25,7 @@ PRD・Design Doc・提案書などの repo の外で読む文書は、claude.ai 
 - レビュー後、Artifact のリンクをタスクのスレッドでオーナーに渡す
 - 直すときは同じ Artifact に新しい版を出し、リンクを変えない
 - リンクは、関係する PR 本文と home の wiki の PJ ページに残す
-- Artifact を作る tool が無い環境では、gitignore された `.agent/<種類>/<topic>/`（PRD なら `.agent/prd/<topic>/prd.md`）に Markdown で書き、Artifact に移す必要があることを報告に書く
+- Artifact を作る tool が無い環境では、gitignore された `.agent/<種類>/<topic>/`（Design Doc なら `.agent/design-doc/<topic>/design-doc.md`）に Markdown で書き、Artifact に移す必要があることを報告に書く
 - repo に既にある PRD・設計書は、移す依頼が無い限りその場で直す
 
 ## ドキュメントガイドライン
