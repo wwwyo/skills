@@ -7,7 +7,7 @@
    - With agreed requirements: read them and the prototype at the version the owner agreed to, and judge each requirement.
    - Without: run the parent and the head, and judge whether the change does what the PR says.
 3. On a `FAIL`, post the verdicts on the PR and stop. Do not fix the code.
-4. Rate the change's [blast radius](../../blast-radius/SKILL.md) yourself. When you disagree with the PR's rating, correct it in the PR with your reason.
+4. Rate the change's [blast radius](../../blast-radius/SKILL.md) yourself. When you disagree with the PR's rating, comment on the PR with your rating and why.
 5. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when the blast radius is `high`. Say what changes for the user and what the owner has to decide.
 6. When every requirement passes, write the feature into that skill's feature map, add its new terms to the Glossary in the home repo's AGENTS.md, and land both with the change.
 7. Post the verdicts on the PR with the head SHA. They cover that diff: when a later push changes its `git patch-id`, start over.
