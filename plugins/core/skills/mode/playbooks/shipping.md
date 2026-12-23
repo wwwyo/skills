@@ -4,7 +4,7 @@
 
 1. Run the app with every PR of the change in it, using the app's `verify-<app>` skill. When there is none, make one with [create-verification-skill](../../create-verification-skill/SKILL.md).
 2. Use it the way a user would and judge `PASS` or `FAIL` with evidence. What you could not check is a `FAIL`.
-   - With agreed requirements: read them and the prototype at the version the owner agreed to, and judge each requirement. For UI, render the prototype's screens with [proto](../../proto/SKILL.md) and compare the design by eye.
+   - With agreed requirements: read them and the prototype at the version the owner agreed to, and judge each requirement.
    - Without: run the parent and the head, and judge whether the change does what the PR says.
 3. On a `FAIL`, post the verdicts on the PR and stop. Do not fix the code.
 4. Stop and ask the owner when the requirements leave a behavior undecided, when the same requirement fails a second time, or when a revert would not undo the change: data rewritten or deleted, money, permissions, a public API. Say what changes for the user and what the owner has to decide.
