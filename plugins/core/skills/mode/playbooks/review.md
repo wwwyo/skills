@@ -2,7 +2,7 @@
 
 **Judge one PR at its head. Find what breaks, for whom, and when. Taste is not a finding.**
 
-1. Pin the head SHA. Read the whole diff, then the callers and tests it reaches, then the repo's AGENTS.md and CLAUDE.md. The PR body is a claim to check, not evidence. On a re-review, check every earlier finding at the head, resolved threads included. Raise again what is not fixed, and resolve an open thread once its fix is confirmed.
+1. Pin the head SHA. Read the whole diff, then the callers and tests it reaches, then the repo's AGENTS.md. The PR body is a claim to check, not evidence. On a re-review, check every earlier finding at the head, resolved threads included. Raise again what is not fixed, and resolve an open thread once its fix is confirmed.
 2. Apply the lenses that fit the diff.
    - Behavior: [principle-fix-root-causes](../../principle-fix-root-causes/SKILL.md), [principle-boundary-discipline](../../principle-boundary-discipline/SKILL.md), [principle-model-the-domain](../../principle-model-the-domain/SKILL.md).
    - Size: [principle-laziness-protocol](../../principle-laziness-protocol/SKILL.md), [principle-subtract-before-you-add](../../principle-subtract-before-you-add/SKILL.md), [principle-minimize-reader-load](../../principle-minimize-reader-load/SKILL.md). Raise it only when you can name its cost.
