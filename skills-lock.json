@@ -506,13 +506,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
-    "ui-sdk": {
-      "computedHash": "b0531688b27a15213b18bdb7682f8059cdcf938c5c0824eb25abb5b102132d40",
-      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
-      "source": "vercel-labs/ui",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/vercel-labs/ui.git"
-    },
     "unslop": {
       "computedHash": "a049f4f167ff2d8108ce50c4cb067b002855755ef0f3e2c76ae5424c0bd0b317",
       "skillPath": "skills/unslop/SKILL.md",

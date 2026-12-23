@@ -1,16 +1,16 @@
 ### Motion
 
-動きをつける・直す・棚卸しする。
+Add, fix, or audit motion.
 
-1. **要否と中身を決める。** **animate** の順番（動かすべきか → 目的 → 道具 → property → 曲線と長さ → 中断 → 退場）で決める。キーボード操作・頻繁に出る面・数値データは動かさない側に倒す
-2. **複数の要素が動くなら** **choreograph** で順番・重なり・止めておくものを決める
-3. **指で触る動きなら** **gestures** で 1:1 の追従と中断可能性を作る。iOS 的な物理感が要るなら **apple-design** も読む
-4. **カクつくなら** **animation-performance** で composite のみの property に寄せ、main thread から外す
-5. **見て確かめる。** 録画か複数フレームで見る。`prefers-reduced-motion` のときの挙動も確かめる
+1. **Decide whether to animate, and how.** Follow the order in [animate](../../animate/SKILL.md): whether it should move → purpose → tool → property → curve and duration → interruption → exit. Lean toward no motion for keyboard actions, surfaces people see often, and numeric data.
+2. **When several elements move,** use [choreograph](../../choreograph/SKILL.md) to decide the order, the overlap, and what stays still.
+3. **When a finger drives it,** use [gestures](../../gestures/SKILL.md) for 1:1 tracking and interruptibility. For iOS-like physics, also read [apple-design](../../apple-design/SKILL.md).
+4. **When it stutters,** use [animation-performance](../../animation-performance/SKILL.md) to keep to composite-only properties and move work off the main thread.
+5. **Look at the result.** Watch a recording or several frames. Check the behavior under `prefers-reduced-motion` too.
 
-**棚卸し。** 既存の動きを見直すだけの依頼は、上の手順の前に目的に合う skill を 1 つ選び、混ぜない。計画だけを出す skill の結果は、オーナーに見せる前に [SKILL.md](../SKILL.md) の Non-negotiables のとおりレビューさせる。実装するときは上の手順に移る。
+**Audit.** When the request is only to review existing motion, first pick the one skill below that fits the goal, and don't mix them. Have a plan from a plan-only skill reviewed per the Non-negotiables in [SKILL.md](../SKILL.md) before you show it to the owner. To implement, go to the steps above.
 
-- 動きが足りない、どこを動かせるか知りたい → **find-animation-opportunities**（読むだけ。値まで提案する）
-- 動きが多すぎる、遅く感じる → **remove-animations**（削るだけ。足さない）
-- 全体を直したい、計画が欲しい → **improve-animations**（読むだけ。優先順位つきの計画を出す）
-- 特定の動きの出来を判定したい → **review-animations**
+- Too little motion, or where to add it → [find-animation-opportunities](../../find-animation-opportunities/SKILL.md) (read-only; suggests values)
+- Too much motion, or it feels slow → [remove-animations](../../remove-animations/SKILL.md) (only removes, never adds)
+- Improve everything, or a plan is wanted → [improve-animations](../../improve-animations/SKILL.md) (read-only; returns a prioritized plan)
+- Judge one specific animation → [review-animations](../../review-animations/SKILL.md)
