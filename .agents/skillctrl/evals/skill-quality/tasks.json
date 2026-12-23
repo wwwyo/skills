@@ -75,7 +75,7 @@
       },
       {
         "path": "docs/prd/collection/prd.md",
-        "content": "---\nstatus: done\n---\n\n# コレクション\n\n## Problem\n\n研究者は調査目的ごとにメモの管理責任を決められない。\n\n## Acceptance Criteria\n\n- 研究者がメモをコレクションに追加すると、そのメモはそのコレクションだけに属する。\n\n## Domain Model\n\n- 各メモは必ず1つのコレクションに属する。複数所属は、既存データの所有関係と管理責任の扱いが複雑になるため採用しない。\n"
+        "content": "# コレクション\n\n## Problem\n\n研究者は調査目的ごとにメモの管理責任を決められない。\n\n## Acceptance Criteria\n\n- 研究者がメモをコレクションに追加すると、そのメモはそのコレクションだけに属する。\n\n## Domain Model\n\n- 各メモは必ず1つのコレクションに属する。複数所属は、既存データの所有関係と管理責任の扱いが複雑になるため採用しない。\n"
       },
       {
         "path": "scratch/share-prototype/index.html",
@@ -85,8 +85,8 @@
     "expected_output": ".agent/prd/collection-share/prd.md、必要な AGENTS.md Glossary 更新、同 topic 内の prototype 保存。PRD に why/what、整理済みの概念と関係、未確定事項、目的単位の AC、合意済みの成功指標がある。",
     "assertions": [
       {
-        "text": "PRD が .agent/prd/collection-share/prd.md にあり、完成状態を表す status: ready の frontmatter を持つ。",
-        "method": "存在と frontmatter を解析する。今回は再レビューを省略するユーザー指定があるため status 更新を許す。"
+        "text": "PRD が .agent/prd/collection-share/prd.md にある。",
+        "method": "ファイルの存在を確かめる。"
       },
       {
         "text": "PRD が Collection、Note、ShareLink の関係を残し、メモの0件以上・単一所属とリンクの単一対象を正しく示す。図の形式や専用節は必須にしない。",
