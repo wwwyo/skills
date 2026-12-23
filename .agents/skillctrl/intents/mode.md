@@ -18,13 +18,13 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - mode と playbook が指す skill は、全部相対 path のリンクにする。原本は太字の名前で指すが、command only の skill は名前だけでは開けないため。principle は略さず `principle-<title>` の名前で書く
 - UI の見た目・動き・3D・画像音声動画も mode の入口で拾う。playbook は作る（Feature・3D・Authoring a skill）・整える（Polish・Motion・Refactoring・Perf issue）・直す・確かめる・出す・長く回す・素材（Media）に分けて並べる。Review は UI の変更も同じ playbook で見る
 - Opening a PR を終えたら Babysit を `drive` で続けて起動する（原本の「Opening a PR does not start a babysit.」を置き換える）。ユーザーが別のモードや不要と言ったらそれに従う。stack は下段から babysit し、下段の修正で上段の base が古くなったら PR を開いた側が restack する（Babysit は rebase しないため）。Autopilot-full・Autopilot-stack は owner がすでに babysit を回すので二重に起動しない。babysit はマージしないので、マージは pr-auto-merge かユーザーに残る
-- stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（stack 拡張の skill を削除）。stack を扱う playbook（Shipping・Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
+- stack は GitHub の stack 拡張を使わず、親 PR の branch から切って `--base` で開き、restack は `git rebase --onto` と `--force-with-lease` で行う（stack 拡張の skill を削除）。stack を扱う playbook（Babysit・Autopilot-stack）と watch-pr の stack 監視は原本どおり残す
 - pr-review skill の観点のうち 2 つを Review playbook の repository rules に取り込む。ログ・エラーメッセージへの header・token・cookie・request body の書き出しを must、見慣れない publisher の依存や install script を足す依存を should にする
 - Review playbook の repository rules で読むのは AGENTS.md だけにする（判断の理由は commit と PR から辿る）
 - 設計だけの依頼は document skill で受ける。形式と置き場を document が持つので、mode には設計だけで止まる分岐を置かない
 - 本人に見せる設計・計画（PRD・Design Doc・ドメインモデル・multi-PR plan）は、見せる前に新しい subagent にレビューさせ、妥当な指摘を直してから見せる。Non-negotiables に置き、Multi-phase plan からそこを指す
 - skill にテストを持たせない。原本の watch-pr のテスト（`*.test.ts`・`fakes.test-helper.ts`・`types.compile.ts`）と package.json の test script は外す
-- Feature は単体で成り立つ形にする。どの機能をいつ始めるか、Issue の選び方とラベル、同時に進める数、リリースした後の Issue と試作の片付けは書かない。それらは起動する側（定期実行など）が指示する。Feature に書くと、Issue の無い依頼で使えなくなるため。feature map と Glossary を直す手順も持たない。それは Evaluating a feature でするため
+- Feature は単体で成り立つ形にする。どの機能をいつ始めるか、Issue の選び方とラベル、同時に進める数、リリースした後の Issue と試作の片付けは書かない。それらは起動する側（定期実行など）が指示する。Feature に書くと、Issue の無い依頼で使えなくなるため。feature map と Glossary を直す手順も持たない。それは Shipping でするため
 - review thread は直した実装側が返信して resolve する（review-triage の fix・dismiss）。実装側が閉じていなければ、レビュアーが Review の再レビューで直ったことを確かめて resolve する。再レビューは前回の指摘を resolve 済みも含めてすべて head で確かめ、直っていなければ指摘し直す。誰が閉じたかではなく、レビュアーが直ったかを確かめることで指摘の取りこぼしを防ぐため
 - Feature は、1 つの機能を 1 つの agent が最初から最後まで実装する。実装を subagent に分ける手順も、分担を先に書く手順も持たない。今のモデルは並列化と委譲の要否を必要なときに自分で判断するので、手順に書くと、分ける必要の無い作業まで分けて手数が増える。読み取り専用の playbook（Investigation・Runtime forensics・Trace forensics）の checkpoint 行も持たない
 - Eval の transcript は、実行中の harness がこの workspace のために残す場所から読む。原本の `agent-transcripts/` は Cursor の system prompt が渡す path で、Claude Code では渡されない
@@ -34,4 +34,4 @@ pstack の poteto-mode を `mode` の名前で取り込み、コード作業の�
 - playbook には、Non-negotiables や他の skill の規則をその playbook だけ外す文を書かない。食い違う時は元の規則を直す。外す文があると、どちらに従うかを読む agent が毎回判断することになる
 - Authoring a skill playbook は原本の文を保ち、Cursor 内蔵の create-skill の代わりに repo の AGENTS.md に従わせる。道具の使い方は道具の skill に書く、skill は単体で成り立たせる、例外を書かない、の 3 つを足す。同じ説明が複数の skill に散ると、片方だけ直って食い違うため
 - Opening a PR は、作業に Issue があれば PR と紐付ける。合意した要件から実装までを Issue でたどれるようにするため
-- 評価は Review と分け、Evaluating a feature playbook に置く。Review は PR ごとにコードを見て、評価は機能ごとに実物が要件を満たすかを見る。機能は複数の PR に分かれるので、PR ごとでは要件を満たしたか決められない。合意した試作との見比べも評価でするので、Review には書かない。評価するのは、コードを書いていない agent にする。書いた agent は、作ったつもりのものを確かめてしまうため。要件は合意した時の版で読む。feature map と Glossary は、全部の要件を満たした後に評価する agent が書く。実装した agent が書くと、要件を実装に合わせて直せてしまうため。いつ評価を始めるか、落ちた後に誰が直すか、merge は起動する側が決める
+- Shipping は、機能の確認・オーナーへの確認・feature map と Glossary の更新・merge を 1 つの playbook にまとめる（原本は PR ごとの確認と stack の merge だけ）。Review とは分け、Review は PR ごとにコードを見て、Shipping は機能の PR を全部入れた実物が要件を満たすかを見る。機能は複数の PR に分かれるので、PR ごとでは要件を満たしたか決められない。合意した試作との見比べも Shipping でするので、Review には書かない。確かめるのは、コードを書いていない agent にする。書いた agent は、作ったつもりのものを確かめてしまうため。要件は合意した時の版で読む。feature map と Glossary は、全部の要件を満たした後に確かめた agent が書く。実装した agent が書くと、要件を実装に合わせて直せてしまうため。オーナーに聞くのは、要件に決まっていない所があるとき、同じ要件が 2 回落ちたとき、戻しても元に戻らない変更のときだけ。使うのは GitHub だけなので、原本の Origin と forge の選び方は持たない
