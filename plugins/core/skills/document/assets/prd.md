@@ -1,7 +1,3 @@
----
-status: draft
----
-
 # <機能名>
 
 ## Problem
