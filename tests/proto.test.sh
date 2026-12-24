@@ -363,7 +363,7 @@ try {
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 
       // flow.js の書き間違いを知らせる
-      caught(flow, 'as: "一覧を開く", ', "", /"open" has no heading \(as\)/),
+      caught(flow, 'as: "一覧を開く",', "", /"open" has no heading \(as\)/),
       caught(flow, 'from: "struck",', 'from: "nowhere",', /from "nowhere" is not an earlier screen/),
       caught(flow, 'from: "struck", click: "#clear",', 'from: "struck",', /"tidy" is on a pressable element, but nothing in flow\.js presses it/),
       caught(flow, "wait: 4000", "waits: 4000", /waits is not allowed/),
