@@ -83,14 +83,14 @@ lint は `bun lint`（Bun 1.5.0 以上）、format は `bun fmt`。ESLint・oxli
 <skill-dir>/tools/setup.sh lint
 ```
 
-script は `bunfig.toml`、`package.json` の `lint` script、markdown の文字数の検査、CI（`.github/workflows/lint.yml`）を置く。既にあるものは変えず `skipped` で返すので、中身を読んで要るものを手で足す。
+script は `bunfig.toml`、markdown の文字数の検査（`package.json` の `lint:md` script）、CI（`.github/workflows/lint.yml`）を置く。既にあるものは変えず `skipped` で返すので、中身を読んで要るものを手で足す。
 
-- `bun run lint` が JS/TS と markdown の両方を検査する。README.md・AGENTS.md・`wiki/` の markdown は 1 ファイル 2,000 字まで（code block は数えない）
+- `bun lint` が JS/TS を、`bun run lint:md` が markdown を検査する。README.md・AGENTS.md・`wiki/` の markdown は 1 ファイル 2,000 字まで（code block・URL・表の罫線などの記号は数えない）
 - JS/TS は既定の rule で始め、変えるときは `bunfig.toml` の `[lint]` に書く。`eslint.config.js` を置くと既定の rule が外れるため、markdown 用の config は `tools/markdown.lint.config.ts` に分けて `-c` で渡している
 - `eslint` と `@eslint/markdown` は `bun lint` が markdown を読むための依存で、`eslint` コマンドは使わない
 - format の設定を変えるときは `bun fmt --init` で `bunfig.toml` に `[fmt]` の節を足す
-- `package.json` に `fmt` という script を置くと、`bun fmt` はその script を実行する。素のコマンドを正にするため、`fmt` という script は作らない
-- 初回 commit の前に `bun fmt --no-script` と `bun run lint` を通しておく
+- `package.json` に `fmt`・`lint` という script を置くと、`bun fmt`・`bun lint` はその script を実行する。素のコマンドを正にするため、この名前の script は作らない
+- 初回 commit の前に `bun fmt --no-script`・`bun lint --max-warnings=0`・`bun run lint:md` を通しておく
 
 ### 5. .gitignore 追記
 

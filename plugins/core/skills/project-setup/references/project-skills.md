@@ -4,7 +4,7 @@
 
 #### 8.1. 候補探索（find）
 
-合意済み tech stack の各キーワードについて `skillctrl find <query>` で候補を取得し、候補の SKILL.md・同梱ファイル・license・要求する tool を読んで適合を確かめる。インストール先は以下の 11.3 でセットアップ対象 repo を明示する。
+合意済み tech stack の各キーワードについて `skillctrl find <query>` で候補を取得し、候補の SKILL.md・同梱ファイル・license・要求する tool を読んで適合を確かめる。インストール先は以下の 8.3 でセットアップ対象 repo を明示する。
 
 ```bash
 skillctrl find shadcn

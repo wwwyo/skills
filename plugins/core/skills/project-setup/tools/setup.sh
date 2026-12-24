@@ -8,7 +8,7 @@ usage() {
 {"usage":"setup.sh <command> [args]","commands":{
 "init":{"args":"<repo|owner/repo>","behavior":"ghq create (git init 込み) し CLAUDE.md と最小 .gitignore を置く。既存の file は変更せず、Git 管理外の既存 dir は拒否する","stdout":{"path":"string","owner":"string","repo":"string","created":"bool"}},
 "tools":{"args":"<tool[@prefix]>...","behavior":"mise use --pin --before 7d で exact pin する"},
-"lint":{"args":"","behavior":"bun lint・markdown の文字数の検査・CI を置く (tools/markdown.lint.config.ts、.github/workflows/lint.yml、package.json の lint script、無ければ bunfig.toml)。既存の file と lint script は変更せず skipped に返す","stdout":{"created":"string[]","skipped":"string[]"}},
+"lint":{"args":"","behavior":"bun lint・markdown の文字数の検査・CI を置く (tools/markdown.lint.config.ts、.github/workflows/lint.yml、package.json の lint:md script、無ければ bunfig.toml)。既存の file と lint:md script は変更せず skipped に返す","stdout":{"created":"string[]","skipped":"string[]"}},
 "license":{"args":"<key> [--holder <name>]","behavior":"gh api licenses/<key> から LICENSE を生成し [year]/[fullname] 系の placeholder を埋める。holder 既定は gh の name","stdout":{"placeholders_remaining":"string[]"}},
 "publish":{"args":"--visibility public|private [--owner <owner>]","behavior":"commit 済みの HEAD で gh repo create --push し、delete-branch-on-merge と gh secure を設定する。origin が同じ repo を指していれば作成を飛ばして設定だけ再実行する。commit は呼び出し側が行う"}}}
 JSON
@@ -50,8 +50,8 @@ cmd_tools() {
 
 cmd_lint() {
   [ $# -eq 0 ] || die "lint takes no args" 2
-  # 古い bun は lint を package.json の script 名として探して失敗する
-  mise exec -- bun lint --no-script --help >/dev/null 2>&1 || die "bun lint is not available: bun 1.5.0 or later is required"
+  version="$(mise exec -- bun --version)"
+  [ "$(printf '%s\n' 1.5.0 "$version" | sort -V | head -n1)" = 1.5.0 ] || die "bun lint needs bun 1.5.0 or later: found $version"
   created=() skipped=()
   place() {
     if [ -e "$2" ]; then skipped+=("$2"); return; fi
@@ -66,13 +66,14 @@ cmd_lint() {
   [ -e package.json ] || { printf '{ "private": true }\n' >package.json; created+=(package.json); }
   # bun lint が markdown を読むのに要る
   mise exec -- bun add -d eslint @eslint/markdown >&2
-  if jq -e '.scripts.lint' package.json >/dev/null; then
-    skipped+=("package.json#scripts.lint")
+  # 名前を lint にすると、1.5.0 より前の bun では中の bun lint がこの script 自身を呼び続ける
+  if jq -e '.scripts["lint:md"]' package.json >/dev/null; then
+    skipped+=("package.json#scripts.lint:md")
   else
     tmp="$(mktemp package.json.XXXXXX)"
-    jq --arg lint "bun lint --max-warnings=0 && bun lint -c tools/markdown.lint.config.ts '**/*.md'" '.scripts.lint = $lint' package.json >"$tmp"
+    jq --arg cmd "bun lint -c tools/markdown.lint.config.ts '**/*.md'" '.scripts["lint:md"] = $cmd' package.json >"$tmp"
     mv "$tmp" package.json
-    created+=("package.json#scripts.lint")
+    created+=("package.json#scripts.lint:md")
   fi
   jq -cn --argjson n "${#created[@]}" --args '{created:$ARGS.positional[:$n], skipped:$ARGS.positional[$n:]}' \
     ${created[@]+"${created[@]}"} ${skipped[@]+"${skipped[@]}"}
