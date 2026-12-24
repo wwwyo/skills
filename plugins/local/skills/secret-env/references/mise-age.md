@@ -5,7 +5,7 @@
 - 値は `mise set --age-encrypt` で暗号化し、`mise.toml` の `[env]` に置く。自分の鍵だけで復号する場所（dotfiles・個人の repo）なら commit してよい
 - global の `[env]` に置くと全ディレクトリで復号される。1 つの repo だけで使う値は、その repo の `mise.toml` に置く
 - team の repo に個人の鍵の暗号文を commit しない。他の人は復号できない。team の値は team の規約に従い、自分だけの値は `mise.local.toml` に置いて、先に `git check-ignore -q mise.local.toml` で除外されているかを見る
-- scope を移すときは暗号文をそのままコピーする（同じ recipient なら再暗号化は不要）。復号値の sha256 の先頭で一致を確かめ、repo の外で env が出ないことを見てから元を消す
+- scope を移すときは暗号文をそのままコピーする（同じ recipient なら再暗号化は不要）。復号値の sha256 の先頭で一致を確かめてから元を消し、消した後に意図した範囲だけで読めるかを見る
 
 ## 鍵
 

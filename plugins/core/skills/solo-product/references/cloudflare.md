@@ -4,7 +4,7 @@
 
 ## 入口
 
-- [ ] workers.dev を config（`workersDev: false`）で[閉じた](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。custom domain を付けても残り、dashboard だけで閉じると次の deploy で復活する
+- [ ] workers.dev を config（`cloudflare.config.ts` は `workersDev: false`、Wrangler は `workers_dev`）で[閉じた](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。custom domain を付けても残り、dashboard だけで閉じると次の deploy で復活する
 - [ ] [Version URL](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) と [Previews](https://developers.cloudflare.com/workers/previews/) を [Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) で守った。workers.dev とは別の設定で、既定で公開
 - [ ] Access の policy はメールアドレスの完全一致。`email_domain` に `gmail.com` を書くと事実上の公開になる
 - [ ] preview が本番の DB・secret に届かない。service binding は何も書かなくても本番を呼ぶ
@@ -17,7 +17,7 @@
 
 ## abuse
 
-- [ ] スキャナーの path（`/.env`・`/.git/`・`/wp-`・`.php` など）を [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) で zone ごとに block した。`/.well-known/` と `/cdn-cgi/` は巻き込まない
+- [ ] スキャナーの path（`/.env`・`/.git/`・`/wp-`・`.php` など）を [WAF custom rule](https://developers.cloudflare.com/waf/custom-rules/) で zone ごとに block した。`/.well-known/`・`/cdn-cgi/` と、PHP や WordPress を実際に動かす host は除く
 - [ ] 高い処理の前に、[WAF](https://developers.cloudflare.com/waf/rate-limiting-rules/) か [Worker の binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) で流量を絞った。Worker の中で弾いても課金される
 - [ ] 厳密な上限は Durable Object か D1 の transaction で数えている。rate limit は拠点ごとの概算で、KV は並行更新を取りこぼす
 - [ ] [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) は server 側の Siteverify まで呼び、`hostname` と `action` も照合した。test key が本番に残っていない
