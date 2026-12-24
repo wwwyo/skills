@@ -36,11 +36,9 @@ disable-model-invocation: true
 - 生成後は実物と照合する（場所・物・人物・配色が写真と一致するか）
 - **文字・金額・固有の表示は生成映像に任せない**。必要なら HyperFrames（Video B）で重ねる
 - **実在場所の架空改変を避ける**。現物が保てなければ**実写・原写真の編集へ戻す**
-- 実行前に**料金・無料枠を公式で確認**する（プロモ価格と通常価格、動画編集系の入力課金に注意）。GUI/ブラウザの無料枠と API 課金を混同しない
-- 無料枠は「確認できたもの」だけ使う。額や適用が未確認なら断定せず、公式で確認する
 - 新しいモデル = 目的への最適ではない。無料/低コスト優先で、ユーザーの予算を厳守する（予算が厳しいときの例: 有料生成の合計上限を先に決めてから無料枠と短いカットで試す。この上限は案件ごとの例であって、この skill の固定手順ではない）
 
-手順・コピペ可能な prompt/command 例・尺/縦横比の制約は [references/generative-ai.md](references/generative-ai.md) を読む。**この repo に動画生成 CLI は無い** — reference のコピペ可能な例（curl / JS client）をそのまま使う。
+送信の前と受け取った後に [references/generative-ai.md](references/generative-ai.md) のチェックリストを通す。この repo に動画生成の CLI は無い。
 
 ## Video B — HyperFrames
 

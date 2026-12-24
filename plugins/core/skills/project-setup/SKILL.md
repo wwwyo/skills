@@ -87,7 +87,7 @@ mise exec -- gh secure status --repo <owner>/<repo>
 
 public では続けて次の順に行う。
 
-1. [Dependabot の定期更新](references/dependabot.md) を設定して push する
+1. [Dependabot の定期更新](references/dependabot.md) を設定して push する。JS/TS は [lockfile を自動修復する workflow](references/dependabot-lockfile.md) も置く
 2. review thread の ruleset を付ける。dotfiles の worktree で `python3 .agents/github/tools/sync_rulesets.py add <owner>/<repo>` と `apply <owner>/<repo>` を実行し、宣言の変更を dotfiles の PR にする。default branch への直接 push も止まるので、1 の push の後に付ける
 
 チームの home があれば、その「他 repo」節に pointer を 1 行足す（[home repo](references/home-repo.md#新しい-pj-を立てたとき)）。

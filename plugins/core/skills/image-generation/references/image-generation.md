@@ -11,55 +11,26 @@
 
 ## 経路 A — ブラウザ ChatGPT（第一選択・無料枠）
 
-ブラウザの ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。無制限無料・全アカウントで利用可能とは断言しない。隠し API・認証情報は使わない。
+ブラウザの ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。隠し API・認証情報は使わない。
 
-### 手順
+- 編集・合成は、送信の前に参照画像を chat に添付する。添付できなければ経路 B へ
+- 送信はボタンの click で行う。Enter だけでは送信されないことがある
+- 完了は、「画像作成中」の表示が消えて画像が 1 枚増え、増えた画像の `naturalWidth` が 0 より大きいことで確かめる
+- 保存は UI の download を使う。無ければ画像の `src`（blob URL）をページ内で fetch して保存し、base64 を会話に出さない
+- 保存した画像を目で見て確かめ、prompt・provider・日付・生成イメージである旨を metadata に残す
+- 未ログインや MFA は、本人がその場で操作できるなら認証だけを引き継ぐ。本人がいない、上限に達した、ブラウザにつながらないときは経路 B へ
+- 実在の場所では、生成イメージと現地の写真を混同しない
 
-1. ChatGPT を開く（ユーザーが開いている ChatGPT の tab があればそれを使う。閉じない）
-2. snapshot で要素を取り、prompt を入力する。**編集・合成の依頼なら送信前に参照画像を chat の添付 UI で添付する** — 添付できなければ経路 B へ切り替える
-3. 再度 snapshot して**送信ボタンを `click` する**。Enter キーは投稿を保証しない — **Enter だけを完了扱いしない**
-4. 生成完了を確認する: 画像件数の増加と「画像作成中」表示の消失を snapshot で再確認し、表示画像の `naturalWidth > 0` をページ内の JS で確かめる
-5. 画像を保存する。UI の download が利用可能ならそれを使う。なければ表示済み画像（alt は生成画像、src は blob URL、`naturalWidth`/`naturalHeight` が原寸）の `currentSrc`/`src` をページ内の JS で `fetch` → `blob` → `FileReader.readAsDataURL` にし、その返値を会話に出さずに受け取って decode 保存する（**base64 を会話ログへ全出力しない**）
-6. 保存したファイルを view で目視確認する
-7. metadata（prompt・provider=ChatGPT・日付・生成イメージである旨）を保存する
+## 経路 B — OpenRouter
 
-### fallback・扱いの注意
-
-- **ブラウザ側の失敗**: ブラウザを起動・接続できない場合は、使っているブラウザ操作の案内に従って retry する。sandbox が接続を拒否したなら権限を上げて再実行する。それでも駄目なら経路 B へ
-- **ChatGPT 側の失敗**: 未ログイン・passkey/MFA・利用上限。対話 session で本人がすぐ操作できるなら、認証だけ本人に引き継ぐ（credentials/tokens を agent が扱わない）。非対話の実行・本人がいない・上限回復の見込みがない場合は待たずに経路 B へ fallback する
-- モデル名・内部 API など未確認の事項を断言しない
-- real-place の依頼では生成イメージと現地写真を混同しない。参照画像を使う場合は利用可能なものに限定する
-
-## 経路 B — OpenRouter（既存）
-
-経路 A（ブラウザ ChatGPT）が使えないときの既存経路。
-
-### Prompt-only generation
-
-```
-uv run {baseDir}/scripts/generate_image.py \
-  --prompt "A cinematic sunset over snow-capped mountains" \
-  --filename sunset.png
-```
-
-### Edit a single image
-
-```
+```bash
 uv run {baseDir}/scripts/generate_image.py \
   --prompt "Replace the sky with a dramatic aurora" \
   --input-image input.jpg \
   --filename aurora.png
 ```
 
-### Compose multiple images
-
-```
-uv run {baseDir}/scripts/generate_image.py \
-  --prompt "Combine the subjects into a single studio portrait" \
-  --input-image face1.jpg \
-  --input-image face2.jpg \
-  --filename composite.png
-```
+新規生成は `--input-image` を省く。合成は `--input-image` を 3 枚まで重ねる。
 
 ### Model selection
 
@@ -72,34 +43,13 @@ Default to the cheapest model. Only step up when the user asks for quality or th
 
 Other OpenRouter image models can be passed to `--model` as-is. `google/gemini-3.1-flash-image`（Nano Banana 2）は image output が $60、`google/gemini-3-pro-image`（Nano Banana Pro）は $120 と高く、どちらも Nano Banana 3 が後継にあたる。
 
-価格は変動する。実行前に [OpenRouter の model ページ](https://openrouter.ai/models) で単価を確認する（確認日を添える）。この経路は価格優先 — 既定は最安モデル。
+価格は変動するので、実行前に [OpenRouter の model ページ](https://openrouter.ai/models) で単価を確認する。
 
-### Resolution
+### Pitfalls
 
-- Use `--resolution` with `1K`, `2K`, or `4K`. Default is `1K`.
-- Support is per-model — see the table above. The script rejects unsupported combinations before calling the API.
-
-### System prompt customization
-
-The skill reads an optional system prompt from `assets/SYSTEM_TEMPLATE`. This allows you to customize the image generation behavior without modifying code.
-
-### Behavior and constraints
-
-- Accept up to 3 input images via repeated `--input-image`.
-- `--filename` accepts relative paths or absolute paths. Default output directory is `~/Desktop` (e.g. `--filename ~/Desktop/output.png`).
-- The saved extension follows the returned MIME type, so a `.png` request may be written as `.jpg`. Use the path printed in `MEDIA:`, not the one passed in.
-- If multiple images are returned, append `-1`, `-2`, etc. to the filename.
-- Print `MEDIA: <path>` for each saved image. Do not read images back into the response.
-
-### Troubleshooting
-
-If the script exits non-zero, check stderr against these common blockers:
-
-| Symptom                                   | Resolution                                                                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY is not set`           | The key lives in mise (age-encrypted). Run from a shell where mise env is loaded.                          |
-| `does not support <resolution>`           | Pick a model from the table above that covers the requested resolution.                                    |
-| `uv: command not found` or not recognized | Use `mise install aqua:astral-sh/uv` for the configured version, then run through `mise exec -- uv`. Manage version changes in the canonical dotfiles mise config. |
-| `AuthenticationError` / HTTP 401          | Key is invalid or has no credits. Verify at <https://openrouter.ai/settings/keys>.                         |
-
-For transient errors (HTTP 429, network timeouts), retry once after 30 seconds. Do not retry the same error more than twice — surface the issue to the user instead.
+- `--resolution` is `1K` (default), `2K` or `4K`, and support depends on the model.
+- `--filename` is relative to the current directory. Point it at the folder the user asked for, or `~/Desktop` when they named none.
+- The saved extension follows the returned MIME type, so a `.png` request may be written as `.jpg`. Use the path printed in `MEDIA:`, not the one passed in, and do not read the image back into the reply.
+- `assets/SYSTEM_TEMPLATE` holds an optional system prompt.
+- `OPENROUTER_API_KEY is not set`: run through `mise exec --`, since the key lives in mise.
+- HTTP 401: the key is invalid or has no credits. HTTP 429 or a timeout: retry once after 30 seconds, then report it.
