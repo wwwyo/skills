@@ -230,12 +230,12 @@ try {
         const { browse } = await import(pathToFileURL(join(SKILL, "src/cli/chrome.ts")).href);
         await browse(await built(sample()), async ({ send }) => {
           const ask = async (code) => {
-            const { result, exceptionDetails } = await send("Runtime.evaluate", { expression: `(async () => { const app = document.querySelector("proto-app"); ${code} })()`, awaitPromise: true, returnByValue: true });
+            const { result, exceptionDetails } = await send("Runtime.evaluate", { expression: `(async () => { await protoKit; const app = document.querySelector("proto-app"); ${code} })()`, awaitPromise: true, returnByValue: true });
             assert.equal(exceptionDetails, undefined, exceptionDetails?.exception?.description);
             return result.value;
           };
           const [open, lit] = ['[...document.querySelectorAll(".list .mark[aria-expanded=true]")].map((mark) => mark.ariaLabel)', '[...document.querySelectorAll(".list .on")].filter((row) => row.checkVisibility()).map((row) => row.innerText.trim())'];
-          await ask("await protoKit; await app.board.drawn();");
+          await ask("await app.board.drawn()");
           assert.ok(await ask('return document.querySelectorAll(".list .mark[aria-expanded=false]").length') > 2);
           assert.deepEqual(await ask(`return ${open}`), []);
           assert.deepEqual(await ask(`app.board.choose(app.board.frames[0].key); await app.updateComplete; return ${lit}`), ["電波が無くても足せる"]);
@@ -243,7 +243,7 @@ try {
           await ask("window.before = true");
           await send("Page.reload");
           for (let n = 0; n < 200 && !(await send("Runtime.evaluate", { expression: "!window.before && Boolean(window.protoKit)" })).result.value; n += 1) await new Promise((done) => setTimeout(done, 25));
-          assert.deepEqual(await ask(`await protoKit; return ${open}`), ["Flows: 電波が無くても足せる"]);
+          assert.deepEqual(await ask(`return ${open}`), ["Flows: 電波が無くても足せる"]);
         });
       },
       // 案の何枚目かも指せる
