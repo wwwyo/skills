@@ -8,5 +8,12 @@
       "./plugins/local/skills",
       "./plugins/team/skills"
     ]
+  },
+  "scripts": {
+    "lint:md": "bun lint -c plugins/core/skills/project-setup/assets/lint/markdown.lint.config.ts '**/*.md' '!plugins/*/skills/*/references/**'"
+  },
+  "devDependencies": {
+    "@eslint/markdown": "9.0.0",
+    "eslint": "10.17.0"
   }
 }
