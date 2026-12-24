@@ -8,7 +8,7 @@ usage() {
 {"usage":"setup.sh <command> [args]","commands":{
 "init":{"args":"<repo|owner/repo>","behavior":"ghq create (git init 込み) し CLAUDE.md と最小 .gitignore を置く。既存の file は変更せず、Git 管理外の既存 dir は拒否する","stdout":{"path":"string","owner":"string","repo":"string","created":"bool"}},
 "tools":{"args":"<tool[@prefix]>...","behavior":"mise use --pin --before 7d で exact pin する"},
-"telemetry":{"args":"","behavior":"Claude/Codex/pi の Langfuse opt-in を有効にし (既存 JSON の他 key は保持)、orca.yaml の setup script を置く。orca.yaml が既にあれば書かず orca_yaml=skipped を返す"},
+"lint":{"args":"","behavior":"bun lint・markdown の文字数の検査・CI を置く (tools/markdown.lint.config.ts、.github/workflows/lint.yml、package.json の lint script、無ければ bunfig.toml)。既存の file と lint script は変更せず skipped に返す","stdout":{"created":"string[]","skipped":"string[]"}},
 "license":{"args":"<key> [--holder <name>]","behavior":"gh api licenses/<key> から LICENSE を生成し [year]/[fullname] 系の placeholder を埋める。holder 既定は gh の name","stdout":{"placeholders_remaining":"string[]"}},
 "publish":{"args":"--visibility public|private [--owner <owner>]","behavior":"commit 済みの HEAD で gh repo create --push し、delete-branch-on-merge と gh secure を設定する。origin が同じ repo を指していれば作成を飛ばして設定だけ再実行する。commit は呼び出し側が行う"}}}
 JSON
@@ -16,8 +16,7 @@ JSON
 
 die() { printf '{"error":%s}\n' "$(jq -Rn --arg m "$1" '$m')" >&2; exit "${2:-1}"; }
 
-dotfiles="$HOME/src/github.com/wwwyo/dotfiles"
-sync_script="$dotfiles/.agents/tools/sync-local-worktree-files.sh"
+assets="$(cd "$(dirname "${BASH_SOURCE[0]}")/../assets" && pwd)"
 
 cmd_init() {
   [ $# -eq 1 ] || die "init takes <repo|owner/repo>" 2
@@ -49,30 +48,34 @@ cmd_tools() {
   jq -cn --args '{pinned:$ARGS.positional}' "$@"
 }
 
-set_json() {
-  local file="$1" filter="$2" tmp
-  tmp="$(mktemp "$file.XXXXXX")"
-  if [ -s "$file" ]; then jq "$filter" "$file" >"$tmp"; else jq -n "$filter" >"$tmp"; fi || { rm -f "$tmp"; die "failed to update $file"; }
-  mv "$tmp" "$file"
-}
-
-cmd_telemetry() {
-  [ $# -eq 0 ] || die "telemetry takes no args" 2
-  mkdir -p .claude .codex
-  # 収集は個人設定なので gitignore される local file に書く
-  # telemetry の呼び出し自体を opt-in とみなし、既存 file は他の key を残して有効化する
-  set_json .claude/settings.local.json '.enabledPlugins["langfuse-observability@langfuse-observability"] = true'
-  set_json .codex/langfuse.json '.enabled = true'
-  pi install -l --approve "git:github.com/wwwyo/pi-observability-plugin@v0.2.0" >&2
-  orca_yaml=skipped
-  if [ ! -e orca.yaml ]; then
-    cat >orca.yaml <<YAML
-scripts:
-  setup: '[ ! -x "\$HOME/src/github.com/wwwyo/dotfiles/.agents/tools/sync-local-worktree-files.sh" ] || "\$HOME/src/github.com/wwwyo/dotfiles/.agents/tools/sync-local-worktree-files.sh"'
-YAML
-    orca_yaml=written
+cmd_lint() {
+  [ $# -eq 0 ] || die "lint takes no args" 2
+  # 古い bun は lint を package.json の script 名として探して失敗する
+  mise exec -- bun lint --no-script --help >/dev/null 2>&1 || die "bun lint is not available: bun 1.5.0 or later is required"
+  created=() skipped=()
+  place() {
+    if [ -e "$2" ]; then skipped+=("$2"); return; fi
+    mkdir -p "$(dirname "$2")"
+    cp "$1" "$2"
+    created+=("$2")
+  }
+  # 依存を入れる前に置き、exact pin と cooldown を効かせる
+  place "$assets/lint/bunfig.toml" bunfig.toml
+  place "$assets/lint/markdown.lint.config.ts" tools/markdown.lint.config.ts
+  place "$assets/lint/workflow.yml" .github/workflows/lint.yml
+  [ -e package.json ] || { printf '{ "private": true }\n' >package.json; created+=(package.json); }
+  # bun lint が markdown を読むのに要る
+  mise exec -- bun add -d eslint @eslint/markdown >&2
+  if jq -e '.scripts.lint' package.json >/dev/null; then
+    skipped+=("package.json#scripts.lint")
+  else
+    tmp="$(mktemp package.json.XXXXXX)"
+    jq --arg lint "bun lint --max-warnings=0 && bun lint -c tools/markdown.lint.config.ts '**/*.md'" '.scripts.lint = $lint' package.json >"$tmp"
+    mv "$tmp" package.json
+    created+=("package.json#scripts.lint")
   fi
-  jq -cn --arg orca_yaml "$orca_yaml" --arg sync "$sync_script" '{orca_yaml:$orca_yaml, sync_script:$sync}'
+  jq -cn --argjson n "${#created[@]}" --args '{created:$ARGS.positional[:$n], skipped:$ARGS.positional[$n:]}' \
+    ${created[@]+"${created[@]}"} ${skipped[@]+"${skipped[@]}"}
 }
 
 cmd_license() {
@@ -133,7 +136,7 @@ cmd_publish() {
 }
 
 case "${1-}" in
-  init|tools|telemetry|license|publish) c="$1"; shift; "cmd_$c" "$@" ;;
+  init|tools|lint|license|publish) c="$1"; shift; "cmd_$c" "$@" ;;
   --help|-h|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac
