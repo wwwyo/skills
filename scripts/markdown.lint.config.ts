@@ -6,6 +6,6 @@ const upstream = Object.keys({ ...lock.upstreams, ...lock.acceptedHashes });
 
 export default base.map((config) => ({
   ...config,
-  files: ["**/README.md", "**/AGENTS.md", "plugins/*/skills/*/SKILL.md"],
-  ignores: ["plugins/*/skills/*/references/**", ...upstream.map((name) => `plugins/*/skills/${name}/SKILL.md`)],
+  files: ["**/README.md", "**/AGENTS.md", "plugins/*/skills/**/*.md"],
+  ignores: upstream.map((name) => `plugins/*/skills/${name}/**`),
 }));

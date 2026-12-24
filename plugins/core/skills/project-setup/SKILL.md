@@ -62,7 +62,7 @@ playground では Story 節を省き、何を試す場所か、何が分かれ�
 
 ### 7. README.md 生成
 
-`document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品の `docs/start.md` もここで作る。
+`document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品（`references/readme-agent-install.md`）の `docs/start.md` もここで作る。
 
 product・公開 PJ では、**ロゴ・ワードマークを独立した完了項目**にする。symbol を数案作って人間が選び、wordmark、字間の調整へ進む。
 
@@ -87,7 +87,7 @@ mise exec -- gh secure status --repo <owner>/<repo>
 
 public では続けて次の順に行う。
 
-1. [Dependabot の定期更新](references/dependabot.md) を設定して push する
+1. [Dependabot の定期更新](references/dependabot.md) を設定して push する。JS/TS は [lockfile を自動修復する workflow](references/dependabot-lockfile.md) も置く
 2. review thread の ruleset を付ける。dotfiles の worktree で `python3 .agents/github/tools/sync_rulesets.py add <owner>/<repo>` と `apply <owner>/<repo>` を実行し、宣言の変更を dotfiles の PR にする。default branch への直接 push も止まるので、1 の push の後に付ける
 
 チームの home があれば、その「他 repo」節に pointer を 1 行足す（[home repo](references/home-repo.md#新しい-pj-を立てたとき)）。

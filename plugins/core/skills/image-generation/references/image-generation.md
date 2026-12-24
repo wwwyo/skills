@@ -11,7 +11,7 @@
 
 ## 経路 A — ブラウザ ChatGPT（第一選択・無料枠）
 
-ブラウザの ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。無制限無料・全アカウントで利用可能とは断言しない。隠し API・認証情報は使わない。
+ブラウザの ChatGPT で画像を生成する。**ログイン済みアカウントの利用可能な無料枠・既存契約内の枠を使い、追加購入しない**。隠し API・認証情報は使わない。
 
 ### 手順
 
@@ -27,12 +27,9 @@
 
 - **ブラウザ側の失敗**: ブラウザを起動・接続できない場合は、使っているブラウザ操作の案内に従って retry する。sandbox が接続を拒否したなら権限を上げて再実行する。それでも駄目なら経路 B へ
 - **ChatGPT 側の失敗**: 未ログイン・passkey/MFA・利用上限。対話 session で本人がすぐ操作できるなら、認証だけ本人に引き継ぐ（credentials/tokens を agent が扱わない）。非対話の実行・本人がいない・上限回復の見込みがない場合は待たずに経路 B へ fallback する
-- モデル名・内部 API など未確認の事項を断言しない
 - real-place の依頼では生成イメージと現地写真を混同しない。参照画像を使う場合は利用可能なものに限定する
 
 ## 経路 B — OpenRouter（既存）
-
-経路 A（ブラウザ ChatGPT）が使えないときの既存経路。
 
 ### Prompt-only generation
 
@@ -72,7 +69,7 @@ Default to the cheapest model. Only step up when the user asks for quality or th
 
 Other OpenRouter image models can be passed to `--model` as-is. `google/gemini-3.1-flash-image`（Nano Banana 2）は image output が $60、`google/gemini-3-pro-image`（Nano Banana Pro）は $120 と高く、どちらも Nano Banana 3 が後継にあたる。
 
-価格は変動する。実行前に [OpenRouter の model ページ](https://openrouter.ai/models) で単価を確認する（確認日を添える）。この経路は価格優先 — 既定は最安モデル。
+価格は変動するので、実行前に [OpenRouter の model ページ](https://openrouter.ai/models) で単価を確認する。
 
 ### Resolution
 

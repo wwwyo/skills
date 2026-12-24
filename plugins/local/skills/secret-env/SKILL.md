@@ -14,3 +14,4 @@ description: "API key / token / 環境変数を mise+age で管理する（追�
 | やること | 読む reference |
 | --- | --- |
 | mise+age で secret を追加・移動・scope 変更する / MCP に env を渡す | [references/mise-age.md](references/mise-age.md) |
+| agent や GUI アプリから起動したプロセスで secret が空に見える | [references/mise-age-noninteractive.md](references/mise-age-noninteractive.md) |

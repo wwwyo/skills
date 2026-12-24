@@ -25,15 +25,24 @@ description: "個人開発のサービスを公開・運用・緊急停止する
 
 | やること | 読む reference |
 | --- | --- |
-| Cloudflare の公開・保護・課金設定 | [Cloudflare の設定・公開・課金](references/cloudflare.md) |
-| Vercel の公開・保護・課金設定 | [Vercel の設定・公開・課金](references/vercel.md) |
+| Cloudflare: custom domain を付ける・workers.dev を閉じる | [cloudflare-entry.md](references/cloudflare-entry.md) |
+| Cloudflare: Preview / Version URL を Access で守る | [cloudflare-preview.md](references/cloudflare-preview.md) |
+| Cloudflare: rate limit・Turnstile を入れる | [cloudflare-abuse.md](references/cloudflare-abuse.md) |
+| Cloudflare: 脆弱性スキャナーを WAF で止める | [cloudflare-waf.md](references/cloudflare-waf.md) |
+| Cloudflare: https を強制する（AUH・HSTS） | [cloudflare-https.md](references/cloudflare-https.md) |
+| Cloudflare: 課金の発生源・通知・kill switch・rollback | [cloudflare-cost.md](references/cloudflare-cost.md) |
+| Cloudflare: AI Gateway の支出を抑える | [cloudflare-ai-gateway.md](references/cloudflare-ai-gateway.md) |
+| Cloudflare: config で管理できる範囲・`cf` の制約 | [cloudflare-config.md](references/cloudflare-config.md) |
+| Vercel: 生成 URL の保護・firewall | [vercel-entry.md](references/vercel-entry.md) |
+| Vercel: 課金の停止・Functions の制限 | [vercel-cost.md](references/vercel-cost.md) |
+| Vercel: env の分離・rollback・設定の正本 | [vercel-config.md](references/vercel-config.md) |
 | アカウント・secret・認証/認可・input・dependency・プライバシーの確認 | [references/security.md](references/security.md) |
 | 課金対策の設計・観測・kill switch・abuse 増幅の分析 | [references/cost.md](references/cost.md) |
 | ブラウザ拡張の公開（BYOK の key 保管・content script の脅威モデル） | [references/extension.md](references/extension.md) |
 
 フェーズ別の読み方:
 
-- **公開前** — 上の「判断の順序」を実行し、利用する provider reference の該当節（公開する入口だけ読めばよい）と security.md の「公開前に必須」へ進む。zone で最初のホスト名を公開するときは [Always Use HTTPS と HSTS の確認](references/cloudflare.md#7-configiac-と-dashboard-state-の境界) を必須項目にする — どちらも zone 単位の設定で、AUH が off のままだと http でも 200 が返る。HSTS は https 配信の確認後に有効化する。 Cloudflare の zone には、スキャナーの path を Worker の前で止める [WAF custom rule](references/cloudflare.md#9-waf-custom-rule-で脆弱性スキャナーを-worker-の前で止める) も zone ごとに入れる。
+- **公開前** — 上の「判断の順序」を実行し、使う provider の入口・abuse・課金の reference と security.md の「公開前に必須」へ進む。Cloudflare の zone で最初のホスト名を公開するときは、[https の強制](references/cloudflare-https.md)と [WAF custom rule](references/cloudflare-waf.md) を必須項目にする。
 - **運用中** — cost.md の観測・通知を設定済みか定期的に確認し、security.md のローテーション・依存更新を回す。
 - **緊急時（abuse・請求異常・secret 漏洩）** — cost.md の kill switch / 停止操作と security.md の漏洩時対応から先に実行し、事後に恒久対策へ戻る。
 

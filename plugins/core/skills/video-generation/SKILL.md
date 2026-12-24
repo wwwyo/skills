@@ -40,7 +40,7 @@ disable-model-invocation: true
 - 無料枠は「確認できたもの」だけ使う。額や適用が未確認なら断定せず、公式で確認する
 - 新しいモデル = 目的への最適ではない。無料/低コスト優先で、ユーザーの予算を厳守する（予算が厳しいときの例: 有料生成の合計上限を先に決めてから無料枠と短いカットで試す。この上限は案件ごとの例であって、この skill の固定手順ではない）
 
-手順・コピペ可能な prompt/command 例・尺/縦横比の制約は [references/generative-ai.md](references/generative-ai.md) を読む。**この repo に動画生成 CLI は無い** — reference のコピペ可能な例（curl / JS client）をそのまま使う。
+手順・コピペ可能な prompt/command 例・尺/縦横比の制約は [references/generative-ai.md](references/generative-ai.md)、fal 以外の経路は [references/generative-ai-alternatives.md](references/generative-ai-alternatives.md) を読む。**この repo に動画生成 CLI は無い** — reference のコピペ可能な例（curl / JS client）をそのまま使う。
 
 ## Video B — HyperFrames
 

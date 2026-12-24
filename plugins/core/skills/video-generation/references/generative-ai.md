@@ -1,57 +1,31 @@
 # Video generation — Video A（生成AI）
 
-入口は [SKILL.md](../SKILL.md) の Video A 節。このファイルは実行手順・制約の詳細。
-
-**確認日: 2026-10-08**（料金・schema は変動する。実行前に公式の出典を再確認する）
+料金・schema は変動するので、実行前に公式の出典を再確認する（確認日 2026-10-08）。fal 以外の経路の送信と取得は [generative-ai-alternatives.md](generative-ai-alternatives.md)。
 
 ## 利用経路の選び方
 
 | 経路 | key | 主なモデル | 使いどころ |
 | --- | --- | --- | --- |
 | **fal（主）** | `FAL_KEY`（登録済み） | `minimax/h3-max/{text,image,reference}-to-video`、`fal-ai/veo3.1/fast/*` 等 | 既定。短い実写系カット、静止画→動画 |
-| **WaveSpeed（代替）** | `WAVESPEED_API_KEY`（利用時に登録） | `wavespeed-ai/minimax-h3/{text,image}-to-video` 等 | open-weights 版 H3 を WaveSpeed 自社ホストで回す経路。**利用は console（Web）のみ確認済み — 備考参照** |
+| **WaveSpeed（代替）** | `WAVESPEED_API_KEY`（利用時に登録） | `wavespeed-ai/minimax-h3/{text,image}-to-video` 等 | open-weights 版 H3 の自社ホスト。利用は console（Web）のみ確認済み |
 | **Google Veo API（代替）** | `GEMINI_API_KEY`（登録済み） | `veo-3.1-generate-preview` / `-fast` / `-lite` | Google の課金・尺制約に置きたいとき |
 | MiniMax 公式 API（参考） | MiniMax 側の key | `MiniMax-H3` / `MiniMax-H3-Max` | 2K や video editing が必要なとき。価格は公式で要確認 |
 
-**区別して扱うこと（重要）**:
-
-- **fal の H3 Max** は fal が open-weight の MiniMax H3 に post-training を施した **fal 固有の variant**（`minimax/h3-max/*` エンドポイント）。
-- **WaveSpeed の H3** は **open-weights 版 MiniMax H3 の WaveSpeed 自社ホスト**（`wavespeed-ai/minimax-h3/*`）。WaveSpeed の公式ページ自身が「official `minimax/h3` API とは別の endpoint、独自の解像度・単価」と明記している。
-- **同じ「H3」の名前でも、モデル・解像度体系・単価・尺制約が違う。同一モデル・同一料金として計算しない。**
-- fal の標準 `minimax/h3`（非 Max）は別 endpoint。2K・reference・video editing はこちら側。
-
-### WaveSpeed の備考
-
-- **利用経路は console（Web）からのみ確認できている。API 呼び出しでの利用は未確認** — 実行前に公式で確認し、API が使えないなら console 上で prompt・開始画像・解像度・秒数を設定して生成する
-- それでも API を試す場合の key が `WAVESPEED_API_KEY`。WaveSpeed を選んだときだけ `mise set --age-encrypt` で登録する（値を平文で表示しない）:
-
-```bash
-mise set --age-encrypt WAVESPEED_API_KEY='…'   # recipient が自動導出できない場合は skill 内の手順参照
-```
-
-  登録後は**値を出さずに「設定済みか」だけ**確認する（`mise env` は復号値を全部並べてしまうので使わない）:
-
-```bash
-mise x -- sh -c '[ -n "${WAVESPEED_API_KEY:-}" ] && echo "WAVESPEED_API_KEY: set"'
-```
-
-  **現在この変数は未登録** — WaveSpeed を使わないなら登録しない。
+**同じ「H3」の名前でも、モデル・解像度・単価・尺の制約が違う。** fal の H3 Max（`minimax/h3-max/*`）は fal が post-training した固有の variant、fal の `minimax/h3` は 2K・reference・video editing を持つ別 endpoint、WaveSpeed の H3 は open-weights 版の自社ホスト。
 
 ## 無料枠と課金を混同しない
 
-- **fal のブラウザ（sandbox / playground）**: サインインで **5本/日まで無料**、1本最大15秒、音声付き、24時間ローリングリセット（[H3 Max ページ](https://fal.ai/minimax-h3-max)、確認日 2026-10-08）。**これはブラウザ枠。API 呼び出しは常に課金で、API 側の無料枠は無い。**
-- **Gemini API の Veo 3.1**: Free Tier は「Not available」（[Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)、確認日 2026-10-08）。
-- **WaveSpeed**: 無料枠の額・適用は未確認。**断定せず、公式の確認結果だけを使う。**
-- GUI / playground の無料枠と API の課金を同じ予算計算に混ぜない。料金はプロモ価格と通常価格が混在し、動画編集系（例: `bytedance/seedance-2.0/video-edit`）は**入力秒+出力秒の合算で課金**されることがあるため、実行前に該当 model page で確認する。
+- **fal のブラウザ（sandbox / playground）**: サインインで **5本/日まで無料**、1本最大15秒、音声付き、24時間ローリングリセット（[H3 Max ページ](https://fal.ai/minimax-h3-max)）。**API 呼び出しは常に課金で、無料枠は無い。**
+- **Gemini API の Veo 3.1**: Free Tier は「Not available」（[Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)）。
+- **WaveSpeed**: 無料枠の額・適用は未確認。公式で確かめる。
+- 料金はプロモ価格と通常価格が混在し、動画編集系（例: `bytedance/seedance-2.0/video-edit`）は**入力秒+出力秒の合算で課金**されることがあるため、実行前に該当 model page で確認する。
 
 ## 手順
 
 ### 1. 入力と設定を決める
 
 - **9:16 で作る場合、開始画像の縦横比に依存する経路が多い**: fal H3 Max i2v・MiniMax 公式 i2v・WaveSpeed i2v は**出力キャンバスが開始画像の縦横比を踏襲**する。9:16 の開始画像（現物写真を縦にトリミングするか、Image 経路で生成）を先に用意する。
-- fal `fal-ai/veo3.1/fast/image-to-video` は入力画像が **16:9 / 9:16 でないと切り落とされる**（720p 以上）。
-- Gemini API の Veo は `aspectRatio: "16:9" | "9:16"` をパラメータで指定する。
-- text-to-video で縦横比を指定できる経路（fal H3 Max t2v: `21:9 / 16:9 / 4:3 / 1:1 / 3:4 / 9:16`）では、指定を明示する。
+- text-to-video など縦横比を指定できる経路では、明示する（下の表）。
 - **尺は最初は最短クラス（4〜5秒）で1本**。うまくいかないなら prompt を直してから次の1本。
 
 ### 2. prompt を書く（コピー例）
@@ -66,8 +40,8 @@ No text changes, no new objects. Natural daylight. Ambient street sound only.
 ```
 
 - 指示は「動き」に絞り、**文字・金額・看板の文言は書かない**（生成が壊す。載せるなら HyperFrames 側）
-- 場所の固有描写は現物どおりを明示する（例: 「exactly as in the photo」「no changes to the building」）
-- 音声は生成経路が持っている場合が多い（H3 系・Veo はネイティブ音声）。不要ならその旨を書く
+- 場所の固有描写は現物どおりと明示する
+- H3 系・Veo は音声も生成する。不要ならその旨を書く
 
 ### 3. 送信 → 待機 → 取得
 
@@ -95,63 +69,11 @@ console.log(result.data.video.url);   // ここで取得
 - `image_url` を省略すると text-to-video として扱われ 16:9 になる
 - 最終フレームを固定したい場合は `end_image_url`、参照素材で人物・スタイルを揃えたい場合は `minimax/h3-max/reference-to-video`（`reference_image_urls` / `reference_video_urls` / `reference_audio_urls`、合計12ファイル・合計15秒まで）
 
-**WaveSpeed（代替）** — **利用は console（Web）のみ確認済み**。[model page](https://wavespeed.ai/models/wavespeed-ai/minimax-h3/image-to-video) で prompt・開始画像・解像度・秒数を設定して Generate し、結果をダウンロードする。REST API の公開ドキュメント（model page の API タブ / `llms.txt`）は存在するが **API での利用は未確認** — API を試すときはまず公式で確認し、使うならドキュメントの送信〜ポーリング例に従う（`WAVESPEED_API_KEY` が必要。WaveSpeed の備考節参照）。
-
-**Google Veo API（代替）** — REST（[公式ドキュメント](https://ai.google.dev/gemini-api/docs/veo) の例に基づく。text-to-video の形。image-to-video は同ドキュメントの `image` フィールド / Python SDK の `image=` を使う）:
-
-```bash
-operation_name=$(curl --silent --show-error --fail-with-body \
-  "https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview:predictLongRunning" \
-  -H "x-goog-api-key: ${GEMINI_API_KEY}" -H "Content-Type: application/json" -X POST \
-  -d '{"instances":[{"prompt":"…"}],
-       "parameters":{"aspectRatio":"9:16","durationSeconds":"4"}}' | jq -r '.name // empty')
-[ -n "$operation_name" ] || { echo "submit failed" >&2; exit 1; }
-
-deadline=$(( $(date +%s) + 600 ))   # 打ち切り時刻（例: 10分）。超えたら失敗として止まる
-while :; do
-  [ "$(date +%s)" -ge "$deadline" ] && { echo "polling timed out: $operation_name" >&2; exit 1; }
-  r=$(curl --silent --show-error --fail-with-body \
-    -H "x-goog-api-key: ${GEMINI_API_KEY}" \
-    "https://generativelanguage.googleapis.com/v1beta/${operation_name}") \
-    || { echo "poll failed" >&2; exit 1; }               # HTTP エラーで止める
-  err=$(jq -r '.error.message // empty' <<<"$r"); [ -z "$err" ] || { echo "$err" >&2; exit 1; }
-  [ "$(jq -r .done <<<"$r")" = "true" ] && break
-  sleep 10
-done
-video_uri=$(jq -r '.response.generateVideoResponse.generatedSamples[0].video.uri // empty' <<<"$r")
-[ -n "$video_uri" ] || { echo "no video in response" >&2; exit 1; }
-
-# 取得は手動リダイレクトで行う。curl -L はカスタムヘッダをリダイレクト先へも
-# 送りかねないので、リダイレクトを数え、HTTPS で Gemini 系 origin
-# （*.googleapis.com）へのホップにだけキーを渡す。最後に 2xx で終える
-url="$video_uri"
-hops=0
-while :; do
-  case "$url" in https://*) ;; *) echo "refusing non-HTTPS URL: $url" >&2; exit 1 ;; esac
-  host=$(python3 -c 'from urllib.parse import urlparse; import sys; print(urlparse(sys.argv[1]).netloc)' "$url")
-  hdr=()
-  case "$host" in *.googleapis.com) hdr=(-H "x-goog-api-key: ${GEMINI_API_KEY}") ;; esac   # 別ホストへキーは渡さない
-  code=$(curl --silent --show-error -o out.mp4 -w '%{http_code}' "${hdr[@]}" "$url") \
-    || { echo "download failed ($host)" >&2; exit 1; }
-  case "$code" in
-    2*) [ -s out.mp4 ] || { echo "empty body from $host" >&2; exit 1; }; break ;;
-    3*) hops=$((hops + 1)); [ "$hops" -le 5 ] || { echo "too many redirects" >&2; exit 1; }
-        url=$(curl --silent --show-error -o /dev/null -w '%{redirect_url}' "${hdr[@]}" "$url")
-        [ -n "$url" ] || { echo "redirect without Location" >&2; exit 1; } ;;
-    *)  echo "download failed: HTTP $code ($host)" >&2; exit 1 ;;
-  esac
-done
-```
-
-- **生成動画はサーバ側で2日で削除される**（公式記載）。2日以内にダウンロードする
-- Veo は SynthID で透かしが入る
-
 ### 4. 確認（実物と照合）
 
 - [ ] 出力のアスペクトが意図どおりか（9:16 経路で開始画像の縦横比が効いているか）
-- [ ] 実物写真と並べて、建物・物・人物・配色が一致するか。崩れていたら次は prompt で絞る、ダメなら**実写・原写真の編集へ戻る**
-- [ ] 文字・金額・看板が生成で壊れていないか（壊れているならそのカットは不採用。文字は HyperFrames で載せる）
-- [ ] 実在場所が勝手に変わっていないか（架空改変があるなら不採用）
+- [ ] 実物写真と並べて、建物・物・人物・配色が一致するか。崩れていたら prompt で絞る
+- [ ] 文字・金額・看板が壊れていないか、実在場所が変わっていないか（あれば不採用）
 - [ ] 課金実績が予算内に収まっているか（送信前に確認した料金と実績を比べる）
 
 ## 尺・縦横比の制約（確認日 2026-10-08）
@@ -167,11 +89,8 @@ done
 | MiniMax 公式 `MiniMax-H3` | 4–15秒 | i2v は常に adaptive（**入力画像が決める、ratio 指定は無視**） | 768P / 2K |
 | MiniMax 公式 `MiniMax-H3-Max` | 5–15秒（4秒は不可） | 同上 | 480P / 768P（2K 不可） |
 
-**尺制約は経路で違う** — Veo 系の 4/6/8秒と H3 系の 5–15秒（WaveSpeed は 3–15秒）を同じ前提で設計しない。
-
 ## 戻り先
 
 - 現物が保てない・実在場所の改変が出る → **実写・原写真の編集**に戻る（生成を使わない）
-- 文字・金額・図表・字幕 → **HyperFrames（Video B）** で載せる
-- 再現できる編集・合成、長い構成 → **HyperFrames（Video B）**
-- 有料が合わない → fal ブラウザの無料枠（5本/日）に切り替える、または下位解像度 / Turbo / 別経路の料金を確認する
+- 文字・金額・図表・字幕、再現できる編集・合成、長い構成 → **HyperFrames（Video B）**
+- 有料が合わない → fal ブラウザの無料枠、下位解像度、別経路の料金を確認する
