@@ -1,4 +1,4 @@
-// CSS の変数の名前の書き間違い。名前が違っても CSS は黙って別の色や大きさになるので、ここで見つける
+// 書いたのに効かない名前。何も言わずに別の見た目になるか、出ないだけなので、ここで見つける
 import jsTokens from "js-tokens";
 
 const NAME = "--[^\\s:;,(){}\"'`$]+";
@@ -52,3 +52,10 @@ export const strays = (sources: Record<string, string | null>) => {
     });
   });
 };
+
+/** 要素に書いた data-doc。説明は flow.js の画面ごとに書くので、書き写す先を知らせる */
+export const misplaced = (sources: Record<string, string | null>) => Object.entries(sources).flatMap(([file, text]) => {
+  if (!text || !/^(components|screens)\/.*\.js$/.test(file)) return [];
+  const code = uncommented(file, text);
+  return [...code.matchAll(/\bdata-doc\s*=/g)].map(({ index }) => `${file}: line ${lineOf(code, index)}: data-doc is not shown. Write it in flow.js, on the step it is about, like doc: { "#id": "…" }`);
+});

@@ -24,12 +24,12 @@ const drawn = (tag: string, className: string, parent: Element) => {
   return node;
 };
 
-/** 要件と説明を、要素と同じ高さで画面の左に出す。taken は、欄を横切る線の高さ */
+/** 要件と説明を、要素と同じ高さで画面の左に出す。画面全体の説明は一番上。taken は、欄を横切る線の高さ */
 export const callouts = (side: HTMLElement, notes: Note[], taken: number[] = []) => {
   const box = side.getBoundingClientRect();
   const scaled = box.height / side.offsetHeight || 1;
   let floor = 0;
-  const placed = notes.map((told) => ({ told, y: told.node ? Math.max(0, (told.node.getBoundingClientRect().top - box.top) / scaled) : 0 }));
+  const placed = notes.map((told) => ({ told, y: told.node ? Math.max(0, (told.node.getBoundingClientRect().top - box.top) / scaled) : -1 }));
   for (const { told, y } of placed.sort((a, b) => a.y - b.y)) {
     const note = el("p", { className: "note" }, told.text);
     note.dataset.name = told.name;
@@ -358,7 +358,7 @@ export class Board {
         if (frame.shot === shot) {
           frame.screen = next;
           for (const e of flow.edges) if (e.from === frame) this.#aim(e);
-          for (const { note, name } of frame.notes) note.node = elementOf(next, name) as HTMLElement ?? undefined;
+          for (const { note, name } of frame.notes) note.node = elementOf(next, name) ?? undefined;
         }
         this.#moved();
       };
@@ -407,18 +407,14 @@ export class Board {
   #straight(e: Edge) { return Math.abs(e.from.shot.getBoundingClientRect().top - e.to.shot.getBoundingClientRect().top) < 4; }
   #enters(e: Edge) { return this.#straight(e) ? this.#leaves(e) : e.to.shot.offsetHeight / 2; }
 
-  /** 同じ要素の同じ文は、流れの中で最初に見える画面にだけ出す */
+  /** 要件は、機能の中で最初に見える画面にだけ出す。説明は、書いた画面に出す */
   #explain() {
+    const told = new Set<string>();
     for (const { edges, frames } of this.#flows) {
-      const told = new Set<string>();
       for (const frame of frames) {
         const { screen, side, model, node } = frame;
-        const fresh = notesOn(model.F, screen, node.step.doc).filter((note) => {
-          const same = `${note.node ? nameOf(note.node, screen) : frame.place} ${note.text}`;
-          if (told.has(same) || told.has(note.text)) return false;
-          told.add(same).add(note.text);
-          return true;
-        });
+        const fresh = notesOn(model.F, screen, node.docs).filter(({ item }) => !item || !told.has(item));
+        for (const { item } of fresh) if (item) told.add(item);
         frame.notes = fresh.flatMap((note) => (note.node ? [{ note, name: nameOf(note.node, screen) }] : []));
         side.replaceChildren();
         side.classList.toggle("some", fresh.length > 0);

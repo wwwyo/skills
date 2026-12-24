@@ -5,7 +5,9 @@ export type State = Record<string, unknown>;
 
 /** 前の画面でする操作。どれも無ければ、外から起きたこと */
 export interface Action { click?: string; type?: string; text?: string; wait?: number }
-export interface Step extends Action { from?: string; flow?: string; as?: string; doc?: string; state?: State }
+/** 要素の名前ごとの説明。画面全体は ":host" */
+export type Docs = Record<string, string>;
+export interface Step extends Action { from?: string; flow?: string; as?: string; doc?: string | Docs; state?: State }
 /** flow.js の nodes の1つ。"undo=B" のような名前で、案ごとに違う所を重ねる */
 export type Told = Step & { [overlay: `${string}=${string}`]: Step | Step[] | null };
 
@@ -46,6 +48,8 @@ export interface Look {
   meets: string[];
   asks: string[];
   targets: Record<string, string[]>;
+  /** 説明を書いたのに、画面に見えない要素の名前 */
+  lost: string[];
   /** 押す所・打つ所の、画面の中での高さ */
   heights: Record<string, number>;
 }
@@ -61,6 +65,7 @@ export interface Node extends Look {
   raw: State;
   state: State;
   step: Step;
+  docs: Docs;
   as: string;
   proves: string[];
 }

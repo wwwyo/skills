@@ -91,4 +91,4 @@ The anchor of a comment on a screen can be passed to `render` as it is.
 
 ## What it is not
 
-The code in `screen.js` is a stand-in, not product code. What a prototype settles is in its requirements, its `data-doc` rules and its flow. Names, numbers, spacing and colors that these do not mention are placeholders.
+The code in `screen.js` is a stand-in, not product code. What a prototype settles is in its requirements and its flow, with the `doc` of each step. Names, numbers, spacing and colors that these do not mention are placeholders.

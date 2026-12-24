@@ -8,14 +8,19 @@ flow({
 
   nodes: {
     open: {
-      flow: "押し間違えて、戻す", as: "一覧を開く", doc: "店の中で、1つ目を手に取ったところ",
+      flow: "押し間違えて、戻す", as: "一覧を開く",
+      // 要素の名前ごとに、見えない決まりを書く。":host" は画面全体
+      doc: { ":host": "店の中で、1つ目を手に取ったところ", "#卵": "行のどこを押しても効く。もう一度押すと、聞かずに戻る" },
       state: { items: ["牛乳", "卵", "食パン", "玉ねぎ"].map(item), done: [], last: "", toast: false, asking: false },
     },
     // 案で違う画面。1つの案に何枚か続くなら、配列で書く
     struck: {
       from: "open", click: "#卵", as: "「卵」を押す",
       "undo=A": [
-        { state: { last: "卵", done: ["卵"], toast: true } },
+        {
+          state: { last: "卵", done: ["卵"], toast: true },
+          doc: { "#toast": "4秒で消える。続けて別の物を消したら中身が替わり、4秒を数え直す。戻せるのは最後に消した1つ" },
+        },
         { wait: 4000, as: "4秒たつ", state: { toast: false } },
       ],
       "undo=B": { state: { last: "卵", done: ["卵"] } },
@@ -30,7 +35,7 @@ flow({
       "undo=B": null, "undo=C": null,
     },
     cleared: {
-      from: "struck", click: "#clear", as: "「買った物を片付ける」を押す",
+      from: "struck", click: "#clear", as: "「買った物を片付ける」を押す", doc: "「買った物を片付ける」は、消した物が1つでもある時だけ出る",
       state: { items: ["牛乳", "食パン", "玉ねぎ"].map(item), done: [] },
     },
     // struck/1 は、枠の中の1枚目

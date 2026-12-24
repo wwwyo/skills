@@ -7,7 +7,7 @@
 | `strike/struck?undo=B` | A screen of another alternative |
 | `strike/struck?undo=B&theme=dark` | The same with another condition |
 | `strike/struck #restore` | An element in a screen |
-| `strike/struck #restore::doc` | The text next to an element: `::doc` for its `data-doc`, `::<item>` for a requirement. `render` shows the element |
+| `strike/struck #restore::doc` | The text next to an element: `::doc` for its `doc` in `flow.js`, `::<item>` for a requirement. `render` shows the element |
 | `strike/struck #page>>>h1` | An element inside a component. `>>>` steps into the component |
 
 The first part is the folder in `screens/`, the second the name of the node in `flow.js`. The viewer also numbers the steps, and `render strike` shows the numbers. Each flow counts from `1.`. A step with alternative flows takes one number, and `A.2` is the second screen of its alternative A. Numbers move when steps are added, so use refs in files and comments. `render` takes any of these forms. Choices and conditions can also be given as `--context undo=B`.

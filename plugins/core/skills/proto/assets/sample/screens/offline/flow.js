@@ -3,10 +3,10 @@ flow({
 
   nodes: {
     start: {
-      flow: "はじめて足す", as: "はじめて開く",
+      flow: "はじめて足す", as: "はじめて開く", doc: { "#add": "片手の親指が届く右下に、いつも出す" },
       state: { items: [], done: [], waiting: [], sent: [], adding: false, draft: "", offline: false },
     },
-    adding: { from: "start", click: "#add", as: "「足す」を押す", state: { adding: true } },
+    adding: { from: "start", click: "#add", as: "「足す」を押す", doc: { "#draft": "閉じても、書きかけは残す" }, state: { adding: true } },
     typed: { from: "adding", type: "#draft", text: "牛乳", as: "牛乳と打つ", state: { draft: "牛乳" } },
     added: { from: "typed", click: "#save", as: "「入れる」を押す", state: { items: [item("牛乳")], draft: "", adding: false } },
 
@@ -15,7 +15,7 @@ flow({
       state: { items: [item("牛乳")], done: [], waiting: [], sent: [], adding: true, draft: "ごみ袋", offline: true },
     },
     waiting: {
-      from: "nosignal", click: "#save", as: "「入れる」を押す",
+      from: "nosignal", click: "#save", as: "「入れる」を押す", doc: { "#notice": "ボタンは、待てない人のため" },
       state: { items: ["牛乳", "ごみ袋"].map(item), waiting: ["ごみ袋"], draft: "", adding: false },
     },
     // 外から起きることには、操作を書かない

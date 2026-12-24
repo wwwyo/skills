@@ -8,7 +8,7 @@ customElements.define("screen-strike", class extends LitElement {
 
   render() {
     return html`${repeat(this.items, (i) => i.id, (i) => html`
-      <button id=${i.id} data-meets="tap" data-doc="Press again to undo" @click=${() => this.toggle(i.id)}>${i.name}</button>`)}`;
+      <button id=${i.id} data-meets="tap" @click=${() => this.toggle(i.id)}>${i.name}</button>`)}`;
   }
   toggle(id) { this.done = this.done.includes(id) ? this.done.filter((d) => d !== id) : [...this.done, id]; }
 
@@ -22,16 +22,13 @@ customElements.define("screen-strike", class extends LitElement {
 - List every property in `static properties`. Do not give initial values; they come from `state` in `flow.js`
 - Do not change arrays and objects in place. Assign a new value, or the screen is not redrawn
 - Put styles in `static styles`. The values in `tokens/` and `components/*.css` are already included
-- Give an `id` to elements that `flow.js` acts on, and to elements that move when reordered, opened or closed
+- Give an `id` to elements that `flow.js` names, and to elements that move when reordered, opened or closed
 - Put parts used by two or more screens in `components/`, written the same way
 - Do not use tag names that start with `ui-` or `proto-`; the viewer uses them
 
-## Attributes
+## data-meets
 
-| Attribute | Meaning |
-| --- | --- |
-| `data-meets` | Names of the requirements this element meets, separated by spaces. Put a requirement checked by pressing on the element to press, and one checked by looking on the element to look at |
-| `data-doc` | A rule that cannot be seen: when it appears or disappears, limits, what repeated presses do. Leave out what can be seen |
+Names of the requirements this element meets, separated by spaces. Put a requirement checked by pressing on the element to press, and one checked by looking on the element to look at.
 
 ## Things that change over time
 

@@ -70,7 +70,12 @@ const rehearse = async (model: Model) => {
 /** 全部の画面で書いてある操作を本当に行い、書いてある state になるかを見る。案と条件も1つずつ替える */
 export const check = async ({ axes, models, others, make, conditionOf }: Studio) => {
   const looks = ["", ...axes.flatMap(({ id, options }) => Object.keys(options).slice(1).map((key) => `${id}=${key}`))];
-  for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) for (const look of looks)
-    await rehearse(await make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id)));
+  for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) {
+    const seenAs = await Promise.all(looks.map((look) => make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id))));
+    for (const one of seenAs) await rehearse(one);
+    // 広い画面にだけ出る物にも説明を書けるように、どの条件でも見えない時だけ知らせる
+    for (const { id, lost } of seenAs[0]?.nodes.values() ?? []) for (const name of lost)
+      if (seenAs.every(({ nodes }) => nodes.get(id)?.lost.includes(name))) problems.push(`screens/${model.id}: "${id}"${chosen && ` (${chosen})`}: doc is about ${name}, which is not on this screen`);
+  }
   return [...new Set(problems)];
 };

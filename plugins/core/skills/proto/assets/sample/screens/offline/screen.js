@@ -6,7 +6,7 @@ customElements.define("screen-offline", class extends LitElement {
     return html`
       <list-page id="page" note=${items.length ? `のこり ${items.length - done.length}つ` : "今日の買い物"}>
         ${waiting.length ? html`
-          <div id="notice" data-meets="tell" data-doc="ボタンは、待てない人のため">
+          <div id="notice" data-meets="tell">
             <span>まだ家族に届いていません</span><button id="resend" @click=${this.resend}>送り直す</button>
           </div>` : nothing}
 
@@ -17,11 +17,11 @@ customElements.define("screen-offline", class extends LitElement {
           </item-row>`)}
         ${items.length ? nothing : html`<p id="empty"><b>まだ何もありません</b><br>足すと、家族のスマホにも出ます</p>`}
 
-        <button slot="over" id="add" @click=${() => { this.adding = true; }} data-meets="add" data-doc="片手の親指が届く右下に、いつも出す">足す</button>
+        <button slot="over" id="add" @click=${() => { this.adding = true; }} data-meets="add">足す</button>
         <bottom-sheet slot="over" id="sheet" ?open=${adding} @dismiss=${() => { this.adding = false; }}>
           <form @submit=${this.save}>
             <label for="draft">何を買う？</label>
-            <input id="draft" .value=${draft} @input=${(e) => { this.draft = e.target.value; }} placeholder="牛乳" autocomplete="off" data-doc="閉じても、書きかけは残す">
+            <input id="draft" .value=${draft} @input=${(e) => { this.draft = e.target.value; }} placeholder="牛乳" autocomplete="off">
             <button id="save" class="primary">入れる</button>
           </form>
         </bottom-sheet>

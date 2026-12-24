@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 8558fee6c5812195753c016120b3ca21ad5169d5aa346701ee5df07d5086ac64
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: abf814e296347afe03894078ef9426a231f2a7a119df2e15248eadde5b84e523
 /*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
 The MIT License (MIT)
 
@@ -596,6 +596,12 @@ var strays = (sources) => {
     });
   });
 };
+var misplaced = (sources) => Object.entries(sources).flatMap(([file, text]) => {
+  if (!text || !/^(components|screens)\/.*\.js$/.test(file))
+    return [];
+  const code = uncommented(file, text);
+  return [...code.matchAll(/\bdata-doc\s*=/g)].map(({ index }) => `${file}: line ${lineOf(code, index)}: data-doc is not shown. Write it in flow.js, on the step it is about, like doc: { "#id": "…" }`);
+});
 
 // cli/bundle.ts
 var SKILL = join2(dirname(fileURLToPath(import.meta.url)), "..");
@@ -661,7 +667,7 @@ var bundle = (dir, served) => {
     ...features.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))
   ];
   const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
-  problems.push(...strays(sources));
+  problems.push(...strays(sources), ...misplaced(sources));
   const css = (path) => files(path, ".css").map(at).join(`
 `);
   const viewer = (file) => read(join2(SKILL, "assets", file));
