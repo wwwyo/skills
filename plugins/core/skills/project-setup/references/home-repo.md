@@ -45,7 +45,7 @@ bun <skill-dir>/tools/home-wiki.ts <home-dir> --domain product="開発" --domain
 1. **repo の棚卸し**: 対象の親 dir 配下の git repo を列挙し、path・remote・visibility・最終 commit 日を表にする。どれを含めるか、home をどこに置くか（既定は他 repo と並べた新しい private repo）、個人用かチーム共有か、harness がどの file を読むかを決める
 2. **共有物の棚卸し**: 各 repo の skill・AGENTS.md・CLAUDE.md・agent 向け doc を列挙し、shared（home へ）・duplicate（差分を見て最新を 1 つ残す）・repo-specific（残す）・installed（公開元から入れたもの）に分類する
 3. **計画の合意**: 項目ごとの現在地と移動先の表と、AGENTS.md の草案を出す。判断は番号付きの回にまとめ、各回に推奨を添える
-4. **適用**: home repo と AGENTS.md を作り、共有物を copy する（skill は dir ごと）。`home-wiki.ts` で wiki を置き、home で commit する。子 repo から移した copy は、子 repo ごとに新しいローカル branch で消す
+4. **適用**: home repo と AGENTS.md を作り、共有物を copy する（skill は dir ごと）。`home-wiki.ts` で wiki を、`setup.sh lint` で markdown の文字数の検査と CI を置き、home で commit する。子 repo から移した copy は、子 repo ごとに新しいローカル branch で消す
 
 ## 新しい PJ を立てたとき
 

@@ -2,9 +2,9 @@
 
 ステップ2で合意した技術スタックに紐づくskillを skillctrl CLI（`skillctrl find`・`skillctrl add`）で探索・追加する。プロジェクト固有のskillをローカルにインストールし、使う予定の agent 全部（claude / codex / pi）から使えるようにする。
 
-#### 11.1. 候補探索（find）
+#### 8.1. 候補探索（find）
 
-合意済み tech stack の各キーワードについて `skillctrl find <query>` で候補を取得し、候補の SKILL.md・同梱ファイル・license・要求する tool を読んで適合を確かめる。インストール先は以下の 11.3 でセットアップ対象 repo を明示する。
+合意済み tech stack の各キーワードについて `skillctrl find <query>` で候補を取得し、候補の SKILL.md・同梱ファイル・license・要求する tool を読んで適合を確かめる。インストール先は以下の 8.3 でセットアップ対象 repo を明示する。
 
 ```bash
 skillctrl find shadcn
@@ -12,7 +12,7 @@ skillctrl find supabase
 # ...合意したスタックぶん繰り返す
 ```
 
-#### 11.2. ユーザー確認（HITL: 必須）
+#### 8.2. ユーザー確認（HITL: 必須）
 
 find の結果をそのまま install してはいけない。以下を1 skill ずつ表に整形してユーザーに提示し、明示的な承認を取る。
 
@@ -46,7 +46,7 @@ find の結果をそのまま install してはいけない。以下を1 skill �
 
 ユーザーが y を返した skill のみ次のステップに進める。install 数 1K 未満 / 無名 owner はデフォルトで除外し、ユーザーが明示指定した場合のみ採用する。
 
-#### 11.3. project-local skill インストール
+#### 8.3. project-local skill インストール
 
 承認された skill は、セットアップ対象 repo の `.agents/skills/<name>/` に実体を置く。tech stack に応じた skill の採用はそのプロジェクトの判断なので、dotfiles の共通 skill には追加しない。skillctrl CLI は cwd の repo を対象にするので、対象 repo の clean worktree に `cd` して実行する。
 
@@ -60,6 +60,6 @@ cd /absolute/path/to/project-worktree
 skillctrl add owner/repo:chosen-name
 ```
 
-#### 11.4. 導入確認
+#### 8.4. 導入確認
 
 セットアップ対象 repo の `.agents/skills/<name>/SKILL.md`、必要な同梱ファイル、記録した取得元・commit SHA を確認する。`.claude/skills/<name>` の相対 symlink が、同じ repo の skill 実体へ解決されることも確認する。
