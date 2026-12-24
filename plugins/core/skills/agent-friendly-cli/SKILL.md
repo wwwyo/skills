@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Agent-Friendly CLI Design Tips
 
-Human DXは発見しやすさと寛容さを最適化する。Agent DXは予測可能性と多層防御を最適化する。この違いを意識してCLIを設計する。
+Human DXは発見しやすさと寛容さを最適化する。Agent DXは予測可能性と多層防御を最適化する。
 
 ## 設計原則
 
@@ -41,8 +41,6 @@ my-cli schema <command>       # メソッドシグネチャをJSON出力
 my-cli describe <command>     # パラメータ、リクエストボディ、レスポンス型
 my-cli --help --json          # 構造化されたヘルプ
 ```
-
-CLIが「今」何を受け付けるかの正規ソースになる。
 
 ## 3. コンテキストウィンドウ節約
 
@@ -111,7 +109,7 @@ my-cli status             # 稼働確認（PID/ポート/health を JSON で返�
 my-cli stop               # 冪等に停止
 ```
 
-- デフォルト detach（デーモン化）: 親プロセスから切り離して起動し即 return する。単に `&` を付けるのとは違う — 親（エージェントのシェル）が終了/中断してもサーバが死なないよう、プロセスグループを分離する（`setsid` / `daemon(3)` 相当）。エージェントに `--background` フラグを覚えさせない（ハルシネーション面の削減）狙いも兼ね、人間向けに `--foreground` を残す
+- デフォルト detach（デーモン化）: 親プロセスから切り離して起動し即 return する。単に `&` を付けるのとは違う — 親（エージェントのシェル）が終了/中断してもサーバが死なないよう、プロセスグループを分離する（`setsid` / `daemon(3)` 相当）。人間向けに `--foreground` を残す
 - readiness signal: 起動完了を `{"status":"ready","port":3000,"pid":1234}` 等で stdout に即通知。「適当に sleep して待つ」を避ける
 - ログ先の保証: background 既定だと stdout が消えるので、ログを既知パスへ書く（これは optional ではなく必須）
 - `status` / `stop`: PID ファイル + health endpoint で冪等に。多重起動・ポート衝突を検知して明示エラー
@@ -143,7 +141,7 @@ MCP対応するとシェルエスケープ、引数パース曖昧さ、出力�
 
 ## 段階的導入の順序
 
-既存CLIを捨てる必要はない。以下の順で段階的に対応する:
+既存CLIは次の順で対応する:
 
 1. `--output json` を追加（最低限）
 2. 入力バリデーション（制御文字、パストラバーサル、埋め込みクエリパラム拒否）

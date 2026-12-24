@@ -6,14 +6,12 @@ disable-model-invocation: true
 
 # proto
 
-A prototype to see, use and check requirements, the screen flow and the feel of a product before the real thing is built. It is a folder of short text files. A CLI bundles them into one HTML file and adds the feature list, the requirements panel, the flow diagram, the playable screens and comments.
-
-This page explains what proto is made of and what it can do. When to use it, in what order and how far to take it are up to you and the people you work with.
+A prototype to see, use and check requirements, the screen flow and the feel of a product before the real thing is built. A CLI bundles a folder of short text files into one HTML file.
 
 ## Concepts
 
-- **One source for words, flow and screens.** A requirement, the screens that meet it and the actions between them are connected by name, so the diagram and the checks are drawn from the files and not maintained by hand
-- **Screens are real.** Each one is a working element that can be pressed and typed in, not a picture. The same element draws every state, so moving from one to the next can be tried as it would feel
+- **One source for words, flow and screens.** A requirement, the screens that meet it and the actions between them are connected by name, so the diagram and the checks are drawn from the files
+- **Screens are real.** Each one is a working element that can be pressed and typed in, and the same element draws every state
 - **A screen is a state.** Loading, empty, failed and long content are screens in a flow like any other
 - **Alternatives are picked on the spot.** The flows a step could take have tabs where it happens, and the picked one is shown there and carried through the rest of the flow. Once one is chosen, only that one stays in the files
 - **Everything can be pointed at.** Features, screens, alternatives, elements and the text beside them have a ref. The CLI, URLs and comments all use the same form
@@ -72,12 +70,10 @@ What it is written in:
 
 Check a prototype this way before you show it to anyone, and again after each change.
 
-1. Run `diagnostics` and fix what it reports. It checks that the flow works, not how it looks.
+1. Run `diagnostics` and fix what it reports. It doesn't check how the prototype looks.
 2. `render` every screen you changed, at each breakpoint and in each condition and alternative that affects it. Open the PNGs and look at them yourself. Fix what is broken or looks wrong, such as cut-off text, overlaps and uneven spacing, then render again.
 
 ## Viewing and comments
-
-The viewer shows the diagram on a board that can be moved and zoomed. Screens can be used in place or opened at full size. `man` describes each control.
 
 People comment on a requirement, a screen, an element or the text beside it. Where a comment is kept depends on where the prototype is open.
 

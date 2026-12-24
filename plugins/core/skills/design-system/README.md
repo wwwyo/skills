@@ -13,7 +13,7 @@
 ```text
 design-system/
 ├── SKILL.md           — Core instructions & workflow
-├── references/        — 日本語タイポグラフィ
+├── references/        — logo・既存の値の取り込み・日本語タイポグラフィ
 └── README.md          — This file
 ```
 
