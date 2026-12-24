@@ -214,6 +214,16 @@ try {
       async () => assert.ok((await shot("strike/struck?theme=dark #restore"))[0] < 200, "要素だけを撮る"),
       async () => assert.ok((await shot("strike/struck #page>>>h1"))[1] < 120, "部品の中の要素だけを撮る"),
       async () => assert.ok((await shot("strike"))[0] > 1000, "流れの図を撮る"),
+      // 日本語のフォントが無い環境では漢字が同じ形になるので、英字の名前で比べる
+      async () => {
+        const pictured = async (title) => {
+          const [dir, file] = [sample(), join(work, `titled-${title}.png`)];
+          edit(dir, "proto.js", "買い物リスト", title);
+          await ok(dir, "render", "strike", "-o", file);
+          return readFileSync(file);
+        };
+        assert.ok((await pictured("one")).equals(await pictured("two")), "流れの図に、アプリの名前が出る一覧を写さない");
+      },
       // 案の何枚目かも指せる
       async () => assert.deepEqual(await shot("strike/struck/2?undo=C"), [390, 780]),
       // 名前の無い要素は、上から数えた宛先で指せる

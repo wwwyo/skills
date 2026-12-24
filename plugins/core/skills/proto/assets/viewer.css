@@ -426,7 +426,8 @@ figcaption { display: flex; align-items: center; justify-content: space-between;
 
 /* ---- CLI が撮る姿 */
 body.bare { height: auto; overflow: visible; }
-.bare :is(proto-notebook, #side, #tools, #files, #tools, #files, #folded, #zoom, #modes, #problems, .acts) { display: none; }
+/* ui-resizable は display を style 属性に書くので、!important が要る */
+.bare :is(proto-notebook, #side, #tools, #files, #folded, #zoom, #modes, #problems, .acts) { display: none !important; }
 .bare #board { position: absolute; inset: 0 auto auto 0; width: 100vw; height: 100vh; overflow: visible; }
 .bare .world { padding: 0 20px; }
 .bare > .device { position: absolute; inset: 0 auto auto 0; }
