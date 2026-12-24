@@ -156,6 +156,13 @@ try {
   assert.doesNotMatch(await built(fresh), /appears twice/);
   writeFileSync(join(fresh, "screens/first/requirements.md"), "# 変な名前 $& </script>\n\n困る\n\n- first: 押せる\n");
 
+  // 要素に書いた data-doc は出ないので、書く所を知らせる
+  const written = text(join(fresh, "screens/first/screen.js"));
+  writeFileSync(join(fresh, "screens/first/screen.js"), written.replace('id="press"', 'id="press" data-doc="何度でも押せる"'));
+  assert.match(await built(fresh), /screens\/first\/screen\.js: line 7: data-doc is not shown\. Write it in flow\.js/);
+  writeFileSync(join(fresh, "screens/first/screen.js"), written);
+  assert.doesNotMatch(await built(fresh), /data-doc is not shown\. Write/);
+
   // 置き場の外を指すリンクは、HTML に入れずに知らせる
   mkdirSync(join(fresh, "images"), { recursive: true });
   writeFileSync(join(work, "secret.md"), "ひみつ");
@@ -198,6 +205,15 @@ try {
       assert.equal(status, 1, `${to} を見逃した`);
       assert.match(out, expected);
     };
+    /** 置き場を viewer で開き、app を使うコードをページの中で走らせる */
+    const viewed = async (dir, work) => {
+      const { browse } = await import(pathToFileURL(join(SKILL, "src/cli/chrome.ts")).href);
+      await browse(await built(dir), ({ send }) => work(async (code) => {
+        const { result, exceptionDetails } = await send("Runtime.evaluate", { expression: `(async () => { await protoKit; const app = document.querySelector("proto-app"); ${code} })()`, awaitPromise: true, returnByValue: true });
+        assert.equal(exceptionDetails, undefined, exceptionDetails?.exception?.description);
+        return result.value;
+      }, send));
+    };
     const [flow, screen, requirements] = ["flow.js", "screen.js", "requirements.md"].map((file) => `screens/strike/${file}`);
     const still = sample();
     const shot = async (...args) => { const file = join(work, `shot-${(copies += 1)}.png`); await ok(still, "render", ...args, "-o", file); const png = readFileSync(file); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
@@ -227,13 +243,7 @@ try {
       },
       // 左の一覧は全部閉じて始まり、図で選んだ画面の場所は、閉じた行で示す。開いた行は、読み込み直しても開いている
       async () => {
-        const { browse } = await import(pathToFileURL(join(SKILL, "src/cli/chrome.ts")).href);
-        await browse(await built(sample()), async ({ send }) => {
-          const ask = async (code) => {
-            const { result, exceptionDetails } = await send("Runtime.evaluate", { expression: `(async () => { await protoKit; const app = document.querySelector("proto-app"); ${code} })()`, awaitPromise: true, returnByValue: true });
-            assert.equal(exceptionDetails, undefined, exceptionDetails?.exception?.description);
-            return result.value;
-          };
+        await viewed(sample(), async (ask, send) => {
           const [open, lit] = ['[...document.querySelectorAll(".list .mark[aria-expanded=true]")].map((mark) => mark.ariaLabel)', '[...document.querySelectorAll(".list .on")].filter((row) => row.checkVisibility()).map((row) => row.innerText.trim())'];
           await ask("await app.board.drawn()");
           assert.ok(await ask('return document.querySelectorAll(".list .mark[aria-expanded=false]").length') > 2);
@@ -244,6 +254,36 @@ try {
           await send("Page.reload");
           for (let n = 0; n < 200 && !(await send("Runtime.evaluate", { expression: "!window.before && Boolean(window.protoKit)" })).result.value; n += 1) await new Promise((done) => setTimeout(done, 25));
           assert.deepEqual(await ask(`return ${open}`), ["Flows: 電波が無くても足せる"]);
+        });
+      },
+      // 説明は書いた画面にだけ、要件は機能の中で最初に見える画面にだけ出す
+      async () => {
+        const dir = sample();
+        edit(dir, "screens/offline/flow.js", 'as: "ごみ袋と打ったところ",', 'as: "ごみ袋と打ったところ", doc: { ":host": "地下の売り場", "#draft": "電波が無くても打てる" },');
+        await viewed(dir, async (ask) => {
+          const beside = (query) => ask(`location.hash = "#${query}"; await app.route(); await app.board.drawn(); return app.board.frames.map(({ place, side }) => [place, ...[...side.querySelectorAll(".note")].map((note) => note.textContent)]).filter((told) => told.length > 1)`);
+          assert.deepEqual(await beside("offline"), [
+            ["offline/start", "1つ足すのに、押すのは2回と文字だけ", "片手の親指が届く右下に、いつも出す"],
+            ["offline/adding", "閉じても、書きかけは残す"],
+            ["offline/nosignal", "地下の売り場", "電波が無くても打てる"],
+            ["offline/waiting", "まだ家族に届いていないことが分かる", "ボタンは、待てない人のため", "電波が無くても、書いた物は消えない"],
+            ["offline/delivered", "電波が戻ったら、何もしなくても届く"],
+          ]);
+          // どの案を選んでも、その案の画面で見える要件は1回ずつ出る
+          const back = "押し間違えても、その場で戻せる";
+          for (const [undo, toast] of [["A", 1], ["B", 0], ["C", 0]]) {
+            const told = (await beside(`strike?undo=${undo}`)).flatMap(([, ...notes]) => notes);
+            assert.equal(new Set(told).size, told.length, `undo=${undo} で、同じ文が2回出た`);
+            assert.ok(told.includes(back));
+            assert.equal(told.filter((one) => one.startsWith("4秒で消える")).length, toast);
+          }
+          // 1枚だけ開いた時は、その画面の要件を全部出す。操作して次の画面になれば、その画面の説明に替わる
+          const until = (text) => ask(`const notes = () => [...document.querySelectorAll("figure .note")].map((note) => note.textContent); for (let n = 0; n < 200 && !notes().includes(${JSON.stringify(text)}); n += 1) await new Promise((done) => setTimeout(done, 25)); return notes()`);
+          await ask('location.hash = "#offline/nosignal"; await app.route()');
+          assert.deepEqual((await until("電波が無くても打てる")).sort(), ["1つ足すのに、押すのは2回と文字だけ", "電波が無くても打てる"].sort());
+          await ask('document.querySelector("figure screen-offline").shadowRoot.querySelector("#save").click()');
+          const after = await until("ボタンは、待てない人のため");
+          assert.ok(after.includes("ボタンは、待てない人のため") && !after.includes("電波が無くても打てる"), after.join());
         });
       },
       // 案の何枚目かも指せる
@@ -323,10 +363,19 @@ try {
       caught(screen, "render() {", 'connectedCallback() { super.connectedCallback(); fetch("https://example.com/").catch(() => {}); }\n  render() {', /Content Security Policy|example\.com/),
 
       // flow.js の書き間違いを知らせる
-      caught(flow, 'as: "一覧を開く", ', "", /"open" has no heading \(as\)/),
+      caught(flow, 'as: "一覧を開く",', "", /"open" has no heading \(as\)/),
       caught(flow, 'from: "struck",', 'from: "nowhere",', /from "nowhere" is not an earlier screen/),
       caught(flow, 'from: "struck", click: "#clear",', 'from: "struck",', /"tidy" is on a pressable element, but nothing in flow\.js presses it/),
       caught(flow, "wait: 4000", "waits: 4000", /waits is not allowed/),
+      ...["#none", "#restore", "#1つ目"].map((name) => caught(flow, "{ wait: 4000,", `{ doc: { "${name}": "無い物" }, wait: 4000,`, new RegExp(`"struck/2": doc is about ${name}, which is not on this screen`))),
+      // どれかの条件で見える物には、説明を書ける
+      async () => {
+        const dir = sample();
+        edit(dir, screen, "<list-page", '<p id="wide">広い時だけ</p><p id="both">暗くて広い時だけ</p><list-page');
+        edit(dir, screen, "static styles = css`", 'static styles = css`#wide, #both { display: none; } @container (min-width: 1000px) { #wide, :host([data-theme="dark"]) #both { display: block; } }');
+        edit(dir, flow, '":host": ', '"#wide": "広い画面にだけ出す", "#both": "暗くて広い画面にだけ出す", ":host": ');
+        assert.match(await ok(dir, "diagnostics"), /No problems/);
+      },
       caught("screens/offline/screen.js", "render() {", "render( {", /offline\/screen\.js/),
     ]);
   }

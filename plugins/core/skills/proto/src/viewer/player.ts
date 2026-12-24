@@ -158,7 +158,7 @@ export class Player {
     const { live } = this;
     if (!live || innerWidth <= 760) return;
     live.side.replaceChildren();
-    callouts(live.side, notesOn(live.model.F, live.screen));
+    callouts(live.side, notesOn(live.model.F, live.screen, live.now.docs).filter(({ node }) => node));
   }
   get #scale() { return this.full ? 1 : this.camera.pose.z; }
   /** スマホでは実機として全面に出し、ほかは実寸の画面を、図と同じように動かして見る */

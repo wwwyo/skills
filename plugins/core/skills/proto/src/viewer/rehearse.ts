@@ -68,9 +68,18 @@ const rehearse = async (model: Model) => {
 };
 
 /** 全部の画面で書いてある操作を本当に行い、書いてある state になるかを見る。案と条件も1つずつ替える */
-export const check = async ({ axes, models, others, make, conditionOf }: Studio) => {
+export const check = async ({ axes, models, others, make, conditionOf, combos }: Studio) => {
   const looks = ["", ...axes.flatMap(({ id, options }) => Object.keys(options).slice(1).map((key) => `${id}=${key}`))];
-  for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) for (const look of looks)
-    await rehearse(await make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id)));
+  const everyLook = combos(Object.fromEntries(axes.map(({ id, options }) => [id, Object.keys(options)])));
+  for (const model of models.values()) for (const { chosen } of [model.condition, ...others(model).map((o) => o.condition)]) {
+    const seenIn = (some: string[]) => Promise.all(some.map((look) => make(model.id, conditionOf([chosen, look].filter(Boolean).join("&"), model.id))));
+    const lostIn = (all: Model[], id: string, name: string) => all.every(({ nodes }) => nodes.get(id)?.lost.includes(name));
+    const seenAs = await seenIn(looks);
+    for (const one of seenAs) await rehearse(one);
+    // 暗くて広い時だけ出る物にも説明を書けるように、条件をどう組み合わせても見えない時だけ知らせる
+    const lost = [...seenAs[0]?.nodes.values() ?? []].flatMap(({ id, lost }) => lost.map((name) => ({ id, name }))).filter(({ id, name }) => lostIn(seenAs, id, name));
+    const all = lost.length ? await seenIn(everyLook) : [];
+    for (const { id, name } of lost) if (lostIn(all, id, name)) problems.push(`screens/${model.id}: "${id}"${chosen && ` (${chosen})`}: doc is about ${name}, which is not on this screen`);
+  }
   return [...new Set(problems)];
 };

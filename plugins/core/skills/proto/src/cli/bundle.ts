@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { markdown, titled } from "./markdown.ts";
-import { strays } from "./names.ts";
+import { misplaced, strays } from "./names.ts";
 
 /** この skill のフォルダ。配布される scripts/proto.mjs から見た場所 */
 export const SKILL = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,7 +63,7 @@ export const bundle = (dir: string, served?: { project: string; version: string 
   const used = ["proto.js", ...["tokens", "components"].flatMap((path) => files(path, ".css")), ...files("components", ".js"),
     ...features.flatMap((id) => list(`screens/${id}`).filter((d) => /^(screen\.js|flow\.js|.+\.md)$/.test(d.name)).map((d) => `screens/${id}/${d.name}`))];
   const sources = { ...Object.fromEntries(used.map((file) => [file, at(file)])), ...Object.fromEntries(Object.keys(images).map((file) => [`images/${file}`, null])) };
-  problems.push(...strays(sources));
+  problems.push(...strays(sources), ...misplaced(sources));
   const css = (path: string) => files(path, ".css").map(at).join("\n");
   const viewer = (file: string) => read(join(SKILL, "assets", file));
   return viewer("index.html").replace("/* viewer.css */", () => viewer("viewer.css")).replace("<!-- scripts -->", () => [

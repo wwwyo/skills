@@ -1,13 +1,15 @@
 // flow.js の nodes を、選んだ案と条件の画面にする
 import { LitElement } from "lit";
 import { features, problems, settle, still } from "./author.ts";
-import { PRESSABLE, itemsOf, lookOf, seen } from "./look.ts";
-import type { AppConfig, Choice, Condition, ConditionOption, Feature, Look, Model, Node, Screen, State, Step, Told, View } from "./types.ts";
+import { PRESSABLE, itemsOf, lookOf, seen, toldOf } from "./look.ts";
+import type { AppConfig, Choice, Condition, ConditionOption, Docs, Feature, Look, Model, Node, Screen, State, Step, Told, View } from "./types.ts";
 
 export const ACTIONS = ["click", "type", "wait"] as const;
 export const acts = (step: Step) => ACTIONS.some((name) => name in step);
 const KNOWN = ["from", "flow", "as", "doc", "state", "text", ...ACTIONS];
 
+/** 文だけの doc は、画面全体の説明 */
+const docsOf = (doc: Step["doc"]): Docs => (typeof doc === "string" ? { ":host": doc } : doc ?? {});
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 export const same = (a: unknown, b: unknown): boolean => a === b || (isObject(a) && isObject(b) && Array.isArray(a) === Array.isArray(b)
   && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((name) => Object.hasOwn(b, name) && same(a[name], b[name])));
@@ -56,7 +58,7 @@ export interface Row { key: string; no: string; as: string; options?: { o: strin
 export const flat = (rows: Row[]): Row[] => rows.flatMap((row) => row.options?.flatMap(({ rows }) => rows) ?? [row]);
 
 type Bare = Omit<Model, "condition" | "splits" | "stacks">;
-const build = async (id: string, F: Feature, look: (state: State) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
+const build = async (id: string, F: Feature, look: (state: State, docs: Docs) => Promise<Look>, { set, chosen }: Condition): Promise<Bare> => {
   const about = chosen && ` (${chosen})`;
   const report = (text: string) => problems.push(`screens/${id}: ${text}`);
   const choices = choicesOf(F);
@@ -71,7 +73,7 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
     if (!own) return steps;
     const [first = {}, ...more] = [own].flat();
     const kept = acts(first) ? Object.fromEntries(Object.entries(base).filter(([name]) => !(ACTIONS as readonly string[]).includes(name))) : base;
-    return [{ ...kept, ...first, state: { ...base.state, ...first.state } }, ...rest, ...more];
+    return [{ ...kept, ...first, state: { ...base.state, ...first.state }, doc: { ...docsOf(base.doc), ...docsOf(first.doc) } }, ...rest, ...more];
   }, [told]);
 
   const nodes: Model["nodes"] = new Map();
@@ -94,8 +96,9 @@ const build = async (id: string, F: Feature, look: (state: State) => Promise<Loo
       const raw: State = { ...(parent ? parent.raw : set), ...structuredClone(step.state ?? {}) };
       try {
         const state = structuredClone(raw);
-        const seenAs = await look(state);
-        const node: Node = { id: nodeId, no: 0, name, parent, children: [], raw, state, step, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
+        const docs = docsOf(step.doc);
+        const seenAs = await look(state, docs);
+        const node: Node = { id: nodeId, no: 0, name, parent, children: [], raw, state, step, docs, as: step.as ?? "", proves: parent?.targets[step.click ?? step.type ?? ""] ?? [], ...seenAs };
         if (parent) parent.children.push(node); else flows.push({ title: told.flow, first: node });
         nodes.set(nodeId, node);
         ends.set(name, (parent = node));
@@ -153,7 +156,7 @@ export const createStudio = (APP: AppConfig) => {
   /** 案はそのままで、条件だけを替える */
   const dressed = ({ chosen }: Condition, look: string, id: string) => conditionOf([chosen, look].filter(Boolean).join("&"), id);
 
-  const looker = (F: Feature, condition: Condition) => async (state: State): Promise<Look> => {
+  const looker = (F: Feature, condition: Condition) => async (state: State, docs: Docs): Promise<Look> => {
     const screen = device(F.id, condition);
     const holder = document.createElement("div");
     holder.className = "probe";
@@ -170,7 +173,7 @@ export const createStudio = (APP: AppConfig) => {
       const root = screen.shadowRoot;
       const marked = [...root.querySelectorAll("[data-meets]")].filter(seen);
       return {
-        look: lookOf(screen), meets: marked.flatMap(itemsOf),
+        look: lookOf(screen), meets: marked.flatMap(itemsOf), lost: Object.keys(docs).filter((name) => docs[name] && !toldOf(screen, name)),
         asks: marked.filter((n) => n.matches(PRESSABLE)).flatMap(itemsOf),
         // flow.js で操作する要素が指す要件
         targets: Object.fromEntries(operated(F).map((selector) => [selector, itemsOf(root.querySelector(selector))])),

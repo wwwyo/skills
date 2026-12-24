@@ -8,16 +8,15 @@ customElements.define("screen-strike", class extends LitElement {
       <list-page id="page" note="のこり ${items.length - done.length}つ" data-meets="left">
         ${repeat(items, (i) => i.id, (i) => html`
           <item-row id=${i.id} name=${i.name} ?done=${done.includes(i.id)} @click=${() => this.toggle(i.id)}
-            data-meets=${undo === "C" ? nothing : "tap"} data-doc="行のどこを押しても効く。もう一度押すと、聞かずに戻る">${undo === "B" && done.includes(i.id)
+            data-meets=${undo === "C" ? nothing : "tap"}>${undo === "B" && done.includes(i.id)
               ? html`<span class="back" data-meets="back">戻す</span>` : nothing}</item-row>`)}
 
         ${items.length ? nothing : html`<p id="empty">ぜんぶ買えました</p>`}
 
-        ${done.length ? html`<button id="clear" @click=${this.clear} data-meets="tidy" data-doc="消した物が1つでもある時だけ出る">買った物を片付ける</button>` : nothing}
+        ${done.length ? html`<button id="clear" @click=${this.clear} data-meets="tidy">買った物を片付ける</button>` : nothing}
 
         ${undo === "A" ? html`
-          <div slot="over" id="toast" class=${toast ? "open" : ""} ${toast ? after(4000, () => { this.toast = false; }, this.last) : nothing}
-            data-doc="4秒で消える。続けて別の物を消したら中身が替わり、4秒を数え直す。戻せるのは最後に消した1つ">
+          <div slot="over" id="toast" class=${toast ? "open" : ""} ${toast ? after(4000, () => { this.toast = false; }, this.last) : nothing}>
             <span>「${last}」を買った</span><button id="restore" @click=${() => this.toggle(this.last)} data-meets="back">元に戻す</button>
           </div>` : nothing}
 
