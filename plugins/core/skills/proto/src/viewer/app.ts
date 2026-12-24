@@ -15,7 +15,7 @@ const narrow = () => innerWidth <= 760;
 const FILES = window.protoFiles ?? {};
 // パネルの開き方。serve がファイルの変更で開き直しても、見ていた形に戻す
 const KEPT = `proto-panel:${location.pathname}`;
-const kept = (): { pane?: unknown; shut?: unknown; view?: unknown } => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
+const kept = (): { pane?: unknown; opened?: unknown; view?: unknown } => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
 interface Branch { name: string; path: string; children?: Branch[] }
 const branchOf = (paths: string[], at = ""): Branch[] => {
   const names = [...new Set(paths.map((path) => path.slice(at.length).split("/")[0] ?? ""))];
@@ -71,11 +71,11 @@ const bodyOf = (doc: Doc) => {
 };
 
 export class ProtoApp extends LitElement {
-  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, shut: { state: true }, chosen: { state: true }, view: { state: true }, tuning: { state: true }, full: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
+  static override properties = { model: { state: true }, pane: { state: true }, filing: { state: true }, opened: { state: true }, chosen: { state: true }, view: { state: true }, tuning: { state: true }, full: { state: true }, tab: { state: true }, folded: { state: true }, file: { state: true }, zoom: { state: true }, playing: { state: true }, commenting: { state: true }, gripping: { state: true }, commentable: { state: true }, wrong: { state: true } };
   declare model?: Model;
   declare pane: "list" | "spec";
-  /** 一覧で flow を畳んだ機能 */
-  declare shut: string[];
+  /** 一覧で下を開いた行。大きい試作でも機能を見渡せるように、全部畳んで始まる */
+  declare opened: string[];
   /** 選んでいる画面。触っている間は、いま触っている画面 */
   declare chosen: string;
   /** 全部の画面を見る条件 */
@@ -111,8 +111,8 @@ export class ProtoApp extends LitElement {
     super();
     this.studio = studio;
     this.#face = faceOf(studio.APP.icon);
-    const { pane, shut, view } = kept();
-    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", shut: Array.isArray(shut) ? shut : [], chosen: "", view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, full: false, commentable: false, wrong: [] });
+    const { pane, opened, view } = kept();
+    Object.assign(this, { pane: pane === "spec" ? "spec" : "list", opened: Array.isArray(opened) ? opened : [], chosen: "", view: Object(view), tuning: false, filing: false, tab: "", folded: narrow(), file: "", zoom: 0, playing: false, commenting: false, gripping: false, full: false, commentable: false, wrong: [] });
   }
   // UI SDK の部品と同じ CSS を使うので、shadow root を作らない
   protected override createRenderRoot() { return this; }
@@ -175,7 +175,7 @@ export class ProtoApp extends LitElement {
     document.body.classList.toggle("filing", this.filing);
     if (changed.get("pane")) document.body.classList.add("turned");
     if (this.playing && (changed.has("view") || changed.has("tuning"))) this.#player?.paint();
-    if (changed.has("pane") || changed.has("shut") || changed.has("view")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, shut: this.shut, view: this.view })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
+    if (changed.has("pane") || changed.has("opened") || changed.has("view")) try { sessionStorage.setItem(KEPT, JSON.stringify({ pane: this.pane, opened: this.opened, view: this.view })); } catch { /* 残せないブラウザでは、一覧から始まる */ }
     this.#comments?.pins();
     if (changed.has("chosen") || changed.has("pane")) this.querySelector(".list .on")?.scrollIntoView({ block: "nearest" });
   }
@@ -390,7 +390,7 @@ export class ProtoApp extends LitElement {
       const model = here && this.model ? this.model : usual;
       const { flows } = model;
       const rowsIn = flows.map(({ first }) => [...this.studio.rowsOf(model, first)]);
-      const shut = this.shut.includes(id);
+      const shut = !this.opened.includes(id);
       // 畳んでいる間は、中の画面を選んでいることを、畳んだ行で示す
       const holds = shut && flat(rowsIn.flat()).some(({ key }) => key === this.chosen);
       return this.#folds(id, html`<div class="row ${here ? "here" : ""} ${holds ? "on" : ""}">${this.#fold(`${flows.some((f) => f.title) ? "Flows" : "Screens"}: ${F.title}`, "feature")}<a href="#${id}" aria-current=${here ? "page" : nothing} @click=${(e: MouseEvent) => {
@@ -407,7 +407,7 @@ export class ProtoApp extends LitElement {
         // 名前の無い流れは、画面をそのまま機能の下に並べる
         if (!title) return screens;
         const key = `${id}/${first.id}`;
-        const on = this.shut.includes(key) && flat(rows).some((one) => one.key === this.chosen);
+        const on = !this.opened.includes(key) && flat(rows).some((one) => one.key === this.chosen);
         return html`<li>${this.#folds(key, html`<div class="row ${on ? "on" : ""}">${this.#fold(`Screens: ${title}`, "flow")}<button type="button" class="go" @click=${() => this.#visit(model, () => this.board.flow(nth))}><span>${title}</span></button></div>`, html`<ul aria-label=${title}>${screens}</ul>`)}</li>`;
       })}</ul>`);
     })}</nav>`;
@@ -416,11 +416,11 @@ export class ProtoApp extends LitElement {
   #rows(model: Pick<Model, "id" | "condition">, rows: Row[]): unknown[] {
     const line = (key: string, no: string, as: string, on = false, its = model) => html`<button type="button" class="go ${on ? "on" : ""}" aria-current=${on ? "true" : nothing} @click=${() => this.#visit(its, () => this.board.choose(key, true))}>${no && html`<span class="no">${no} </span>`}<span>${as}</span></button>`;
     // 畳んだ行の中の画面を選んでいる時は、その行で示す
-    const holds = (key: string, inside: Row[]) => (this.shut.includes(key) && flat(inside).some((one) => one.key === this.chosen) ? "on" : "");
+    const holds = (key: string, inside: Row[]) => (!this.opened.includes(key) && flat(inside).some((one) => one.key === this.chosen) ? "on" : "");
     return rows.map((row) => {
       const { key, no, as, options } = row;
       if (!options) return html`<li>${line(key, no, as, key === this.chosen)}</li>`;
-      // 案を替えても畳んだままにするので、案の付かない名前で覚える
+      // 案を替えても開いたままにするので、案の付かない名前で覚える
       const own = `${key.split("?")[0]}?`;
       return html`<li>${this.#folds(own, html`<div class="row ${holds(own, [row])}">${this.#fold(`Alternatives: ${no} ${as}`, html`<span class="no">${no} </span>`)}${line(key, "", as)}</div>`, html`<ul class="deep" aria-label=${as}>${options.map(({ o, title, condition, rows: inside }, nth) => {
         const [one, its] = [`${own}${nth}`, { id: model.id, condition }];
@@ -430,12 +430,12 @@ export class ProtoApp extends LitElement {
   }
   /** 行と、その下に畳める物 */
   #folds(key: string, row: unknown, inside: unknown) {
-    return html`<ui-collapsible .open=${!this.shut.includes(key)} @openchange=${(e: CustomEvent<{ value: boolean }>) => {
+    return html`<ui-collapsible .open=${this.opened.includes(key)} @openchange=${(e: CustomEvent<{ value: boolean }>) => {
       e.stopPropagation();
-      this.shut = e.detail.value ? this.shut.filter((one) => one !== key) : [...this.shut, key];
+      this.opened = e.detail.value ? [...this.opened, key] : this.opened.filter((one) => one !== key);
     }}>${row}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
-  /** 行の先頭のアイコン。押すと、その下を畳む。案では A. が、案で分かれる画面では番号が、アイコンの代わりになる */
+  /** 行の先頭のアイコン。押すと、その下を開け閉めする。案では A. が、案で分かれる画面では番号が、アイコンの代わりになる */
   #fold(label: string, name: IconName | TemplateResult) {
     return html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${label}>${typeof name === "string" ? icon(name) : name}${icon("next")}</button></ui-collapsible-trigger>`;
   }
