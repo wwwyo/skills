@@ -6,78 +6,25 @@ baselineは一時workspaceで実行する。oldのrunはこのtreeに保存し�
 
 ## 記録済みの結果
 
-以下の結果は [記録済みcommit ec6093c](https://github.com/wwwyo/skills/tree/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results) に残し、現在の tree からは外した（2026-12-08）。
-prd のケースの fixture を変えたため、現在のケースとは一致しない。
+2026-10-02 に Pi 0.87.1、`opencode-go/space-bunny-free`、thinking `high` で実行した。結果の全文は [commit ec6093c の results](https://github.com/wwwyo/skills/tree/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results) にある。その後ケースと fixture を変えたので、現在のケースとは一致せず、新しい集合では再評価していない。
 
-2026-10-02、Pi 0.87.1、`opencode-go/space-bunny-free`、thinking `high` で実行。
-対象snapshotは `db1fa8c3be8f29278ba6a9f1f35ad6f2d0e39abf`。
-後続のmain取り込み・レビュー修正を含む最新headでは全モデル評価を再実行していない。
-2026-10-03にagent-qaの4ケースを削除し、e2eの発火・非発火ケースを4件追加した。
-現行は84依頼だが（2026-10-08 に image-generation → media-generation の rename に伴い動画2件を追加）、以下の保存結果は変更前のケース集合の実測であり、新しい集合では再評価していない。
-
-| 評価 | Current |
+| 評価 | 結果 |
 | --- | ---: |
 | 発火判定の正解 | 77/82 |
-| 発火すべき41依頼の読み込み | 39/41 |
-| 紛らわしい41依頼の誤発火 | 3/41 |
-| 代表6タスクの基準達成 | 35/36 |
+| 発火すべき 41 依頼の読み込み | 39/41 |
+| 紛らわしい 41 依頼の誤発火 | 3/41 |
+| 代表 6 タスクの基準達成 | 35/36（落ちたのは CLI の `schema rename` の例外終了） |
 
-発火判定の失敗・反復を含む [全結果](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-1.json)、
-[初回集計](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/initial-trigger-summary.json)、[再試行前の記録](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/trigger-retries.json) を残す。
-未完了の実行だけを再試行し、採点可能だった失敗は置き換えていない。
-`writing-positive`、`merge-near-miss`、`creator-boundary-positive`、未変更のsecret-env 2依頼を
-追加で2回評価し、各回5/5だった。初回の差を調べる事後選定なので主集計には混ぜない。
-[追加回2](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-2.json)、[追加回3](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/triggers-3.json)。
-
-| 代表タスク | Current |
-| --- | ---: |
-| README の初回利用・翻訳・リンク | 6/6 |
-| PRD のモデル・要件・用語・prototype | 6/6 |
-| 日本語推敲の事実・確実性・責任主体 | 6/6 |
-| CLI の機械可読契約・検証・dry-run | 5/6 |
-| button の8状態・既存token・4幅 | 6/6 |
-| skill の作成／検査分岐と保存契約 | 6/6 |
-
-tool call数は公開result.jsonの配列長、tool error数はnative tool_execution_endのisErrorを事後集計したもの。
-各行のis_errorも公開し、currentの6runは計118 call・2 errorで、grading.jsonの内訳と一致する。
-
-CLIの `schema rename` は生成コードの文字列整形で例外終了する。成果物を修正して
-採点し直していない。基準外の問題も各 `grading.json` に残す。
-**この実測から全skill・全harnessでの精度維持は断言できない。**
-
-## 過去の前後比較
-
-同じ入力で旧版 `1ff5341` と上記snapshotを比較したとき、両側を採点できた81依頼の
-正解は75→77、代表タスクは34→35/36だった。旧版の `structure-near-miss` は
-再試行でもsnapshot外のskillを読んだため、81組の比較から除外した。
-current単体の82依頼では、この依頼の誤発火も含めて上表を集計している。
-
-比較の成果物・採点・再試行記録は残っていない。記録していた dotfiles の commit `e07b6d5` は、履歴から消えている。
+旧版 `1ff5341` との比較では、両側を採点できた 81 依頼の正解が 75→77、代表タスクが 34→35/36 だった。比較の成果物は残っていない。**この実測から全 skill・全 harness での精度維持は断言できない。**
 
 ## 方法と限界
 
-- 現行の `triggers.json` はsecret-envを含む19 skillを扱う59依頼。
-  タスク・scheduled automationの実運用は検証しない。
-- 全33 skillをGit archiveで固定し、Pi自身のloaderで読み込みを確認する。
-  user queryを加工せず、対象snapshotのSKILL.mdを実際に読めたことを発火の証拠にする。
-  自己申告・失敗したtool要求は証拠にせず、別treeのskillを読んだ実行は無効にする。
-- 新しいsessionでcontext files・自動extensions・prompt templates・default skill discoveryを
-  無効にする。認証・user-levelモデル設定は既存環境を使う。保存した採点対象のnativeイベントは
-  すべて `opencode-go/space-bunny-free` を示している。
-- 発火後は操作開始前に終了する。未発火は正常なagent_endを待つ。
-  APIエラー・timeout・不正参照は正解にせず、比較では両側が採点可能な組だけを使う。
-  欠測が無作為とは限らないため、条件付き割合を全依頼や実利用へ外挿しない。
-- 代表タスクはskill利用を明示し、同じfixtureとfile toolsだけを渡す。
-  追加ヒアリング・外部レビュー・shell・browser・networkは実装agentから利用できない。
-  発火精度と、読み込み後の成果物の評価は別に扱う。
-- 親がCLIをコピーしたfixtureで14要求、helperを実行した。
-  UIはOrcaのiframeで320/375/414/768pxを実測した。実端末の検証ではない。
-  成功したfile callの参照・変更先がfixtureまたは対象snapshot内にあることも監査した。
-- 保存した採点は版を伏せて6基準を判定したもの。正確なgraderのmodel IDは未記録。
-  依頼・基準はagentが作り、人による妥当性確認は未実施。明示的な否定を含むnear missが多く、
-  通常の曖昧な依頼を代表する統計標本ではない。
-- 各タスク1完了回。時間/tokenは完了回だけで、総費用や速度の改善を示さない。
-  標準偏差も異なる6タスク間の差で、同一タスクの反復分散ではない。
+- 対象の skill を Git archive で固定し、Pi 自身の loader で読む。対象 snapshot の SKILL.md を実際に読めたことだけを発火の証拠にし、自己申告・失敗した tool 要求・別 tree の skill を読んだ実行は数えない
+- 新しい session で context files・自動 extensions・prompt templates・default skill discovery を無効にする。認証・user-level のモデル設定は既存環境を使う
+- 発火後は操作開始前に終了し、未発火は正常な agent_end を待つ。API エラー・timeout・不正参照は正解にせず、比較では両側が採点可能な組だけを使う。欠測は無作為とは限らないので、割合を全依頼や実利用へ外挿しない
+- 代表タスクは skill 利用を明示し、fixture と file tools だけを渡す。実装 agent は追加ヒアリング・shell・browser・network を使えない
+- 依頼・基準は agent が作り、人による妥当性確認は未実施。明示的な否定を含む near miss が多く、通常の依頼を代表する標本ではない
+- 各タスク 1 完了回なので、時間/token は総費用や速度の改善を示さず、標準偏差は同一タスクの反復分散ではない
 
 ## 再実行
 
@@ -96,10 +43,7 @@ mise exec -- python3 .agents/skillctrl/evals/skill-quality/tasks.py \
 bash .agents/skillctrl/eval.test.sh
 ```
 
-現在のケースは、検索・作成の依頼を統合済みの `skillctrl` skill に向ける。`learn` のケースも Karpathy の方法で説明を作る新しい skill に合わせている。保存結果は旧 skill を評価した記録なので書き換えない。保存結果と同じケース・snapshotでは再実行できない。当時の評価ケース・runner・snapshot を持つ dotfiles の commit `db1fa8c` が、履歴から消えているため。現在のケースを旧 snapshot に適用しない。
-一時的な前後比較はfresh workspaceに `--ref <current-commit> --before <baseline-commit>` を指定する。
-baseline は現行ケースの target skill を含む commit を選ぶ。`image-generation` → `media-generation` の rename より前の commit は target 検証で拒否される（設計どおり。現行ケースを旧 snapshot に適用しない方針と同じ）。rename 前後を比較したい場合は、上記のように当時の評価ケースと runner を当時の tree から使う。
-通常実行ではoldのsnapshot・runを作らず、tasksも同じmanifestの対象だけを実行する。
+一時的な前後比較は fresh workspace に `--ref <current-commit> --before <baseline-commit>` を指定する。baseline には現行ケースの target skill を含む commit を選ぶ。`image-generation` → `media-generation` の rename より前の commit は target 検証で拒否される。
 
 ref・model・Pi version・datasetが変わったworkspaceの再利用は拒否する。
 未完了は `--retry-incomplete` と `--ids` で、過去dirをattemptsへ移して元入力から再開する。
@@ -109,8 +53,6 @@ result.jsonだけの削除は途中成果物が残るため拒否する。
 `probe.py <run-dir>` は確認済みfixtureコードをコピーして実行する。
 UIはpreviewをlocalのhttp serverで配信してブラウザで開き、viewport.js全文をそのページの中で評価する。file:// で開くとiframeの中を読めない。
 採点は [grader](vendor/skill-creator/grader.md) に沿い、grading.jsonを各runへ置く。
-実行時の元データは [evaluated-tasks.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/evaluated-tasks.json) に固定している。
-現在のtasks.jsonは記録時の6タスクと次の点で違うので、再実行しても同じタスク集合にはならない。未使用の発火案を削除した。hallmark の `one-button-eight-states` を外し、5タスクになった。`restructure-existing-skill-preserve-contract` の対象を skill-creator から skillctrl に替えた。prd のケースで既存の判断の置き場を既存 PRD に替えた。記録済みの結果は旧 fixture で評価したもので、書き換えない。
 
 ## この harness への変更をレビューするとき
 
@@ -131,19 +73,6 @@ mise exec -- python3 .agents/skillctrl/evals/skill-quality/review.py \
 
 生成した `/tmp/skill-quality-review.html` をブラウザで開く。
 
-記録済みの run を見るときは、ec6093c から `results/tasks` を取り出して review.py に渡す。
+標準 viewer の Outputs で成果物・基準別判定を確認する。比較 workspace の場合だけ `--benchmark <benchmark.json>` を渡して Benchmark タブも表示する。記録済みの run は、commit ec6093c の `results/tasks` を `git archive` で取り出して渡す。
 
-```bash
-mkdir -p /tmp/skill-quality-recorded
-git archive ec6093c0faaa92ab97ec10acdcb3a0945b6578c9 .agents/skillctrl/evals/skill-quality/results/tasks \
-  | tar -x -C /tmp/skill-quality-recorded
-mise exec -- python3 .agents/skillctrl/evals/skill-quality/review.py \
-  /tmp/skill-quality-recorded/.agents/skillctrl/evals/skill-quality/results/tasks \
-  --output /tmp/skill-quality-review.html
-```
-
-標準viewerのOutputsでcurrentの成果物・基準別判定を確認する。
-集計は [benchmark.json](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/benchmark.json) と [benchmark.md](https://github.com/wwwyo/skills/blob/ec6093c0faaa92ab97ec10acdcb3a0945b6578c9/.agents/skillctrl/evals/skill-quality/results/benchmark.md)。
-比較workspaceの場合だけ `--benchmark <benchmark.json>` を渡してBenchmarkタブも表示する。
-review.pyは [評価専用に保存したviewer](vendor/skill-creator/README.md) を使い、artifact中のHTMLがscriptを閉じる問題を
-埋め込みJSONのescapeで回避する。with_skillは評価したcurrentのsnapshotを意味する。
+review.py は [評価専用に保存した viewer](vendor/skill-creator/README.md) を使い、artifact 中の HTML が script を閉じる問題を埋め込み JSON の escape で回避する。

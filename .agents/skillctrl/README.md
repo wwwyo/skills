@@ -1,10 +1,10 @@
 # skillctrl
 
-skill の取得・更新・削除・lock の比較・意図への再適応は、CLI と CI とも mise で管理する公開 Go 版 `skillctrl`（v0.3 系）に統一する。この repo に管理処理の独自実装は置かない。コマンドの契約は upstream の [usage](https://github.com/wwwyo/skillctrl/blob/main/docs/usage.md) と bundled [references/ci.md](../skills/skillctrl/references/ci.md) を参照する。
+skill の取得・更新・削除・lock の比較・意図への再適応は、CLI と CI とも mise で管理する公開 Go 版 `skillctrl`（v0.3 系）に統一する。コマンドの契約は upstream の [usage](https://github.com/wwwyo/skillctrl/blob/main/docs/usage.md) と bundled [references/ci.md](../../plugins/local/skills/skillctrl/references/ci.md) を参照する。
 
 ## 日常の操作
 
-発見・導入・統合・作成の手順は [skillctrl skill](../skills/skillctrl/SKILL.md) に従う。chezmoi が `~/.local/bin` に配る入口も mise の CLI を呼ぶ。対象は常に cwd の Git repo — `--repo` は存在しない。別 repo を操作するときは対象の worktree に `cd` して実行する。skillctrl は worktree を作らないので、新しい worktree が要る場合は先に `orca worktree create` 等で用意する。
+発見・導入・統合・作成の手順は [skillctrl skill](../../plugins/local/skills/skillctrl/SKILL.md) に従う。対象は常に cwd の Git repo なので、操作する repo の worktree に `cd` して実行する。skillctrl は worktree を作らない。
 
 ```bash
 skillctrl find animation --owner emilkowalski
@@ -27,11 +27,11 @@ skillctrl remove gestures
 - `.agents/skillctrl/intents/<name>.md`: 原本更新時に維持する文脈・意図。patch や実装手順の正本にしない。
 - `.agents/skillctrl/evals/`: skill 品質評価の資源・結果。CLI 実装のテストとは別に保持する。
 
-手書き skill は intent があっても accepted lock・不一致検出・再適応の対象外。`record` は未登録名を拒否する。旧 lock の未登録 hash は次の書き込みで除かれ、skill 本文は変わらない。
+手書き skill は intent があっても accepted lock・不一致検出・再適応の対象外。`record` は未登録名を拒否する。
 
 ## Actions との接続
 
-2 つの gh-aw workflow に分かれており、設計の根拠は bundled skill の [references/ci.md](../skills/skillctrl/references/ci.md) が正本。[skillctrl](../../.github/workflows/skillctrl.md) は PR の hash 審査、[skillctrl-update](../../.github/workflows/skillctrl-update.md) は土曜09:00 JST・手動 dispatch の定期更新を実行する。この repo が持つのは起動条件・job の権限・artifact の受け渡し・Pi/OpenCode Go engine の接続設定で、処理は基本コマンドと Git/gh だけに渡す。
+2 つの gh-aw workflow に分かれており、設計の根拠は bundled skill の [references/ci.md](../../plugins/local/skills/skillctrl/references/ci.md) が正本。[skillctrl](../../.github/workflows/skillctrl.md) は PR の hash 審査、[skillctrl-update](../../.github/workflows/skillctrl-update.md) は土曜09:00 JST・手動 dispatch の定期更新を実行する。この repo が持つのは起動条件・job の権限・artifact の受け渡し・Pi/OpenCode Go engine の接続設定で、処理は基本コマンドと Git/gh だけに渡す。
 
 | 処理 | 実装 |
 | --- | --- |
@@ -49,9 +49,7 @@ CLI の pin は信頼済み base commit の `mise.toml` から取得する。独
 
 認証なしで対象を選択し、lock の整理と upstream 取得は推論なしで行う。intent のある対象には Actions secret `OPENCODE_API_KEY` が必要。この engine はユーザー指定の例外として pi / OpenCode Go を使う。書き込み token を持たない agent が patch・report を出し、別 job が scope と `check` を検証して公開する。未解決・認証不足・公開結果不明なら最後の **Skill lock status** は fail する。
 
-レビュー報告と定期更新の PR 本文は英語で生成する。
-
-定期更新は repo のテストを実行し、main の進行を確認して ready の PR を作る。Actions の「Allow GitHub Actions to create and approve pull requests」が必要。workflow 自身は merge しない。draft では出さない（draft のままだと誰も merge しない）。`GITHUB_TOKEN` による push は CI を再起動しないため、修正前の check を新しい commit の証明にしない。
+レビュー報告と定期更新の PR 本文は英語で生成する。定期更新は repo のテストを実行し、main の進行を確認して ready の PR を作る。Actions の「Allow GitHub Actions to create and approve pull requests」が必要。workflow 自身は merge しない。`GITHUB_TOKEN` による push は CI を再起動しないため、修正前の check を新しい commit の証明にしない。
 
 ## 接続の検証
 
