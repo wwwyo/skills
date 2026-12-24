@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// src/ から作った物。直す時は src/ を直して bun run build。src sha256: abf814e296347afe03894078ef9426a231f2a7a119df2e15248eadde5b84e523
+// src/ から作った物。直す時は src/ を直して bun run build。src sha256: 5a743695448a66a34b258f24535f7fd2d02bca56838da1e2afcee71a671c9446
 /*! js-tokens 10.0.3 (https://github.com/lydell/js-tokens)
 The MIT License (MIT)
 

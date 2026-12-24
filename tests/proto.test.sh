@@ -371,9 +371,9 @@ try {
       // どれかの条件で見える物には、説明を書ける
       async () => {
         const dir = sample();
-        edit(dir, screen, "<list-page", '<p id="wide">広い時だけ</p><list-page');
-        edit(dir, screen, "static styles = css`", "static styles = css`#wide { display: none; } @container (min-width: 1000px) { #wide { display: block; } }");
-        edit(dir, flow, '":host": ', '"#wide": "広い画面にだけ出す", ":host": ');
+        edit(dir, screen, "<list-page", '<p id="wide">広い時だけ</p><p id="both">暗くて広い時だけ</p><list-page');
+        edit(dir, screen, "static styles = css`", 'static styles = css`#wide, #both { display: none; } @container (min-width: 1000px) { #wide, :host([data-theme="dark"]) #both { display: block; } }');
+        edit(dir, flow, '":host": ', '"#wide": "広い画面にだけ出す", "#both": "暗くて広い画面にだけ出す", ":host": ');
         assert.match(await ok(dir, "diagnostics"), /No problems/);
       },
       caught("screens/offline/screen.js", "render() {", "render( {", /offline\/screen\.js/),
