@@ -10,7 +10,7 @@
     ]
   },
   "scripts": {
-    "lint:md": "bun lint -c plugins/core/skills/project-setup/assets/lint/markdown.lint.config.ts '**/*.md' '!plugins/*/skills/*/references/**'"
+    "lint:md": "bun lint -c scripts/markdown.lint.config.ts '**/*.md'"
   },
   "devDependencies": {
     "@eslint/markdown": "9.0.0",

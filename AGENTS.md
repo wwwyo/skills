@@ -32,7 +32,7 @@ mise install
 skillctrl check                                  # 受理 hash の drift を offline で確認
 python3 scripts/sync-plugin-manifests.py         # plugin 定義を再生成（--check で検査のみ）
 for t in tests/*.test.sh .agents/skillctrl/*.test.sh; do bash "$t"; done
-bun install && bun run lint:md                   # README・AGENTS.md は 1 ファイル 2,000 字まで
+bun install && bun run lint:md                   # README・AGENTS.md・手書き skill の SKILL.md は 1 ファイル 2,000 字まで
 claude plugin validate .
 ```
 

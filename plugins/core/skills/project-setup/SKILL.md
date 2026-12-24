@@ -5,198 +5,97 @@ argument-hint: <project-name>
 ---
 # Project Setup
 
-新しいプロジェクトを初期化し、開発に必要な基盤ファイルを生成する。AI エージェントは Claude Code・Codex・pi を使う前提で構成する。
+新しい repo を初期化し、Claude Code・Codex・pi で開発する前提の基盤ファイルを置く。外部 OSS を fork する依頼は、以下ではなく [fork の手順](references/fork.md) に従う。
 
-## 外部 OSS を fork する場合
-
-外部 OSS の fork では、upstream へ contribute する差分に個人用の setup が混ざらないよう、**main を upstream の対応ブランチと同じ commit に保つ**。setup 用の commit は作らず、開発・contribution は main から別ブランチを切って行う。
-
-upstream を維持するだけで自分では開発しない fork（mirror・参照用）は、このワークフロー自体を適用しない — ローカル設定さえ不要なら setup なしで終える判断も正しい。
-
-この場合は、以下の通常ワークフローより本節を優先し、**setup は Git の差分に出ないローカル設定だけ**に限定する。
-
-- upstream の構成・開発手順をそのまま使い、既存の tracked file を変更しない。`AGENTS.md`・`CLAUDE.md`・README・`mise.toml`・`.gitignore`・workflow の生成や上書き、依存関係・lockfile の変更は行わない。
-- 個人用の設定が必要なら、既存の ignore 対象のローカル設定、`.git/info/exclude`、repo 外の設定を使う。tracked file の変更を `assume-unchanged` / `skip-worktree` で隠す方法は使わない。
-- tracked file の追加・変更や commit が必要なステップはスキップし、理由を完了報告に記す。fork に新規 repo 向けの初期化・設定を一律に適用しない。
-- 完了時に main と upstream の対応ブランチの commit が一致し、setup による tracked file の差分や未追跡ファイルが `git status --short` に出ていないことを確認する。作業開始前からあるユーザーの変更は保持する。
-
-## ワークフロー
-
-開始時に、以下の全ステップを含む todo list を作る。agent にタスク管理ツールがあればそれを使い、なければチェックリストで示す。進行に合わせて更新し、条件付きのステップは適用の有無が決まった時点で反映する。完了時に未完了項目がないか確認する。
-
-引数 `$ARGUMENTS` をプロジェクト名として使用する。未指定ならユーザーに確認する。
-
-決定的な手順は [tools/setup.sh](tools/setup.sh) が持つ（使い方は `--help`。新規 repo を cwd にして呼ぶので、この SKILL.md がある dir（以下 `<skill-dir>`）の `tools/setup.sh` を絶対 path で実行する）。agent はヒアリング・文書生成・commit 対象の判断を担い、script と同じ処理を手で再現しない。
+全ステップの todo list を作ってから始める。引数 `$ARGUMENTS` をプロジェクト名にし、未指定ならユーザーに確認する。決定的な手順は [tools/setup.sh](tools/setup.sh)（使い方は `--help`）が持つので、同じ処理を手で再現しない。新規 repo を cwd にして、絶対 path で呼ぶ。以下の `<skill-dir>` は、この SKILL.md がある dir。
 
 ### 1. リポジトリ作成
 
-home repo の依頼なら、このステップの前にステップ 2 で種別を確定し、[home repo の手順](references/home-repo.md) の棚卸しと計画の合意を済ませる。合意前はこのステップのコマンドも実行しない。
-
-ghq 管理下に repo を作り、`git init`・CLAUDE.md・最小の `.gitignore` まで置く。既存の dir・file は変更しない。owner の既定は `wwwyo` で、`owner/repo` 形式ならそちらを使う。以降は出力 JSON の `path` を cwd にする。
+home repo の依頼なら、先に [home repo の手順](references/home-repo.md) の棚卸しと計画の合意を済ませる。合意前は下のコマンドも実行しない。
 
 ```bash
 <skill-dir>/tools/setup.sh init "$ARGUMENTS"
 ```
 
-CLAUDE.md は `read @AGENTS.md` の 1 行だけを持つ。起動時 index は `AGENTS.md` が正本で、CLAUDE.md はそれを読まない agent（Claude Code 等）への転送役に留め、規約を重複させない。
+ghq 管理下に repo を作り、`git init`・CLAUDE.md・最小の `.gitignore` まで置く。owner の既定は `wwwyo` で、`owner/repo` 形式ならそちらを使う。以降は出力 JSON の `path` を cwd にする。
 
-### 2. 技術スタック確認
+CLAUDE.md は `read @AGENTS.md` の 1 行だけにし、規約は `AGENTS.md` に書く。
 
-以降の `mise.toml` / `.gitignore` / `AGENTS.md` を整合させるため、最初にユーザーへ技術スタックを確認する。
+### 2. 技術スタックと種別の確認
 
-- 言語・ランタイム（例: Bun（JS/TS）, Go, Python, Rust）
-- パッケージマネージャ（例: uv）。**JS/TS ならランタイムもパッケージマネージャも常に Bun** なので聞かない。Node.js・npm・pnpm・yarn を入れず、package の実行も `npx`・`pnpm dlx` ではなく `bun x` にする
-- 主要FW・ライブラリ（任意）
-- **対象オーディエンス・言語**（海外向け・英語圏も対象にするなら README・AGENTS.md などの公開向けドキュメントは英語で書く。日本国内向け・個人用途なら日本語でよい。ステップ 6・7 の生成言語をここで決める）
+依頼や repo 名から読み取れないものだけ聞く。
 
-あわせて repo の種別を決める。依頼や repo 名から読み取れるなら聞かない。
-
-- **product**: 1 つのプロダクトを育てる repo。以降は各ステップの既定どおり
-- **playground**: API・model・ライブラリを試す PoC を複数置く repo。ステップ 6 で [playground の場合](#playground-の場合) の規約を入れる
-- **home**: 他の repo への pointer・共有 doc・memory（LLM wiki）を持ち、agent session の起点にする repo。[home repo の手順](references/home-repo.md) を読み、その棚卸しと計画の合意を済ませてから以降のステップに入る。個人の home は既存の `wwwyo/me` なので、新しく作るのはチーム・org の home だけ
+- 言語・ランタイム・パッケージマネージャ・主要なライブラリ。**JS/TS は常に Bun** なので聞かない。package の実行も `bun x` にする
+- 読む人の言語。海外向けなら README・AGENTS.md を英語で書く
+- 種別
+  - **product**: 1 つのプロダクトを育てる repo
+  - **playground**: API・model・ライブラリを試す PoC を複数置く repo
+  - **home**: 他の repo への pointer・共有 doc・wiki を持ち、agent session の起点にする repo。個人の home は `wwwyo/me` なので、新しく作るのはチーム・org の分だけ
 
 ### 3. mise.toml 生成
 
-ツールはすべて mise で管理する（グローバル方針）。ヒアリングしたランタイム / パッケージマネージャを渡す。script は `mise use --pin --before 7d` で、公開後 7 日以上経った最新版を exact pin する（`latest` の moving target と公開直後の版の両方を避ける）。
+ツールはすべて mise で管理する。JS/TS は `bun` だけを渡す。script は、公開から 7 日以上経った最新版を exact pin する。
 
 ```bash
 <skill-dir>/tools/setup.sh tools bun
 ```
 
-JS/TS の repo は `bun` だけを渡す。
+### 4. パッケージマネージャと lint
 
-### 4. パッケージマネージャーピン留め
-
-グローバル方針（exact ピン留め + cooldown 7day）をパッケージマネージャ設定に反映する。JS/TS（Bun）は `bunfig.toml` に書く（uv など他の言語はそれぞれの設定ファイル）。
-
-```toml
-[install]
-exact = true
-minimumReleaseAge = 604800 # 7 日（秒）
-```
-
-#### 4.1. lint と format（JS/TS と home repo の場合）
-
-lint は `bun lint`（Bun 1.5.0 以上）、format は `bun fmt`。ESLint・oxlint・Prettier・Biome・oxfmt の設定ファイル（`eslint.config.js`・`.oxlintrc.json`・`.prettierrc`・`biome.json` 等）は新しく置かない。既存 repo の監査・修正では、既存の設定を消すと今あるルールが黙って外れるので、残したまま報告に留める。
+exact ピン留めと 7 日の cooldown を、パッケージマネージャの設定に書く。JS/TS と home repo では、次の script が `bunfig.toml`・lint・CI をまとめて置く。
 
 ```bash
 <skill-dir>/tools/setup.sh lint
 ```
 
-script は `bunfig.toml`、markdown の文字数の検査（`package.json` の `lint:md` script）、CI（`.github/workflows/lint.yml`）を置く。既にあるものは変えず `skipped` で返すので、中身を読んで要るものを手で足す。
-
-- `bun lint` が JS/TS を、`bun run lint:md` が markdown を検査する。README.md・AGENTS.md・`wiki/` の markdown は 1 ファイル 2,000 字まで（code block・URL・表の罫線などの記号は数えない）
-- JS/TS は既定の rule で始め、変えるときは `bunfig.toml` の `[lint]` に書く。`eslint.config.js` を置くと既定の rule が外れるため、markdown 用の config は `tools/markdown.lint.config.ts` に分けて `-c` で渡している
-- `eslint` と `@eslint/markdown` は `bun lint` が markdown を読むための依存で、`eslint` コマンドは使わない
-- format の設定を変えるときは `bun fmt --init` で `bunfig.toml` に `[fmt]` の節を足す
-- `package.json` に `fmt`・`lint` という script を置くと、`bun fmt`・`bun lint` はその script を実行する。素のコマンドを正にするため、この名前の script は作らない
-- 初回 commit の前に `bun fmt --no-script`・`bun lint --max-warnings=0`・`bun run lint:md` を通しておく
+lint は `bun lint`（Bun 1.5.0 以上）、format は `bun fmt`、markdown の文字数は `bun run lint:md` で検査する。ESLint・Prettier・Biome 等の設定は新しく置かない。既存 repo にある設定は、消すとルールが黙って外れるので残して報告する。変え方は [lint と format](references/lint.md) を読む。
 
 ### 5. .gitignore 追記
 
-ステップ 1 が置いた最小の `.gitignore` に、ヒアリング済みスタックのエントリを追加する（例: Go なら `vendor/`、Python なら `__pycache__/` `*.pyc` `.venv/` など）。
+スタックに合わせたエントリを足す。
 
 ### 6. AGENTS.md 生成
 
-プロジェクトの概要と規約を記述する。テンプレートは `document` skill の `assets/agents-md.md`、書き方の規約は `references/agents-md.md` に従う（Story の要否判定は `document` skill の `references/story-format.md`）。ステップ 2 で確認したスタックを技術スタックの節に反映する。
+`document` skill の `assets/agents-md.md` と `references/agents-md.md` に従って書く。
 
-コードが正で、判断の理由は PR 本文と commit message、PJ の位置づけと repo の外にも効く前提は home の wiki（個人 PJ は `wwwyo/me` の `wiki/<pj>/`、ステップ 10）に置く。
-
-#### playground の場合
-
-Story 節は省き、冒頭に「何を試す場所か」と「何が分かれば採否を決められるか」を 1〜2 文で書く。PoC ごとに root 直下へ `<poc>/` を切る規約も書く。PoC で何を確かめ、どう判断したかは PR 本文と home の wiki に残す。
-
-repo を public にするなら、手元のデータ（他 repo の中身・個人データ）は tracked なファイルに入れず、実行時に path を env で受けて読む。そのデータを含む生成物は gitignore する。
+playground では Story 節を省き、何を試す場所か、何が分かれば採否を決められるか、PoC ごとに root 直下へ `<poc>/` を切ることを書く。確かめた結果と判断は PR 本文と home の wiki に残す。public なら、手元のデータは tracked に入れず実行時に path を env で受け、それを含む生成物は gitignore する。
 
 ### 7. README.md 生成
 
-`document` skill の `assets/readme.md` と `references/readme.md` を読み、その構成と規約に従って簡潔に書く。ステップ 2 で決めた基準言語を反映し、英語基準なら日本語版の `docs/README.ja.md` と冒頭の相互リンクも作る。AI agent への導入委譲を想定する製品なら、`references/readme.md` の「AI agent に導入を任せる製品」に従って `docs/start.md` と README の導入 prompt もここで作る。
+`document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品の `docs/start.md` もここで作る。
 
-ライセンスが未確定なら License 節とバッジは下書きに留め、ステップ 9 で採用条件が決まってから仕上げる。
+product・公開 PJ では、**ロゴ・ワードマークを独立した完了項目**にする。symbol を数案作って人間が選び、wordmark、字間の調整へ進む。
 
-product・公開 PJ では**ロゴ・ワードマークを独立した完了項目**として扱う — README 規約への間接参照だけでは抜けやすい。作る場合は symbol を数案作って人間が選ぶ → wordmark を作る → 字間を調整する、の順で進める。
+### 8. skill の追加
 
-### 8. tech stack に合わせた skill 追加
-
-[導入手順](references/project-skills.md) に従い、合意した技術スタックの skill を探す。ユーザーが承認したものだけを対象 repo に配置し、Claude 用の相対 symlink と取得元・commit SHA の記録を残す。
+[導入手順](references/project-skills.md) に従ってスタックの skill を探し、ユーザーが承認したものだけを置く。
 
 ### 9. GitHub リポジトリ作成
 
-ユーザーに public / private を確認してから実行する。**public を選んだ場合は LICENSE を入れるかも確認する**（入れるなら license の種類も。迷ったら MIT。private なら不要）。入れる場合は初回 commit 前に生成する（`gh repo create --license` は `--source`/`--push` と併用できないため）。key 一覧は `gh api licenses --jq '.[].key'`。script は年と著作者の placeholder を埋め、残った placeholder を `placeholders_remaining` で返す。空でなければ手で埋める。
+public / private を確認する。public なら LICENSE を入れるかと種類も聞く（迷ったら MIT。key は `gh api licenses --jq '.[].key'`）。入れるなら初回 commit の前に作り、`placeholders_remaining` が空でなければ手で埋める。README の License 節とバッジも結果に合わせる。
 
 ```bash
 <skill-dir>/tools/setup.sh license mit
 ```
 
-初回 commit 前に、確定したライセンスと生成した `LICENSE` に合わせて `README.md` と、あれば `docs/README.ja.md` の License 節・バッジを更新する。ライセンスを採用しない場合は節とバッジを省き、両版のリンクと未置換のプレースホルダーが残っていないことも確認する。
-
-`git status --short` で生成物を確認し、setup で作ったファイルを path 指定で stage して `init: project setup` で commit する。その後 publish で GitHub repo 作成・push・head branch の自動削除・visibility に応じたセキュリティ設定（public は vulnerability-reporting・secret-scanning・dependabot・code-scanning、private は dependabot）を行う。`gh-secure` はグローバル導入済みを前提とする（[導入手順](https://github.com/wwwyo/dotfiles#github-cli-拡張)）。
+初回 commit の前に `bun fmt --no-script`・`bun lint --max-warnings=0`・`bun run lint:md`（ステップ 4 で置いた場合）を通し、setup で作ったファイルを path 指定で stage して `init: project setup` で commit する。publish は repo 作成・push・head branch の自動削除・visibility に応じたセキュリティ設定を行う。`gh-secure` は[導入済み](https://github.com/wwwyo/dotfiles#github-cli-拡張)を前提にする。
 
 ```bash
 <skill-dir>/tools/setup.sh publish --visibility public --owner <owner>
 mise exec -- gh secure status --repo <owner>/<repo>
 ```
 
-#### 9.1. Dependabot の定期更新（public の場合のみ）
+public では続けて次の順に行う。
 
-`.github/dependabot.yml`（`version: 2`）を生成する。実際の manifest・lock file に合わせて `updates` の ecosystem・directory を選び、各対象に `schedule.interval: weekly` と `cooldown.default-days: 7` を設定する。GitHub Actions を使う場合は `github-actions`（`directory: "/"`）を加える。[対応する設定値](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#package-ecosystem) を参照する。
+1. [Dependabot の定期更新](references/dependabot.md) を設定して push する
+2. review thread の ruleset を付ける。dotfiles の worktree で `python3 .agents/github/tools/sync_rulesets.py add <owner>/<repo>` と `apply <owner>/<repo>` を実行し、宣言の変更を dotfiles の PR にする。default branch への直接 push も止まるので、1 の push の後に付ける
 
-各 `updates` 対象に `groups` を置き、version update をまとめる。group の分け方は `dependency-type` に対応する ecosystem かどうかで変わる。
+チームの home があれば、その「他 repo」節に pointer を 1 行足す（[home repo](references/home-repo.md#新しい-pj-を立てたとき)）。
 
-- 対応する ecosystem（npm・uv・pip・bundler・composer・mix・maven）は2つの group を置く。`development` は `dependency-type: development` だけを付けて major も含める。`production` は `dependency-type: production` と `update-types: [minor, patch]` を付け、production の major は破壊的変更を個別に見るため package ごとの PR のままにする。uv では `[dependency-groups]` と `[build-system] requires` が development、`[project] dependencies` と `optional-dependencies` が production になる
-- bun・cargo・github-actions など対応しない ecosystem は、`dependency-type` を付けず `update-types: [minor, patch]` だけの group を1つ置く。major は dev 依存も含めて package ごとの PR になる。`dependency-type` を付けると、Dependabot は実行のたびに「未対応なので無視する」と警告する（dependabot-core の `DependencyGroupEngine::PACKAGE_MANAGERS_SUPPORTING_DEPENDENCY_TYPE`）。今の実装は警告しつつ照合に使っているが、警告どおり無視される変更が入れば group が黙って変わるので、警告の内容に合わせる
+### 10. wiki に PJ を登録（owner が `wwwyo` で、継続して育てる PJ だけ）
 
-security update は group の対象外とし、`applies-to` は既定値が `version-updates` なので書かない（[groups の仕様](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#groups)）。uv と bun の例:
+`wwwyo/me` の [pj-domain.md](https://github.com/wwwyo/me/blob/main/.agents/skills/wiki-lint/references/pj-domain.md) の「作る」に従い、`wiki/AGENTS.md` の書き込み後チェックを通す。変更したファイルだけを commit し、**push の成功までを完了条件とする**。playground は repo 単位で 1 つ登録し、中の PoC は登録しない。
 
-```yaml
-version: 2
-updates:
-  - package-ecosystem: uv
-    directory: "/"
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      development:
-        dependency-type: development
-      production:
-        dependency-type: production
-        update-types: [minor, patch]
-  - package-ecosystem: bun
-    directory: "/"
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-```
+## 完了報告
 
-`update-types` は（cargo を除き）`x.y.z` の数字だけで判定するので、`2.0.0-rc.7` から `2.0.0-rc.10` や `2.0.0` のように数字の変わらない prerelease の更新はどれにも当たらず個別 PR になる。`update-types` を付けない `development` では漏れず、それ以外の group では rc を使う package だけが個別 PR で残る。
-
-package ごとに PR を分けると、同じ lockfile の更新が merge のたびにずれて rebase 待ちになり、版を揃える必要のある `ai` と `@ai-sdk/*` 等が別 PR では型検査を通らないこともある。まとめることで、version update の open PR 上限（既定で ecosystem ごとに5件）に詰まって他の更新が出ない状況も減らす。
-
-生成した設定をデフォルトブランチへ commit・push する。更新対象の manifest・workflow がまだなければ、初回追加時に `dependabot.yml` を作成・追記することを完了報告に書く。
-
-JS/TS（`bun.lock` を commit する）の場合は、Dependabot が lockfile 未追従の PR を作ったときに自動修復する workflow も生成する。背景・`pull_request` で動かす理由・雛形は [references/dependabot-lockfile.md](references/dependabot-lockfile.md) に従う。
-
-#### 9.2. review thread の ruleset（public の場合のみ）
-
-public の repo は、未解消の review thread があると merge できない ruleset を付ける。宣言は dotfiles の `.agents/github/rulesets.toml` にあり、dotfiles の worktree で `python3 .agents/github/tools/sync_rulesets.py add <owner>/<repo>` と `apply <owner>/<repo>` を実行して、宣言の変更を dotfiles の PR にする（[rulesets.toml](https://github.com/wwwyo/dotfiles/blob/main/.agents/github/rulesets.toml)）。この rule は default branch への直接 push も止めるので、9.1 の push を済ませてから付ける。private は GitHub Free で ruleset が使えないので付けず、script も private を拒む。
-
-#### 9.3. home への登録
-
-この repo を扱うチームの home があれば、owner や継続性に関わらず、その home の「他 repo」節に pointer を 1 行足す（[home repo](references/home-repo.md#新しい-pj-を立てたとき)）。個人 PJ は `wwwyo/me` が home で、ステップ 10 で足す。
-
-### 10. wiki に PJ domain を作成（継続して育てる PJ の場合のみ）
-
-立ち上げた PJ は `wwwyo/me` の wiki に記憶を持たせる。**setup の必須完了項目**として抜けずに実施し、失敗したまま終わらせない。規約の SSOT は `~/src/github.com/wwwyo/me/wiki/AGENTS.md`。単発 task・playground 内の使い捨て PoC は PJ ではないので作らない — playground repo 自体を継続運用するなら repo 単位で 1 domain を作る。**対象は個人 PJ のみ** — ステップ 1 で確定した owner が `wwwyo` 以外（仕事の org repo 等）ならこの手順は対象外。
-
-- `wwwyo/me` の [pj-domain.md](https://github.com/wwwyo/me/blob/main/.agents/skills/wiki-lint/references/pj-domain.md) の「作る」に従う。hub ページには repo リンク・Phase・「何であるか」の1段落を書く
-- `wwwyo/me` の `wiki/AGENTS.md` の書き込み後チェックで検証し、`wwwyo/me` の `AGENTS.md` の checkout 規約に従って、この PJ 登録で変更したファイルだけを stage・commit・push する。push の成功までをステップ 10 の完了条件とする
-
-## 完了報告の表現
-
-報告では成果物の状態を「merge 済み / PR 作成中 / ローカル（未 push）」で区別して書く。「できた」の一言に圧縮すると、未 merge の作業が完了済みに見えて引き継ぎ先が見落とす。
+成果物の状態を「merge 済み / PR 作成中 / ローカル（未 push）」で区別して書く。
