@@ -62,7 +62,7 @@ playground では Story 節を省き、何を試す場所か、何が分かれ�
 
 ### 7. README.md 生成
 
-`document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品（`references/readme-agent-install.md`）の `docs/start.md` もここで作る。
+`document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品の `docs/start.md` もここで作る。
 
 product・公開 PJ では、**ロゴ・ワードマークを独立した完了項目**にする。symbol を数案作って人間が選び、wordmark、字間の調整へ進む。
 

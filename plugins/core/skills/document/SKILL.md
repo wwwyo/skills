@@ -76,7 +76,7 @@ Design Doc・提案書などの repo の外で読む文書は、claude.ai の Ar
 記憶や既存文書だけを基に構成を決めない。
 
 - DesignDoc: テンプレート `assets/design-doc.md` ／ ガイドライン `references/design-doc.md`
-- README: テンプレート `assets/readme.md` ／ ガイドライン `references/readme.md`（AI agent に導入を任せる製品は `references/readme-agent-install.md` も）
+- README: テンプレート `assets/readme.md` ／ ガイドライン `references/readme.md`
 - PRD: テンプレート `assets/prd.md` ／ ガイドライン `references/prd.md`（Story は `references/story-format.md`）
 - AGENTS.md（repo 起動時 index）: テンプレート `assets/agents-md.md` ／ ガイドライン `references/agents-md.md`
 - それ以外はカスタム
