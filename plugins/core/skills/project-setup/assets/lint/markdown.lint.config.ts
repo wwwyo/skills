@@ -9,7 +9,7 @@ type Node = { type: string; value?: string; children?: Node[] };
 /** 全角は 1 字、半角は 0.5 字。空白と URL は数えない。 */
 function countChars(text: string): number {
   const prose = text
-    .replace(/https?:\/\/[^\s)>\]、。）」]+/g, "")
+    .replace(/https?:\/\/[^\s)>\]\u0080-\uffff]+/g, "")
     .replace(/\s/g, "");
   const halfWidth = prose.match(/[!-\u024f\uff61-\uff9f]/g)?.length ?? 0;
   return [...prose].length - halfWidth / 2;
@@ -39,7 +39,7 @@ const maxChars: Rule.RuleModule = {
     const add = (node: Node) => {
       const lines = textOf(node).split("\n");
       total += countChars(
-        lines.filter((line) => !PROVENANCE.test(line)).join(""),
+        lines.filter((line) => !PROVENANCE.test(line)).join("\n"),
       );
     };
     return {
