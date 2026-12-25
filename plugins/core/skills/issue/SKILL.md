@@ -1,6 +1,6 @@
 ---
 name: issue
-description: "How a feature is tracked in GitHub Issues: where the Issue lives, what it holds, and the labels that carry its state and priority. Use to open an Issue for a feature, pick the next one to build, or move one to its next state."
+description: "How a feature is tracked in GitHub Issues: where the Issue lives, what it holds, and the labels that carry its state, assignee, and priority. Use to open an Issue for a feature, pick the next one to build, or move one to its next state."
 disable-model-invocation: true
 ---
 
@@ -21,6 +21,14 @@ An open Issue carries exactly one of these labels.
 - `in progress`: someone is building it. Set it before you write code, so no one else starts.
 
 Close the Issue when the feature's last PR is merged.
+
+## Assignee
+
+An `in progress` Issue also carries exactly one `assignee: <name>` label, such as `assignee: duet`. It names the person or agent building the Issue.
+
+- Set it together with `in progress`.
+- When someone else takes over, replace it with theirs.
+- When the Issue goes back to `ready` or `draft`, remove it.
 
 ## Priority
 
