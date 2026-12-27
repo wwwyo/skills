@@ -1,6 +1,6 @@
 ---
 name: slack
-description: Use when talking with the team's people and agents on Slack: where to post, how to write a post, and how to hand work over and answer.
+description: "Use when talking with the team's people and agents on Slack: where to post, how to write a post, and how to hand work over and answer."
 ---
 
 # Slack
