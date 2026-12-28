@@ -9,7 +9,7 @@
    - Tests: [principle-test-behavior-not-implementation](../../principle-test-behavior-not-implementation/SKILL.md), [principle-prove-it-works](../../principle-prove-it-works/SKILL.md).
    - Types and reruns: [principle-type-system-discipline](../../principle-type-system-discipline/SKILL.md), [principle-make-operations-idempotent](../../principle-make-operations-idempotent/SKILL.md).
    - Migrations, permissions, public APIs, CI, and shared config: [blast-radius](../../blast-radius/SKILL.md).
-   - UI: values off the `design/tokens/*.css` tokens, [unslop](../../unslop/SKILL.md), [break-ui](../../break-ui/SKILL.md), [review-animations](../../review-animations/SKILL.md), [mobile-native](../../mobile-native/SKILL.md).
+   - UI: values off the `design/tokens/*.css` tokens, [unslop](../../unslop/SKILL.md), [break-ui](../../break-ui/SKILL.md), [mobile-native](../../mobile-native/SKILL.md).
 3. Hold the repository rules.
    - must: a plaintext secret, a committed `*.local.*` file, or a header, token, cookie, or request body in a log or an error message.
    - must: injection, missing access control, or an unsafe default.

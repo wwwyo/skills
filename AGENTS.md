@@ -6,7 +6,7 @@ wwwyo の共有 agent skill の正本。Claude Code・Codex・pi へは plugin /
 
 | plugin | 置くもの | 届く先 |
 | --- | --- | --- |
-| `core` | 環境に依存しない汎用 skill（コード・UI・3D・画像や動画の生成）。入口は mode | cloud と local |
+| `core` | 環境に依存しない汎用 skill（コード・UI・画像・動画・3D の生成）。入口は mode | cloud と local |
 | `local` | Orca・dotfiles・mise・ローカル CLI・手元の path や secret を前提にする skill | local だけ |
 | `team` | Slack で人や agent とやり取りする手順 | Orca の bot の home と手元の Claude Code の全体設定 |
 
