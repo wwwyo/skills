@@ -63,7 +63,7 @@ jobs:
               selected_blocks.append(matching[0])
           Path('/tmp/gh-aw/skillctrl-cli/mise.lock').write_text(''.join(selected_blocks))
           PYTHON
-      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         env:
           MISE_GLOBAL_CONFIG_FILE: /tmp/gh-aw/skillctrl-cli/global.toml
           MISE_DATA_DIR: /tmp/gh-aw/skillctrl-cli/data
@@ -99,7 +99,7 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: 2026.10.25
           install_args: bun
