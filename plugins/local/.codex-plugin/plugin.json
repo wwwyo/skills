@@ -8,7 +8,6 @@
   },
   "repository": "https://github.com/wwwyo/skills",
   "skills": [
-    "./skills/delegate",
     "./skills/ingest-to-markdown",
     "./skills/secret-env",
     "./skills/skillctrl"
