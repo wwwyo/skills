@@ -1811,7 +1811,6 @@ var zh_default = {
   id: "zh",
   language: "zh",
   script: "Hans",
-  voice: { say: "zh_CN", espeak: "cmn" },
   ui: {
     width: { title: "\u9875\u9762\u5BBD\u5EA6", pixels: "\u5BBD\u5EA6\uFF08\u50CF\u7D20\uFF09", full: "\u5168\u5BBD", reset: "\u6062\u590D\u9ED8\u8BA4", left: "\u5185\u5BB9\u5DE6\u8FB9\u6846", right: "\u5185\u5BB9\u53F3\u8FB9\u6846" },
     remark: {
@@ -1911,7 +1910,6 @@ var zh_Hant_default = {
   id: "zh-Hant",
   language: "zh",
   script: "Hant",
-  voice: { say: "zh_TW", espeak: "cmn" },
   langs: ["zh-Hant", "zh-TW", "zh-HK", "zh-MO"],
   fonts: {
     sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", "PingFang SC", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -2015,7 +2013,6 @@ var zh_Hant_default = {
 var en_default = {
   id: "en",
   language: "en",
-  voice: { say: "en_US", espeak: "en-us" },
   ui: {
     width: { title: "Page width", pixels: "Width in pixels", full: "Full width", reset: "Reset to default", left: "Left content edge", right: "Right content edge" },
     remark: {
@@ -2115,7 +2112,6 @@ var en_default = {
 var ja_default = {
   id: "ja",
   language: "ja",
-  voice: { say: "ja_JP", espeak: "ja" },
   langs: ["ja"],
   fonts: {
     sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -2352,7 +2348,6 @@ var he_default = {
 var tr_default = {
   id: "tr",
   language: "tr",
-  voice: { say: "tr_TR", espeak: "tr" },
   ui: {
     width: { title: "Sayfa geni\u015Fli\u011Fi", pixels: "Piksel cinsinden geni\u015Flik", full: "Tam geni\u015Flik", reset: "Varsay\u0131lana d\xF6n", left: "\u0130\xE7eri\u011Fin sol kenar\u0131", right: "\u0130\xE7eri\u011Fin sa\u011F kenar\u0131" },
     remark: {
@@ -10587,7 +10582,6 @@ function applyOverrides(meta, overrides, choices = CHOICES) {
   }
   return { ...meta, ...Object.fromEntries(set) };
 }
-var VOICES = Object.freeze(["fish", "auto", "elevenlabs", "local", "cmd", "system", "off"]);
 var DEFAULT_META = Object.freeze({
   template: "sheet",
   theme: AUTO,
@@ -11311,17 +11305,13 @@ function checkUnit(text2, line, kind2, out, family) {
 // src/page.js
 var SOURCE_OPEN = '<textarea id="am-source"';
 var SOURCE_RE = new RegExp(`^${SOURCE_OPEN}[^>]*>([\\s\\S]*?)<\\/textarea>`);
-var AUDIO_OPEN = '<audio id="amv-audio"';
-function rootTag({ lang, dir, theme, mode, style, scale = 1, resize = false, voice, video = false }) {
-  return `<html lang="${lang}"${dirAttr(dir)} data-theme="${esc(theme)}" data-mode="${esc(mode)}" data-style="${esc(style)}"${scale === 1 ? "" : ` data-scale="${scale}"`}${resize ? " data-resize" : ""}${voice ? ` data-voice="${esc(voice)}"` : ""}${video ? " data-video" : ""}>`;
+function rootTag({ lang, dir, theme, mode, style, scale = 1, resize = false, video = false }) {
+  return `<html lang="${lang}"${dirAttr(dir)} data-theme="${esc(theme)}" data-mode="${esc(mode)}" data-style="${esc(style)}"${scale === 1 ? "" : ` data-scale="${scale}"`}${resize ? " data-resize" : ""}${video ? " data-video" : ""}>`;
 }
 function rootCarrierAttrs({ lang, dir, theme, mode, style }) {
   return ` data-am-root-lang="${lang}"${dir === "rtl" ? ' data-am-root-dir="rtl"' : ""} data-am-root-theme="${esc(theme)}" data-am-root-mode="${esc(mode)}" data-am-root-style="${esc(style)}"`;
 }
 var dirAttr = (dir) => dir === "rtl" ? ' dir="rtl"' : "";
-function audioTag(wav2) {
-  return `${AUDIO_OPEN} preload="auto" src="data:audio/wav;base64,${wav2.toString("base64")}"></audio>`;
-}
 function sourceTag(source) {
   return `${SOURCE_OPEN} hidden readonly aria-hidden="true">${esc(source)}</textarea>`;
 }
@@ -11332,7 +11322,6 @@ function readPage(html) {
   const video = /\sdata-video\b/.test(root);
   const open = s.lastIndexOf(SOURCE_OPEN);
   const m = open === -1 ? null : s.slice(open).match(SOURCE_RE);
-  const before = open === -1 ? "" : s.slice(0, open).trimEnd();
   return {
     source: m ? unescapeHtml(m[1]) : null,
     video,
@@ -11343,9 +11332,7 @@ function readPage(html) {
     style: attr("data-style"),
     scale: readScale(attr("data-scale")),
     resize: /\sdata-resize(?:\s|>)/.test(root),
-    lang: attr("lang"),
-    voice: attr("data-voice"),
-    voiced: video && before.endsWith("</audio>") && before.lastIndexOf(AUDIO_OPEN) > before.lastIndexOf("<textarea")
+    lang: attr("lang")
   };
 }
 function readScale(raw) {
@@ -11417,11 +11404,6 @@ function canonicalTag(value) {
   } catch {
     return null;
   }
-}
-var baseLanguage = (tag) => new Intl.Locale(tag).language;
-function voiceHints(tag) {
-  const locale = new Intl.Locale(tag).maximize();
-  return findLanguage(locale.language, locale.script)?.voice ?? null;
 }
 function directionOf(locale) {
   const info = typeof locale.getTextInfo === "function" ? locale.getTextInfo() : locale.textInfo;
@@ -12791,8 +12773,7 @@ var CONFIG_KEYS = Object.freeze({
   comments_open: { type: "bool", default: false, label: "Open the comment box of every panel on a new page, even when it is empty" },
   mirror_asks: { type: "bool", default: true, label: "Put the page's asks into the host's question tool after the reply (off leaves the page's Reply button as the only answer channel)" },
   colophon: { type: "bool", default: true, label: 'Show the "Generated by Answer me with HTML" line above the page title' },
-  pages_dir: { type: "path", default: "", label: "Folder for generated pages (empty: pages/ in the data directory; a relative path is inside the data directory)" },
-  voice: { type: "enum", choices: VOICES, default: "fish", label: "Video narration voice-over (fish and auto: Fish Audio s2.1-pro-free; requires FISH_API_KEY; other providers must be selected explicitly)" }
+  pages_dir: { type: "path", default: "", label: "Folder for generated pages (empty: pages/ in the data directory; a relative path is inside the data directory)" }
 });
 var TRUE = /* @__PURE__ */ new Set(["on", "true", "yes", "1", "\u5F00", "\u5F00\u542F", "\u6253\u5F00"]);
 var FALSE = /* @__PURE__ */ new Set(["off", "false", "no", "0", "\u5173", "\u5173\u95ED"]);
@@ -13356,9 +13337,6 @@ function splitNarration(blocks) {
   }
   return { blocks: out, beats };
 }
-function normalizeNarration(raw) {
-  return normalizeNarrationText(raw.replace(NARRATION, "$1"));
-}
 function normalizeNarrationText(raw) {
   return raw.replace(FOCUS, "$1").replace(/\s+/g, " ").trim();
 }
@@ -13412,13 +13390,6 @@ function buildTimeline(video, durations) {
 var allBeats = (video) => [...video.introBeats, ...video.scenes.flatMap((s) => s.beats)];
 var round3 = (x) => Math.round(x * 1e3) / 1e3;
 
-// src/video/tts.js
-import { spawn, spawnSync as spawnSync2 } from "node:child_process";
-import { createHash as createHash2 } from "node:crypto";
-import { mkdirSync as mkdirSync3, readFileSync as readFileSync8, writeFileSync as writeFileSync4, existsSync as existsSync4, rmSync as rmSync3, mkdtempSync, renameSync as renameSync4, statSync as statSync5 } from "node:fs";
-import { tmpdir as tmpdir2 } from "node:os";
-import { dirname as dirname2, join as join8, resolve as resolve4 } from "node:path";
-
 // src/sys.js
 import { spawnSync } from "node:child_process";
 import { renameSync as renameSync3 } from "node:fs";
@@ -13440,669 +13411,8 @@ function renameOver(from, to, { platform = process.platform, rename = renameSync
   }
 }
 
-// src/video/tts.js
-var SAMPLE_RATE = 22050;
-var FISH_MODEL = "s2.1-pro-free";
-var FISH_DEFAULT_VOICE = "5da7f24e9e274f91b2b677669c818ce9";
-var FISH_TIMEOUT_MS = 18e4;
-var ELEVEN_DEFAULT_VOICE = "7QN34D2r3hCNwbOYIeK0";
-var VOICE_REFUSED = /paid_plan_required|voice_not_found|voice_access_denied/;
-var ELEVEN_DEFAULT_MODEL = "eleven_v4_turbo";
-var ELEVEN_TIMEOUT_MS = 6e4;
-var LOCAL_TIMEOUT_MS = 3e5;
-var LOCAL_RATIO = Object.freeze([0.5, 2]);
-var LOCAL_ATTEMPTS = 3;
-var SILENCE = 300;
-var TtsError = class extends Error {
-  constructor(message, { defaultVoiceRefused, onlySilence } = {}) {
-    super(message);
-    this.name = "TtsError";
-    this.defaultVoiceRefused = defaultVoiceRefused;
-    this.onlySilence = onlySilence;
-  }
-};
-function pickProvider(choice, env, { platform = process.platform, which = hasCommand, timeoutMs = LOCAL_TIMEOUT_MS } = {}) {
-  const eleven = () => elevenLabs(env);
-  const system = () => systemVoice(platform, which);
-  if (choice === "off") return null;
-  if (choice === "fish" || choice === "auto") return fishAudio(env);
-  if (choice === "elevenlabs") {
-    if (!env.ELEVENLABS_API_KEY) throw new TtsError("voice=elevenlabs needs the ELEVENLABS_API_KEY environment variable");
-    return eleven();
-  }
-  if (choice === "local") return localSpeech(env);
-  if (choice === "cmd") return commandVoice(env, { which, timeoutMs });
-  if (choice === "system") {
-    const p = system();
-    if (!p) throw new TtsError("No system TTS found: macOS has say built in; on Linux install espeak-ng");
-    return p;
-  }
-  throw new TtsError(`Unknown voice provider: ${choice}`);
-}
-function fishAudio(env) {
-  if (!env.FISH_API_KEY) throw new TtsError("voice=fish needs FISH_API_KEY supplied through mise + age; no other provider was selected");
-  const voice = env.FISH_VOICE_ID || FISH_DEFAULT_VOICE;
-  if (!/^[a-f0-9]{32}$/i.test(voice)) throw new TtsError("FISH_VOICE_ID must be a 32-character hexadecimal voice ID");
-  let readings = null;
-  if (env.FISH_TTS_READINGS_FILE) {
-    try {
-      readings = JSON.parse(readFileSync(env.FISH_TTS_READINGS_FILE, "utf8"));
-    } catch {
-      throw new TtsError("FISH_TTS_READINGS_FILE must name a readable JSON object of caption text to spoken text");
-    }
-    if (!readings || typeof readings !== "object" || Array.isArray(readings) || Object.values(readings).some((value) => typeof value !== "string" || !value.trim())) {
-      throw new TtsError("Fish TTS readings must map caption text to nonempty spoken text");
-    }
-  }
-  const readingId = readings ? `:${createHash("sha256").update(stableJson(readings)).digest("hex")}` : "";
-  return {
-    name: "Fish Audio",
-    voice: "fish",
-    id: `fish:${FISH_MODEL}:${voice}:wav:44100${readingId}`,
-    concurrency: 1,
-    validateTexts(texts) {
-      if (readings && texts.some((text) => !Object.hasOwn(readings, text))) throw new TtsError("A narration line has no spoken text in FISH_TTS_READINGS_FILE");
-    },
-    async synth(text) {
-      if (readings && !Object.hasOwn(readings, text)) throw new TtsError("A narration line has no spoken text in FISH_TTS_READINGS_FILE");
-      const spokenText = readings ? readings[text] : text;
-      const signal = AbortSignal.timeout(FISH_TIMEOUT_MS);
-      let res;
-      let buf;
-      try {
-        res = await fetch("https://api.fish.audio/v1/tts", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${env.FISH_API_KEY}`,
-            "Content-Type": "application/json",
-            model: FISH_MODEL
-          },
-          body: JSON.stringify({ text: spokenText, reference_id: voice, format: "wav", sample_rate: 44100, latency: "normal" }),
-          signal
-        });
-        if (!res.ok) {
-          await res.body?.cancel();
-          throw new TtsError(`Fish Audio returned HTTP ${res.status}; no model or provider fallback was attempted`);
-        }
-        buf = Buffer.from(await res.arrayBuffer());
-      } catch (e) {
-        if (e instanceof TtsError) throw e;
-        throw new TtsError(signal.aborted ? `Fish Audio did not finish within ${FISH_TIMEOUT_MS / 1e3} seconds` : "Cannot connect to or read audio from Fish Audio");
-      }
-      let samples;
-      try {
-        samples = readWav(buf);
-      } catch {
-        throw new TtsError("Fish Audio did not return a valid 16-bit PCM WAV");
-      }
-      if (!samples.some((value) => Math.abs(value) >= SILENCE)) throw new TtsError("Fish Audio returned empty or silent audio");
-      return samples;
-    }
-  };
-}
-function elevenLabs(env) {
-  const voice = env.ELEVENLABS_VOICE_ID || ELEVEN_DEFAULT_VOICE;
-  const model = env.ELEVENLABS_MODEL_ID || ELEVEN_DEFAULT_MODEL;
-  return {
-    name: "elevenlabs",
-    voice: "elevenlabs",
-    id: `elevenlabs:${voice}:${model}`,
-    concurrency: 2,
-    async synth(text2) {
-      const url = `https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=pcm_${SAMPLE_RATE}`;
-      let res;
-      try {
-        res = await fetch(url, {
-          method: "POST",
-          // No language_code: the API ignores it for the models that do not support it (multilingual_v2 is documented as
-          // not supporting it) and every model reads the language from the text, so one voice reads every line.
-          headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" },
-          body: JSON.stringify({ text: text2, model_id: model }),
-          signal: AbortSignal.timeout(ELEVEN_TIMEOUT_MS)
-        });
-      } catch (e) {
-        throw new TtsError(`Cannot connect to ElevenLabs: ${e.name === "TimeoutError" ? `no response within ${ELEVEN_TIMEOUT_MS / 1e3} seconds` : e.message}`);
-      }
-      if (!res.ok) {
-        const body = await res.text();
-        const refusal = env.ELEVENLABS_VOICE_ID ? null : body.match(VOICE_REFUSED);
-        throw new TtsError(`ElevenLabs returned ${res.status}: ${body.slice(0, 200)}`, { defaultVoiceRefused: refusal ? `${res.status} ${refusal[0]}` : void 0 });
-      }
-      const buf = Buffer.from(await res.arrayBuffer());
-      return new Int16Array(buf.buffer, buf.byteOffset, Math.floor(buf.length / 2)).slice();
-    }
-  };
-}
-function localSpeech(env) {
-  if (!env.AM_TTS_URL) throw new TtsError("voice=local needs the AM_TTS_URL environment variable (such as http://127.0.0.1:8000)");
-  const url = `${env.AM_TTS_URL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/audio/speech`;
-  let extra = {};
-  if (env.AM_TTS_EXTRA) {
-    try {
-      extra = JSON.parse(env.AM_TTS_EXTRA);
-    } catch {
-      extra = null;
-    }
-    if (!extra || typeof extra !== "object" || Array.isArray(extra)) throw new TtsError("AM_TTS_EXTRA must be a JSON object");
-  }
-  const attempts = env.AM_TTS_ATTEMPTS ? Number(env.AM_TTS_ATTEMPTS) : LOCAL_ATTEMPTS;
-  if (!Number.isInteger(attempts) || attempts < 1) throw new TtsError("AM_TTS_ATTEMPTS must be a positive integer");
-  const body = { ...extra, response_format: "wav", stream: false };
-  delete body.input;
-  if (env.AM_TTS_MODEL) body.model = env.AM_TTS_MODEL;
-  if (env.AM_TTS_VOICE) body.voice = env.AM_TTS_VOICE;
-  const speed = typeof body.speed === "number" && body.speed > 0 ? body.speed : 1;
-  const headers = { "content-type": "application/json", ...env.AM_TTS_API_KEY ? { authorization: `Bearer ${env.AM_TTS_API_KEY}` } : {} };
-  const request = async (text2) => {
-    const signal = AbortSignal.timeout(LOCAL_TIMEOUT_MS);
-    const why = (e) => signal.aborted ? `not finished within ${LOCAL_TIMEOUT_MS / 1e3} seconds` : e.message;
-    let res;
-    try {
-      res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ ...body, input: text2 }),
-        signal
-      });
-    } catch (e) {
-      throw new TtsError(`Cannot connect to the local TTS ${url}: ${why(e)}`);
-    }
-    let buf;
-    try {
-      buf = Buffer.from(await res.arrayBuffer());
-    } catch (e) {
-      throw new TtsError(`Cannot read the local TTS response (HTTP ${res.status}): ${why(e)}`);
-    }
-    if (!res.ok) throw new TtsError(`The local TTS returned ${res.status}: ${buf.toString("utf8", 0, 200)}`);
-    try {
-      return readWav(buf);
-    } catch (e) {
-      throw new TtsError(`Cannot decode the audio from the local TTS (needs 16-bit PCM WAV): ${e.message}`);
-    }
-  };
-  return {
-    name: "local",
-    voice: "local",
-    id: `local:${url}:${attempts}:${stableJson(body)}`,
-    concurrency: 1,
-    async synth(text2) {
-      const expected = estimateSeconds(text2) / speed;
-      let best = null;
-      for (let i = 0; i < attempts; i++) {
-        const samples = trimSilence(await request(text2));
-        if (!samples.some((x) => Math.abs(x) >= SILENCE)) continue;
-        const ratio = samples.length / SAMPLE_RATE / expected;
-        if (!best || Math.abs(Math.log(ratio)) < Math.abs(Math.log(best.ratio))) best = { samples, ratio };
-        if (ratio >= LOCAL_RATIO[0] && ratio <= LOCAL_RATIO[1]) break;
-      }
-      if (!best) throw new TtsError(`The local TTS returned only silence ${attempts} time${attempts === 1 ? "" : "s"} in a row`);
-      return best.samples;
-    }
-  };
-}
-var CMD_EXAMPLE = "edge-tts --voice zh-CN-XiaoxiaoNeural --file {text_file} --write-media {out}";
-function commandVoice(env, { which, timeoutMs }) {
-  const template = env.AM_TTS_CMD?.trim();
-  if (!template) throw new TtsError(`voice=cmd needs the AM_TTS_CMD environment variable: a command that writes the audio of one line to {out}, such as ${CMD_EXAMPLE} (pip install edge-tts)`);
-  if (!template.includes("{out}")) throw new TtsError(`AM_TTS_CMD must name {out}, the file the command writes its audio to, such as ${CMD_EXAMPLE}`);
-  commandArgs(template, {});
-  const usesLanguage = template.includes("{lang}");
-  return {
-    name: "cmd",
-    voice: "cmd",
-    id: `cmd:${template}`,
-    concurrency: 2,
-    usesLanguage,
-    synth: (text2, { language } = {}) => withTemp(async (out) => {
-      const textFile2 = `${out}.txt`;
-      writeFileSync4(textFile2, text2);
-      const [program, ...args] = commandArgs(template, { text: text2, text_file: textFile2, out, lang: language ?? "" });
-      await runCommandTts(program, args, text2, timeoutMs);
-      let buf;
-      try {
-        buf = readFileSync8(out);
-      } catch {
-        buf = Buffer.alloc(0);
-      }
-      if (!buf.length) throw new TtsError(`AM_TTS_CMD finished but wrote no audio to {out} for the line "${text2}"`);
-      const samples = trimSilence(await mappedSamples(buf, out, "the audio AM_TTS_CMD wrote", { which, runCommand: run }));
-      if (!samples.some((x) => Math.abs(x) >= SILENCE)) {
-        throw new TtsError(`AM_TTS_CMD wrote only silence for the line "${text2}" (macOS say does this inside a sandbox)`);
-      }
-      return samples;
-    })
-  };
-}
-function commandArgs(template, values) {
-  const words3 = [];
-  let word = null;
-  for (let i = 0; i < template.length; i++) {
-    const ch = template[i];
-    if (ch === '"' || ch === "'") {
-      const end = template.indexOf(ch, i + 1);
-      if (end < 0) throw new TtsError(`AM_TTS_CMD has an unclosed ${ch}`);
-      word = (word ?? "") + template.slice(i + 1, end);
-      i = end;
-    } else if (/\s/.test(ch)) {
-      if (word !== null) words3.push(word);
-      word = null;
-    } else {
-      word = (word ?? "") + ch;
-    }
-  }
-  if (word !== null) words3.push(word);
-  return words3.map((w) => w.replace(/\{(text|text_file|out|lang)\}/g, (_2, key) => values[key] ?? `{${key}}`));
-}
-function runCommandTts(program, args, text2, timeoutMs) {
-  return new Promise((resolve9, reject) => {
-    const p = spawn(program, args, { stdio: ["pipe", "ignore", "pipe"], windowsHide: true });
-    let err = "";
-    let settled = false;
-    const settle3 = (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (error) reject(error);
-      else resolve9();
-    };
-    const timer = setTimeout(() => {
-      p.kill("SIGKILL");
-      p.stdin.destroy();
-      p.stderr.destroy();
-      settle3(new TtsError(`AM_TTS_CMD did not finish within ${timeoutMs / 1e3} seconds`));
-    }, timeoutMs);
-    p.stderr.on("data", (d) => {
-      err = (err + d).slice(-4e3);
-    });
-    p.stdin.on("error", () => {
-    });
-    p.stdin.end(text2);
-    p.on("error", (e) => settle3(new TtsError(e.code === "ENOENT" ? `AM_TTS_CMD runs "${program}", which is not installed or not on PATH; install it or fix AM_TTS_CMD` : `Cannot run "${program}" from AM_TTS_CMD: ${e.message}`)));
-    p.on("close", (code) => settle3(code === 0 ? null : new TtsError(`AM_TTS_CMD exited with code ${code}: ${err.trim().split(/\s*\n\s*/).slice(-3).join(" | ").slice(-300)}`)));
-  });
-}
-function audioMapProvider(mapPath, { which = hasCommand, runCommand = run } = {}) {
-  const mapFile = resolve4(mapPath);
-  let source;
-  let mapStat;
-  try {
-    source = readFileSync8(mapFile, "utf8").replace(/^\uFEFF/, "");
-    mapStat = statSync5(mapFile);
-  } catch (e) {
-    throw new TtsError(`Cannot read audio map ${mapFile}: ${e.message}`);
-  }
-  let json;
-  try {
-    const duplicate = duplicateRawKey(source);
-    if (duplicate !== void 0) throw new TtsError(`Audio map ${mapFile} has duplicate narration key "${duplicate}"`);
-    json = JSON.parse(source);
-  } catch (e) {
-    if (e instanceof TtsError) throw e;
-    throw new TtsError(`Cannot parse audio map ${mapFile}: ${e.message}`);
-  }
-  if (!json || typeof json !== "object" || Array.isArray(json)) throw new TtsError(`Audio map ${mapFile} must be a JSON object of narration lines to audio files`);
-  const entries = /* @__PURE__ */ new Map();
-  for (const [key, value] of Object.entries(json)) {
-    const text2 = normalizeNarration(key);
-    if (!text2) throw new TtsError(`Audio map ${mapFile} has an empty narration key`);
-    if (entries.has(text2)) throw new TtsError(`Audio map ${mapFile} has more than one entry for narration line "${text2}"`);
-    if (typeof value !== "string" || !value.trim()) throw new TtsError(`Audio map entry for narration line "${text2}" must name an audio file`);
-    const audioFile = resolve4(dirname2(mapFile), value);
-    let stat2;
-    let audio;
-    try {
-      stat2 = statSync5(audioFile);
-      if (!stat2.isFile()) throw new TtsError(`Audio file for narration line "${text2}" is not a file: ${audioFile}`);
-      audio = readFileSync8(audioFile);
-    } catch (e) {
-      if (e instanceof TtsError) throw e;
-      throw new TtsError(`Cannot read audio file for narration line "${text2}": ${audioFile}: ${e.message}`);
-    }
-    entries.set(text2, { file: audioFile, size: stat2.size, mtimeMs: stat2.mtimeMs, sha256: createHash2("sha256").update(audio).digest("hex") });
-  }
-  const signature = {
-    map: { file: mapFile, size: mapStat.size, mtimeMs: mapStat.mtimeMs },
-    audio: [...entries].map(([text2, entry]) => ({ text: text2, ...entry }))
-  };
-  return {
-    name: "audio-map",
-    voice: "audio-map",
-    id: `audio-map:${stableJson(signature)}`,
-    concurrency: 1,
-    async synth(text2) {
-      const key = normalizeNarrationText(text2);
-      const entry = entries.get(key);
-      if (!entry) throw new TtsError(`No audio map entry for narration line "${key}"`);
-      let buf;
-      try {
-        buf = readFileSync8(entry.file);
-      } catch (e) {
-        throw new TtsError(`Cannot read audio file for narration line "${key}": ${entry.file}: ${e.message}`);
-      }
-      const samples = await mappedSamples(buf, entry.file, `audio map file ${entry.file}`, { which, runCommand });
-      const trimmed = trimSilence(samples);
-      if (!trimmed.some((x) => Math.abs(x) >= SILENCE)) throw new TtsError(`Audio file for narration line "${key}" contains only silence: ${entry.file}`);
-      return trimmed;
-    }
-  };
-}
-async function mappedSamples(buf, file, label, { which, runCommand }) {
-  if (buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WAVE") {
-    try {
-      return readWav(buf, { downmix: true });
-    } catch (e) {
-      if (!which("ffmpeg")) throw new TtsError(`Cannot decode ${label} (needs 16-bit PCM WAV): ${e.message}`);
-    }
-  } else if (!which("ffmpeg")) {
-    throw new TtsError(`${label[0].toUpperCase()}${label.slice(1)} is not WAV; converting it needs ffmpeg. Install ffmpeg or use 16-bit PCM WAV`);
-  }
-  return withTemp(async (out) => {
-    try {
-      await runCommand("ffmpeg", ["-v", "error", "-y", "-i", file, "-ac", "1", "-ar", String(SAMPLE_RATE), "-c:a", "pcm_s16le", out]);
-      return readWav(readFileSync8(out));
-    } catch (e) {
-      throw new TtsError(`Cannot convert ${label} with ffmpeg: ${e.message}`);
-    }
-  });
-}
-function duplicateRawKey(source) {
-  const keys = /* @__PURE__ */ new Set();
-  let depth = 0;
-  let previous = "";
-  let rootObject = false;
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (/\s/.test(ch)) continue;
-    if (ch === '"') {
-      let end = i + 1;
-      while (end < source.length) {
-        if (source[end] === "\\") end += 2;
-        else if (source[end++] === '"') break;
-      }
-      if (rootObject && depth === 1 && (previous === "{" || previous === ",")) {
-        const key = JSON.parse(source.slice(i, end));
-        if (keys.has(key)) return key;
-        keys.add(key);
-      }
-      previous = '"';
-      i = end - 1;
-      continue;
-    }
-    if (!depth) rootObject = ch === "{";
-    if (ch === "{" || ch === "[") depth++;
-    if (ch === "}" || ch === "]") depth--;
-    previous = ch;
-  }
-  return void 0;
-}
-function stableJson(value) {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-function systemVoice(platform, which) {
-  if (platform === "darwin" && which("say")) {
-    const voices = macVoices();
-    return {
-      name: "say",
-      voice: "system",
-      id: "say",
-      concurrency: 4,
-      usesLanguage: true,
-      // The voice this machine has for a line's language, or null: the line then keeps its caption instead of being read
-      // by a voice for another language.
-      voiceFor: (language) => macVoiceFor(voices, language),
-      // A caller that does not say which language a line is in (languageOf is optional) gets the system default voice.
-      synth: (text2, { voice } = {}) => withTemp(async (file) => {
-        await run("say", [...voice ? ["-v", voice] : [], "-o", file, "--file-format=WAVE", `--data-format=LEI16@${SAMPLE_RATE}`, "-f", textFile(file, text2)]);
-        return readWav(readFileSync8(file));
-      })
-    };
-  }
-  if (which("espeak-ng")) {
-    const voices = espeakVoices();
-    return {
-      name: "espeak-ng",
-      voice: "system",
-      id: "espeak-ng",
-      concurrency: 4,
-      usesLanguage: true,
-      voiceFor: (language) => espeakVoiceFor(voices, language),
-      // A caller that does not say which language a line is in gets the English voice, which every espeak-ng build has.
-      synth: (text2, { voice } = {}) => withTemp(async (file) => {
-        await run("espeak-ng", ["-v", voice ?? "en-us", "-w", file, "-f", textFile(file, text2)]);
-        return readWav(readFileSync8(file));
-      })
-    };
-  }
-  return null;
-}
-function macVoices() {
-  return parseMacVoices(spawnSync2("say", ["-v", "?"], { encoding: "utf8" }).stdout || "");
-}
-function espeakVoices() {
-  return parseEspeakVoices(spawnSync2("espeak-ng", ["--voices"], { encoding: "utf8" }).stdout || "");
-}
-function parseMacVoices(out) {
-  return out.split("\n").map((l) => l.match(/^(.+?)\s+([a-z]{2,3}[_-][A-Za-z0-9]{2,4})\s+#/)).filter(Boolean).map((m) => ({ name: m[1].trim(), locale: m[2] }));
-}
-function parseEspeakVoices(out) {
-  return out.split("\n").map((l) => l.match(/^\s*\d+\s+(\S+)\s/)).filter(Boolean).map((m) => m[1]);
-}
-var PREFERRED_VOICES = {
-  zh: ["Tingting", "Ting-Ting", "Meijia", "Sinji"],
-  en: ["Samantha", "Alex", "Daniel", "Ava"],
-  ja: ["Kyoko", "Otoya"]
-};
-var SHARED_VOICES = /* @__PURE__ */ new Set(["Eddy", "Flo", "Grandma", "Grandpa", "Reed", "Rocko", "Sandy", "Shelley"]);
-function macVoiceFor(voices, language) {
-  if (!voices.length) return "";
-  const base = baseLanguage(language);
-  const implied = new Intl.Locale(language).maximize();
-  const named = voiceHints(language)?.say;
-  const wanted = [language, implied.region && `${implied.language}-${implied.region}`, named].filter(Boolean).map(localeKey);
-  for (const locale of new Set(wanted)) {
-    const voice = bestVoice(voices.filter((v) => localeKey(v.locale) === locale), base);
-    if (voice) return voice;
-  }
-  return bestVoice(voices.filter((v) => localeKey(v.locale).split("_")[0] === base), base);
-}
-function espeakVoiceFor(voices, language) {
-  const base = baseLanguage(language);
-  const name2 = voiceHints(language)?.espeak ?? base;
-  if (!voices.length) return name2;
-  const installed = voices.includes(name2) || voices.includes(base) || voices.some((v) => v.startsWith(`${base}-`));
-  return installed ? name2 : null;
-}
-var localeKey = (locale) => String(locale).toLowerCase().replace(/-/g, "_");
-function bestVoice(candidates, base) {
-  if (!candidates.length) return null;
-  for (const name2 of PREFERRED_VOICES[base] ?? []) {
-    const hit = candidates.find((v) => stripName(v.name) === name2);
-    if (hit) return hit.name;
-  }
-  const own = candidates.filter((v) => !SHARED_VOICES.has(stripName(v.name)));
-  return (own[0] ?? candidates[0]).name;
-}
-var stripName = (name2) => name2.replace(/\s*[(（].*$/, "");
-function run(cmd, args) {
-  return new Promise((resolve9, reject) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"] });
-    let err = "";
-    p.stderr.on("data", (d) => {
-      err += d;
-    });
-    p.on("error", reject);
-    p.on("close", (code) => code === 0 ? resolve9() : reject(new TtsError(`${cmd} failed (${code}): ${err.slice(0, 200)}`)));
-  });
-}
-function textFile(wavFile, text2) {
-  const p = `${wavFile}.txt`;
-  writeFileSync4(p, text2);
-  return p;
-}
-async function withTemp(fn3) {
-  const dir = mkdtempSync(join8(tmpdir2(), "am-tts-"));
-  try {
-    return await fn3(join8(dir, "out.wav"));
-  } finally {
-    rmSync3(dir, { recursive: true, force: true });
-  }
-}
-function readWav(buf, { downmix = false } = {}) {
-  if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") throw new TtsError("Not a WAV file");
-  let pos = 12;
-  let fmt2 = null;
-  while (pos + 8 <= buf.length) {
-    const id = buf.toString("ascii", pos, pos + 4);
-    const size = buf.readUInt32LE(pos + 4);
-    if (id === "fmt ") fmt2 = { format: buf.readUInt16LE(pos + 8), channels: buf.readUInt16LE(pos + 10), rate: buf.readUInt32LE(pos + 12), bits: buf.readUInt16LE(pos + 22) };
-    if (id === "data") {
-      if (!fmt2 || fmt2.format !== 1 || fmt2.bits !== 16) throw new TtsError("Only 16-bit PCM WAV is supported");
-      const n = Math.floor(Math.min(size, buf.length - pos - 8) / 2 / fmt2.channels);
-      const samples = new Int16Array(n);
-      for (let i = 0; i < n; i++) {
-        const frame = pos + 8 + i * 2 * fmt2.channels;
-        if (!downmix) {
-          samples[i] = buf.readInt16LE(frame);
-          continue;
-        }
-        let sum2 = 0;
-        for (let channel = 0; channel < fmt2.channels; channel++) sum2 += buf.readInt16LE(frame + channel * 2);
-        samples[i] = Math.round(sum2 / fmt2.channels);
-      }
-      return fmt2.rate === SAMPLE_RATE ? samples : resample({ rate: fmt2.rate, samples });
-    }
-    pos += 8 + size + size % 2;
-  }
-  throw new TtsError("The WAV has no data chunk");
-}
-function resample(input) {
-  if (input instanceof Int16Array) return input;
-  const { rate, samples } = input;
-  const n = Math.floor(samples.length * SAMPLE_RATE / rate);
-  const out = new Int16Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = i * rate / SAMPLE_RATE;
-    const a3 = Math.floor(x);
-    const b = Math.min(a3 + 1, samples.length - 1);
-    out[i] = Math.round(samples[a3] + (samples[b] - samples[a3]) * (x - a3));
-  }
-  return out;
-}
-async function synthAll(texts, provider, { cacheDir: wanted, languageOf } = {}) {
-  const cacheDir = wanted && usableCache(wanted);
-  const results = new Array(texts.length);
-  let next = 0;
-  let read = 0;
-  const silent = [];
-  const worker = async () => {
-    while (next < texts.length) {
-      const i = next++;
-      const language = provider.usesLanguage ? languageOf?.(texts[i]) : void 0;
-      const voice = language && provider.voiceFor ? provider.voiceFor(language) : void 0;
-      if (language && provider.voiceFor && voice === null) {
-        results[i] = null;
-        continue;
-      }
-      const key = `${provider.id}${voice ? `:${voice}` : ""}${language ? `
-${language}` : ""}
-${texts[i]}`;
-      const file = cacheDir && join8(cacheDir, `${createHash2("sha1").update(key).digest("hex")}.pcm`);
-      const cached = file && readCache(file);
-      if (cached && !isSilent(cached)) {
-        results[i] = cached;
-        continue;
-      }
-      results[i] = trimSilence(await provider.synth(texts[i], { language, voice }));
-      read++;
-      if (isSilent(results[i])) silent.push({ language, voice });
-      else if (file) writeCache(file, results[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(provider.concurrency ?? 2, texts.length) }, worker));
-  if (provider.voice === "system" && read && silent.length === read && isSilent(await provider.synth("1 2 3", silent[0]))) {
-    throw new TtsError(`The system voice (${provider.name}) wrote only silence, which happens inside a sandbox; run am again outside it`, { onlySilence: true });
-  }
-  return results;
-}
-function usableCache(dir) {
-  try {
-    mkdirSync3(dir, { recursive: true });
-    return dir;
-  } catch (e) {
-    if (!isDenied(e)) throw e;
-    return null;
-  }
-}
-function readCache(file) {
-  if (!existsSync4(file)) return null;
-  let buf;
-  try {
-    buf = readFileSync8(file);
-  } catch (e) {
-    if (!isDenied(e)) throw e;
-    return null;
-  }
-  if (!buf.length || buf.length % 2) return null;
-  return new Int16Array(buf.buffer, buf.byteOffset, buf.length / 2).slice();
-}
-function writeCache(file, samples) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync4(tmp, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
-    renameSync4(tmp, file);
-  } catch (e) {
-    if (!isDenied(e)) throw e;
-    try {
-      rmSync3(tmp, { force: true });
-    } catch (r) {
-      if (!isDenied(r)) throw r;
-    }
-  }
-}
-var isSilent = (samples) => !samples.some((x) => Math.abs(x) >= SILENCE);
-function trimSilence(samples, threshold = SILENCE) {
-  let a3 = 0;
-  let b = samples.length;
-  while (a3 < b && Math.abs(samples[a3]) < threshold) a3++;
-  while (b > a3 && Math.abs(samples[b - 1]) < threshold) b--;
-  const pad = Math.floor(SAMPLE_RATE * 0.04);
-  return samples.slice(Math.max(0, a3 - pad), Math.min(samples.length, b + pad));
-}
-function mixTrack(clips, starts, duration) {
-  const total = Math.ceil(duration * SAMPLE_RATE);
-  const track = new Int16Array(total);
-  clips.forEach((clip, i) => {
-    if (!clip) return;
-    const s0 = Math.round(starts[i] * SAMPLE_RATE);
-    for (let j2 = 0; j2 < clip.length && s0 + j2 < total; j2++) track[s0 + j2] = clip[j2];
-  });
-  return wav(track);
-}
-function wav(samples) {
-  const buf = Buffer.alloc(44 + samples.length * 2);
-  buf.write("RIFF", 0);
-  buf.writeUInt32LE(36 + samples.length * 2, 4);
-  buf.write("WAVE", 8);
-  buf.write("fmt ", 12);
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(SAMPLE_RATE, 24);
-  buf.writeUInt32LE(SAMPLE_RATE * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write("data", 36);
-  buf.writeUInt32LE(samples.length * 2, 40);
-  Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).copy(buf, 44);
-  return buf;
-}
-
 // src/video/render.js
-async function renderVideo(source, { provider = null, cacheDir, defaults: defaults2 = {}, overrides = {}, onProgress, themes: themes2 = BUILTIN, previousLanguage } = {}) {
+async function renderVideo(source, { defaults: defaults2 = {}, overrides = {}, themes: themes2 = BUILTIN, previousLanguage } = {}) {
   const themeChoices = themes2.choices("video");
   const video = parseVideo(source, { defaults: defaults2, themeChoices });
   const picked = applyOverrides(video.meta, overrides, { ...CHOICES, theme: themeChoices });
@@ -14113,35 +13423,13 @@ async function renderVideo(source, { provider = null, cacheDir, defaults: defaul
   const warnings = meta.style === "off" ? [] : lintDoc(video.doc, language).filter((w) => w.rule !== "paragraph-length");
   if (meta.style === "strict" && warnings.length) throw new LintError(warnings);
   const beats = allBeats(video);
-  provider?.validateTexts?.(beats.map((beat) => beat.text));
-  const languageOf = (text2) => language.declared ? language.tag : detectLang(text2);
-  const { clips, durations, captionsOnly } = await voiceBeats(beats, provider, cacheDir, onProgress, languageOf);
-  const timeline = buildTimeline(video, durations);
-  const flat = [...timeline.title.beats, ...timeline.scenes.flatMap((s) => s.beats)];
-  const wav2 = clips?.some(Boolean) ? mixTrack(clips, flat.map((b) => b.start), timeline.duration) : null;
+  const timeline = buildTimeline(video, beats.map((b) => estimateSeconds(b.text)));
   const stats = { panels: video.scenes.length, components: {}, componentWarnings: [], htmlWarnings: [] };
   const errors = [];
   const scenesHtml = renderScenes(video, meta, timeline, { seq: 0, stats, errors, ui: language.ui, dir: language.dir, video: true }, language.videoUi);
   raiseAll(errors);
-  const html = shell2({ meta, language, scenesHtml, data: playerData(video, meta, timeline), wav: wav2, voice: wav2 ? provider.voice : void 0, source, embedded: themes2.embedFor(meta.theme, "video") });
-  return { html, wav: wav2, warnings, stats, meta, language, duration: timeline.duration, beats: beats.length, captionsOnly };
-}
-async function voiceBeats(beats, provider, cacheDir, onProgress, languageOf) {
-  if (!provider) return { clips: null, captionsOnly: [], durations: beats.map((b) => estimateSeconds(b.text)) };
-  onProgress?.(`Voice-over: ${provider.name}, ${beats.length} line${beats.length === 1 ? "" : "s"}`);
-  const clips = await synthAll(beats.map((b) => b.text), provider, { cacheDir, languageOf });
-  const silent = /* @__PURE__ */ new Map();
-  clips.forEach((clip, i) => {
-    if (clip) return;
-    const tag = languageOf(beats[i].text);
-    silent.set(tag, (silent.get(tag) ?? 0) + 1);
-  });
-  const captionsOnly = [...silent].map(([language, lines]) => ({ language, lines }));
-  for (const { language, lines } of captionsOnly) {
-    const n = `${lines} line${lines === 1 ? "" : "s"}`;
-    onProgress?.(`No ${language} voice on this machine: captions only for ${n}`);
-  }
-  return { clips, captionsOnly, durations: clips.map((c, i) => c ? c.length / SAMPLE_RATE : estimateSeconds(beats[i].text)) };
+  const html = shell2({ meta, language, scenesHtml, data: playerData(video, meta, timeline), source, embedded: themes2.embedFor(meta.theme, "video") });
+  return { html, warnings, stats, meta, language, duration: timeline.duration, beats: beats.length };
 }
 function playerData(video, meta, timeline) {
   return {
@@ -14201,11 +13489,11 @@ var EXPORT_SCRIPT = `
 ${VIDEO_EXPORT_JS}`;
 var PLAYER_SCRIPT = `
 ${VIDEO_JS}`;
-function shell2({ meta, language, scenesHtml, data, wav: wav2, voice, source, embedded }) {
+function shell2({ meta, language, scenesHtml, data, source, embedded }) {
   const ui = language.videoUi;
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return `<!doctype html>
-${rootTag({ lang: language.htmlLang, dir: language.dir, theme: meta.theme, mode: embedded.find((t) => t.name === meta.theme).mode ?? (meta.mode === "dark" ? "dark" : "light"), style: meta.style, voice, video: true })}
+${rootTag({ lang: language.htmlLang, dir: language.dir, theme: meta.theme, mode: embedded.find((t) => t.name === meta.theme).mode ?? (meta.mode === "dark" ? "dark" : "light"), style: meta.style, video: true })}
 <head>
 <meta charset="utf-8">
 ${cspMeta([MUX_SCRIPT, EXPORT_SCRIPT, PLAYER_SCRIPT])}
@@ -14238,7 +13526,6 @@ ${scenesHtml}
 </div>
 <nav class="amv-chapters" aria-label="${esc(ui.chapters)}"></nav>
 <script type="application/json" id="amv-data">${json}</script>
-${wav2 ? audioTag(wav2) : ""}
 ${sourceTag(source)}
 <script>${MUX_SCRIPT}</script>
 <script>${EXPORT_SCRIPT}</script>
@@ -14251,7 +13538,6 @@ ${sourceTag(source)}
 // src/video/export.js
 import { spawn as spawn3 } from "node:child_process";
 import { writeFileSync as writeFileSync5 } from "node:fs";
-import { join as join10 } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // src/chrome.js
@@ -14464,15 +13750,13 @@ async function openPlayer(htmlFile, { env, startTimeoutMs }) {
     throw e;
   }
 }
-async function exportMp4(htmlFile, mp4File, { wav: wav2, env = process.env, onProgress = () => {
+async function exportMp4(htmlFile, mp4File, { env = process.env, onProgress = () => {
 }, startTimeoutMs = CHROME_START_TIMEOUT_MS2 } = {}) {
   if (typeof WebSocket === "undefined") throw new ExportError("MP4 export needs Node.js 22 or later (built-in WebSocket)");
   const videoArgs = ffmpegVideoArgs();
   const player = await openPlayer(htmlFile, { env, startTimeoutMs });
   try {
-    const { info, evaluate, screenshot, tmp } = player;
-    const wavFile = wav2 ? join10(tmp, "voice.wav") : null;
-    if (wav2) writeFileSync5(wavFile, wav2);
+    const { info, evaluate, screenshot } = player;
     const ffmpeg = spawn3("ffmpeg", [
       "-y",
       "-loglevel",
@@ -14485,11 +13769,9 @@ async function exportMp4(htmlFile, mp4File, { wav: wav2, env = process.env, onPr
       "mjpeg",
       "-i",
       "-",
-      ...wavFile ? ["-i", wavFile] : [],
       ...videoArgs,
       "-pix_fmt",
       "yuv420p",
-      ...wavFile ? ["-c:a", "aac", "-b:a", "160k", "-shortest"] : [],
       "-movflags",
       "+faststart",
       mp4File
@@ -15016,9 +14298,9 @@ function cleanHint(state, use, now = Date.now()) {
   const stale = days >= CLEAN.staleDays && use.total >= CLEAN.staleBytes;
   if (!big && !stale) return null;
   const pages = `${use.pages.count} page${use.pages.count === 1 ? "" : "s"}`;
-  const parts = `${pages} ${mb(use.pages.bytes)}, videos ${mb(use.videos.bytes)}, voice-over cache ${mb(use.cache.bytes)}`;
+  const parts = `${pages} ${mb(use.pages.bytes)}, videos ${mb(use.videos.bytes)}, cache ${mb(use.cache.bytes)}`;
   const when = state.lastClean ? `last cleaned ${days} days ago` : "never cleaned";
-  return `! Cleanup hint: the data directory uses ${mb(use.total)} (${parts}), ${when}. Ask the user whether to run am clean (deletes pages, videos and drafts older than ${CLEAN.days} days and empties the voice-over cache; am clean --all deletes everything).`;
+  return `! Cleanup hint: the data directory uses ${mb(use.total)} (${parts}), ${when}. Ask the user whether to run am clean (deletes pages, videos and drafts older than ${CLEAN.days} days and empties the cache; am clean --all deletes everything).`;
 }
 function afterRender({ home, env, config, current, scriptPath, background, now = Date.now(), pages = join12(home, "pages") }) {
   let state = readState(home);
@@ -15681,15 +14963,14 @@ Usage:
                       [--template sheet|doc] [--style off|80|strict] [--mode auto|light|dark]
   am patch  <html> --panel <title> [file|-] [--from file] [--theme \u2026] [--no-open]
                                                   replace one ## panel of an existing page and overwrite that HTML in place
-  am video  <file|->  [-o <file>] [--voice fish|auto|elevenlabs|local|cmd|system|off | --audio-map <file.json>]
-                      [--mp4] [--webm] [--no-open] [--theme ${["auto", ...themeNames("video")].join("|")}] [--mode light|dark]
+  am video  <file|->  [-o <file>] [--mp4] [--webm] [--no-open] [--theme ${["auto", ...themeNames("video")].join("|")}] [--mode light|dark]
                                                   render a video draft into a 3b1b-style explainer video player page (--mp4 / --webm also save a video file)
   am export <page.html> [--pdf <file.pdf>] [--png <dir>]
                         export a rendered page as an A4 PDF and/or as PNG slices for a chat app (needs Chrome)
   am lint   <file|->  [--style off|80|strict]     run only the STE controlled-writing check
   am config [set <key> <value> | get <key> | reset [key]]  show or change settings
   am serve  [--port 8765] [--lan | --tailscale | --public-url <origin>] [--secret-file <path>]  serve pages over http on 127.0.0.1 (--lan: on the local network; --tailscale: on your tailnet only); am render then prints a link:
-  am clean  [--days 30] [--all] [--dry-run]       delete old pages, videos and saved drafts, and the voice-over cache
+  am clean  [--days 30] [--all] [--dry-run]       delete old pages, videos and saved drafts, and the cache
   am theme check <name|file.json> [--no-open]     check a theme's colors and contrast, and render specimen pages
   am theme add <name> [--use] [--force]           install a theme from the catalog (answer-me-with-html.com/themes/); --use makes it the default
   am theme list [--remote] | update [name] | remove <name>  show, update or delete the themes in your themes folder
@@ -15830,34 +15111,12 @@ Client -> Server: ACK
   with more narration lines than steps, the extra first lines act as an opening and show nothing new.
 - Write [name] in narration: the camera zooms in on the element with that name and highlights it, and the word turns yellow in the caption.
 - Nodes / participants with the same name in adjacent scenes move smoothly from the old position to the new one (cross-scene morph).
-- Voice-over: --voice fish (default: Fish Audio; auto is an alias for fish) | elevenlabs | local | cmd | system | off.
-  Fish Audio needs FISH_API_KEY from mise + age. The model header is fixed to s2.1-pro-free; no paid model or other provider fallback is attempted.
-  The default voice is Shiori, a female narrator (5da7f24e9e274f91b2b677669c818ce9); set FISH_VOICE_ID to select another voice.
-  Fish Audio returns 16-bit mono WAV at 44100 Hz, resampled for the player timeline. Each beat uses its actual audio duration.
-  FISH_TTS_READINGS_FILE optionally names a JSON object mapping every narration line to its spoken text. Captions keep the original text.
-  Match narration text after removing focus brackets [name]. Updating the readings invalidates the audio cache.
-  Set the ElevenLabs voice with ELEVENLABS_VOICE_ID and the model with ELEVENLABS_MODEL_ID (default eleven_v4_turbo).
-  local calls a local OpenAI-compatible speech service (POST /v1/audio/speech, returns 16-bit PCM WAV):
-  AM_TTS_URL (required, service base URL), AM_TTS_MODEL, AM_TTS_VOICE (required when the service has no default),
-  AM_TTS_API_KEY is sent as a Bearer token when set; AM_TTS_EXTRA holds model-specific parameters (a JSON object); AM_TTS_MODEL / AM_TTS_VOICE override the same fields in it,
-  and am always sets input, response_format and stream. A line whose duration is clearly wrong is synthesized again,
-  up to AM_TTS_ATTEMPTS times per line (default 3; set 1 to turn this off).
-  Example: AM_TTS_URL=http://127.0.0.1:8000 AM_TTS_MODEL=mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit       AM_TTS_VOICE=vivian am video draft.md --voice local
-  cmd runs a command-line TTS once per line, with no server: AM_TTS_CMD is the command, split into words by am and run
-  without a shell. In each word {text} is the line, {text_file} a file holding it, {out} the file the command writes its audio to
-  (required) and {lang} the line's language tag; the line is also written to its stdin. Audio that is not 16-bit PCM WAV needs ffmpeg.
-  Example (edge-tts reads with Microsoft's online voices, so it needs the network; pip install edge-tts):
-      AM_TTS_CMD='edge-tts --voice zh-CN-XiaoxiaoNeural --file {text_file} --write-media {out}' am video draft.md --voice cmd
-  --audio-map lines.json reads ready-made audio from a JSON object of narration line to audio file, for example
-  {"First the client sends SYN.":"audio/01.mp3"}. Relative audio paths start at the map file's folder. Keys ignore > and [ ]
-  markers and extra whitespace. Non-WAV audio needs ffmpeg; every line needs an entry and every audio file must exist.
-  --audio-map cannot be combined with an explicit --voice; when a map is given, the configured voice is ignored.
-  Example: am video draft.md --audio-map lines.json
+- The video has no sound: each narration line is a caption, shown for the time it takes to read.
 - Output goes to ~/.answer-me-with-html/videos/. The player carries a chapter strip (a chip jumps into that scene), a
   speed button (0.5x to 2x) and an export button that saves the same video through the browser, without a terminal.
-- --mp4 also saves a 1080p .mp4 next to the page (H.264 + AAC; needs ffmpeg; about 1.3 times the video length).
+- --mp4 also saves a 1080p .mp4 next to the page (H.264; needs ffmpeg; about 1.3 times the video length).
   MP4 uses libx264 when available, otherwise h264_videotoolbox on macOS (8 Mbps); it does not install encoders.
-  --webm saves a 1080p .webm that the page encodes itself (VP9 + Opus; no ffmpeg; the time follows how much of the page moves).
+  --webm saves a 1080p .webm that the page encodes itself (VP9; no ffmpeg; the time follows how much of the page moves).
   Both need Chrome and Node 22+; give both to save both. The export button needs a secure context (a local file or
   localhost): WebCodecs is not available to a page served over plain HTTP. The player page grows by about 19 KB for this.`;
 async function main(argv, io = {}) {
@@ -15882,8 +15141,6 @@ async function main(argv, io = {}) {
         template: { type: "string" },
         style: { type: "string" },
         mode: { type: "string" },
-        voice: { type: "string" },
-        "audio-map": { type: "string" },
         mp4: { type: "boolean" },
         webm: { type: "boolean" },
         pdf: { type: "string" },
@@ -16224,22 +15481,11 @@ async function cmdPatch(htmlArg, fromArg, opts, ctx) {
   let result;
   try {
     if (video) {
-      if (!validAudioMap(opts, fail)) return 2;
-      const voice = opts.voice ?? (page.voiced ? page.voice ?? config.values.voice : "off");
-      if (page.voice === "audio-map" && opts.voice === void 0 && opts["audio-map"] === void 0) {
-        fail("\u2717 This video uses an audio map; pass --audio-map <file.json> or choose another source with --voice");
-        return 2;
-      }
-      if (opts["audio-map"] === void 0 && !validVoice(voice, fail)) return 2;
-      result = await buildVideo(patched, voice, { ...opts, theme: overrides.theme, mode: overrides.mode, style: overrides.style, previousLanguage: page.lang, voiced: page.voiced }, config, ctx);
+      result = await buildVideo(patched, { ...opts, theme: overrides.theme, mode: overrides.mode, style: overrides.style, previousLanguage: page.lang }, config, ctx);
     } else {
       result = renderDoc(patched, overrides, { theme, mode, style }, { themes: ctx.themes, previousLanguage: page.lang, baseDir: cwd, codeDir: cwd, knownImages: readEmbeddedImages(html), knownCode: readEmbeddedCode(html), update: updateFor(config, ctx), closeAfter: config.values.close_after_reply, commentsOpen: config.values.comments_open, colophon: config.values.colophon, scale: page.scale, resize: page.resize });
     }
   } catch (e) {
-    if (e instanceof TtsError) {
-      fail(`\u2717 Voice-over failed: ${e.message}. ${opts["audio-map"] === void 0 ? "Add --voice off" : "Remove --audio-map and add --voice off"} for captions only`);
-      return 1;
-    }
     return reportError(e, fail);
   }
   if (!emit(result, file, ctx, { note: video ? " (an MP4 or WebM with the same name is not updated; run am video --mp4 or --webm again if you need it)" : "", inPlace: true, pages })) return 1;
@@ -16285,20 +15531,15 @@ async function cmdExport(arg, opts, ctx) {
   }
 }
 async function cmdVideo(src, opts, ctx, from) {
-  const { fail, print } = ctx;
-  if (!validAudioMap(opts, fail)) return 2;
+  const { print } = ctx;
   const config = loadConfig(ctx);
-  const voice = opts.voice ?? config.values.voice;
-  if (opts["audio-map"] === void 0 && !validVoice(voice, fail)) return 2;
   let file = opts.out ? outputPath("videos", "", opts, ctx) : null;
   if (opts.out && !file) return 2;
   let result;
   try {
-    result = await buildVideo(src, voice, opts, config, ctx);
+    result = await buildVideo(src, opts, config, ctx);
   } catch (e) {
-    if (!(e instanceof TtsError)) return reportDraftError(e, src, from, ctx);
-    fail(`\u2717 Voice-over failed: ${e.message}. ${opts["audio-map"] === void 0 ? "Add --voice off" : "Remove --audio-map and add --voice off"} for captions only`);
-    return 1;
+    return reportDraftError(e, src, from, ctx);
   }
   file ??= outputPath("videos", nameSource(result.meta), opts, ctx);
   if (!file) return 2;
@@ -16307,59 +15548,23 @@ async function cmdVideo(src, opts, ctx, from) {
   if (opts.out && !extname3(file)) print("! -o names a file without an extension; use .html for an HTML page");
   keepDraft(result, src, from, ctx);
   for (const format of ["mp4", "webm"]) {
-    if (opts[format] && !await exportVideo(written, result.wav, format, ctx)) return 1;
+    if (opts[format] && !await exportVideo(written, format, ctx)) return 1;
   }
   return finish(written, opts, config, ctx, result);
 }
-function validVoice(voice, fail) {
-  if (VOICES.includes(voice)) return true;
-  fail(`\u2717 Invalid voice value "${voice}". Choose one of: ${VOICES.join(" | ")}`);
-  return false;
-}
-function validAudioMap(opts, fail) {
-  if (opts["audio-map"] === void 0) return true;
-  if (!opts["audio-map"].trim()) {
-    fail("\u2717 --audio-map needs a JSON file path");
-    return false;
-  }
-  if (opts.voice !== void 0) {
-    fail("\u2717 --audio-map cannot be used with --voice; choose one narration source");
-    return false;
-  }
-  return true;
-}
-async function buildVideo(src, voice, opts, config, { fail, env, io, themes: themes2 }) {
-  const provider = opts["audio-map"] !== void 0 ? audioMapProvider(resolve8(io.cwd ?? process.cwd(), opts["audio-map"])) : io.ttsProvider !== void 0 ? io.ttsProvider : pickProvider(voice, env);
-  const result = await renderVideo(src, {
-    provider,
-    cacheDir: provider ? narrationCache(amHome(env)) : void 0,
+function buildVideo(src, opts, config, { themes: themes2 }) {
+  return renderVideo(src, {
     defaults: { style: config.values.style, theme: config.values.theme, mode: config.values.mode },
     overrides: { style: opts.style, theme: opts.theme, mode: opts.mode },
     previousLanguage: opts.previousLanguage,
-    onProgress: (msg) => fail(`  ${msg}`),
     themes: themes2
   });
-  return { ...result, voiceName: voiceSummary(provider, result.captionsOnly) };
 }
-function narrationCache(home) {
-  try {
-    ensureHome(home);
-  } catch (e) {
-    if (!isDenied(e)) throw e;
-    return void 0;
-  }
-  return join14(home, "cache", "tts");
-}
-function voiceSummary(provider, captionsOnly = []) {
-  if (!provider) return "none (captions only)";
-  if (!captionsOnly.length) return provider.name;
-  return `${provider.name} (no ${captionsOnly.map((c) => c.language).join(", ")} voice installed: captions only for those lines)`;
-}
-async function exportVideo(file, wav2, format, { print, fail, env }) {
+async function exportVideo(file, format, { print, fail, env }) {
   const out = `${file.replace(/\.html?$/i, "")}.${format}`;
   const started = Date.now();
   try {
-    if (format === "mp4") await exportMp4(file, out, { wav: wav2, env, onProgress: (i, n) => fail(`  Exporting MP4: frame ${i}/${n}`) });
+    if (format === "mp4") await exportMp4(file, out, { env, onProgress: (i, n) => fail(`  Exporting MP4: frame ${i}/${n}`) });
     else await exportWebm(file, out, { env, onProgress: (i, n) => fail(`  Exporting WebM: frame ${i}/${n}`) });
   } catch (e) {
     if (!(e instanceof ExportError)) throw e;
@@ -16518,7 +15723,7 @@ function printMathWarnings(notes = [], print) {
 function summaryLine(result) {
   const { meta, stats } = result;
   if (result.beats !== void 0) {
-    return `video \xB7 ${meta.theme} \xB7 ${count(stats.panels, "scene")} \xB7 ${count(result.beats, "beat")} \xB7 ${result.duration.toFixed(1)}s \xB7 voice: ${result.voiceName}`;
+    return `video \xB7 ${meta.theme} \xB7 ${count(stats.panels, "scene")} \xB7 ${count(result.beats, "beat")} \xB7 ${result.duration.toFixed(1)}s`;
   }
   const comps = Object.entries(stats.components).map(([k, v]) => `${k}\xD7${v}`).join(" ");
   return `${meta.template} \xB7 ${meta.theme} \xB7 ${count(stats.panels, "panel")}${comps ? ` \xB7 ${comps}` : ""}`;
@@ -16560,9 +15765,9 @@ function cmdClean(opts, { print, fail, env }) {
   const dry = Boolean(opts["dry-run"]);
   const r = clean2(home, { days, all: Boolean(opts.all), dryRun: dry, temp, pages });
   const scope = opts.all ? "all pages, videos and drafts" : `pages, videos and drafts older than ${count(days, "day")}`;
-  print(`Data directory: ${home} (${mb(before.total)} in total: ${count(before.pages.count, "page")}, ${count(before.videos.count, "video")}, ${mb(before.cache.bytes)} voice-over cache)`);
+  print(`Data directory: ${home} (${mb(before.total)} in total: ${count(before.pages.count, "page")}, ${count(before.videos.count, "video")}, ${mb(before.cache.bytes)} cache)`);
   if (temp) print(`Temporary folder: ${temp} (${mb(tempBefore.total)} in total: ${count(tempBefore.pages.count, "page")}, ${count(tempBefore.videos.count, "video")})`);
-  print(dry ? `Would delete ${count(r.files, "file")}, freeing ${mb(r.bytes)} (${scope} + voice-over cache). Run without --dry-run to delete.` : `\u2713 Deleted ${count(r.files, "file")}, freeing ${mb(r.bytes)} (${scope} + voice-over cache). Settings were kept.`);
+  print(dry ? `Would delete ${count(r.files, "file")}, freeing ${mb(r.bytes)} (${scope} + cache). Run without --dry-run to delete.` : `\u2713 Deleted ${count(r.files, "file")}, freeing ${mb(r.bytes)} (${scope} + cache). Settings were kept.`);
   return 0;
 }
 function existingTempHome() {

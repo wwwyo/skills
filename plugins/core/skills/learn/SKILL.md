@@ -25,7 +25,7 @@ Reply to the user, and write the draft, in the user's language.
 動画・movie・解説動画などを明示的に依頼された場合だけ、第7節の `am video` を使う。通常の「教えて」「図で説明して」や `/learn` は動画生成の依頼として扱わない。
 動画を作る場合は学習の入口に置く。図解シートも作る場合は、動画プレイヤーのリンクを先に提示し、文章・図・操作教材を続ける。
 動画では状態遷移、処理の移動、分岐を図の段階表示や動きで説明する。色やフェードだけで動きを付けた動画で済ませない。
-教材制作のCLIはLLMを呼ばない。制作に使うagentのモデルと、音声生成モデルを区別する。
+教材制作のCLIはLLMを呼ばない。
 
 ## 共有成果物の制作
 
@@ -59,7 +59,7 @@ When the arguments start with `config` (for example `/learn config open off`), t
 - `config <key> <value>`: run `am config set <key> <value>`.
 - `config reset [key]`: run `am config reset [key]`.
 
-When the user asks in natural language ("stop opening the browser", "turn off always-on mode", "use the card theme by default"), also convert it to `am config set`. Settings: `open` (auto-open the browser), `always` (always-on mode), `theme`, `mode`, `style`, `scale` (text size), `voice` (video narration), `update_check` (new-version notices), `close_after_reply` (close the page tab after the reply is copied). Run `am config` to see all descriptions.
+When the user asks in natural language ("stop opening the browser", "turn off always-on mode", "use the card theme by default"), also convert it to `am config set`. Settings: `open` (auto-open the browser), `always` (always-on mode), `theme`, `mode`, `style`, `scale` (text size), `update_check` (new-version notices), `close_after_reply` (close the page tab after the reply is copied). Run `am config` to see all descriptions.
 
 When the arguments start with `clean`, or the user asks to clean up pages / the cache: first run `am clean --dry-run` and tell the user how many items and how much space will be deleted. Run `am clean` only after the user agrees (add `--all` to delete all pages, videos and saved drafts, `--days N` to change how many days to keep).
 
@@ -258,14 +258,12 @@ A reply starts with `# Re: <page title>` and lists `Decisions`, `Comments` and `
 ## 7. Explainer videos (am video, 3Blue1Brown style)
 
 ユーザーが動画を明示的に依頼した場合だけ、この動画生成を使う。形式未指定の通常の解説は第2節のHTML図解シートを使う。
-音声を作る前に [references/narration.md](references/narration.md) を読む。話者・認証・感情タグ・日本語の読み分け・失敗時の扱いはその手順に従う。
-各ナレーションをWAVで生成し、実際の音声長で図の段階表示と字幕を同期する。
-HTMLだけ、文章だけ、無音の指定があれば、その指定を優先する。音声が生成できなければ理由を報告し、音声付きとして完成扱いしない。
+動画に音は付かない。ナレーションは字幕として、読む長さに合わせて図の段階表示と一緒に進む。
 
 A video draft has the same format as a page draft, with one extra rule: lines starting with `>` are narration, one beat per line.
 
 ````bash
-mise exec -- node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" video - --voice fish --no-open <<'AM_EOF'
+mise exec -- node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" video - --no-open <<'AM_EOF'
 ---
 title: The TCP three-way handshake
 subtitle: Why three
@@ -291,16 +289,15 @@ AM_EOF
 - 3–6 scenes per video, one or two sentences per narration line.
 - ナレーションは相手に話しかける言葉で書く。「ここを見てください」「では、どうなるでしょう」「別の例で考えてみましょう」のように話をつなぎ、登場人物の台詞にはかぎ括弧を付ける。「クライアントは接続を要求するためにSYNパケットを送信する」のような手順書調を避け、「まず、クライアントが接続したいと伝えます」のように話す。文の長さはSTE検査の対象になる。
 - The look follows the theme in the settings by default (usually the blueprint drawing style). When the user wants "that dark 3b1b style", write `theme: 3b1b` in the frontmatter.
-- 音声の呼び出しは上の `--voice fish` を使う。無音指定は `--voice off`。設定の詳細は [references/narration.md](references/narration.md)、CLIの引数は `am help video` で確認する。
-- The output is a single-file player page under `~/.answer-me-with-html/videos/` (audio embedded). When the user wants a video file, add `--mp4`; this needs Chrome, ffmpeg and Node.js 22+ on the machine. The CLI uses libx264 when available, otherwise h264_videotoolbox on macOS (8 Mbps), without installing extra libraries. `--webm` encodes VP9 + Opus in the page without ffmpeg. Export speed depends on the machine.
+- The output is a single-file player page under `~/.answer-me-with-html/videos/`. When the user wants a video file, add `--mp4`; this needs Chrome, ffmpeg and Node.js 22+ on the machine. The CLI uses libx264 when available, otherwise h264_videotoolbox on macOS (8 Mbps), without installing extra libraries. `--webm` encodes VP9 in the page without ffmpeg. Export speed depends on the machine.
 - Full syntax: `am help video`. In the terminal, reply with one sentence plus the player page path (and the MP4 path).
 
 
 ## 8. 成果物の検証
 
-完成した教材を実際に確認する。HTMLは表示と利用する操作を、動画は映像・音声・同期を確認する。
-音声を試聴し、専門用語・数字・間を点検する。ブラウザで確認するときは、同梱CLIの自動ブラウザ起動を `--no-open` で抑える。
-実行や試聴ができなかった部分は未検証と伝える。文体検査の警告ゼロを、説明の真偽やユーザーの理解の証明にしない。
+完成した教材を実際に確認する。HTMLは表示と利用する操作を、動画は図の段階表示と字幕が合い、字幕を読み切れるかを確認する。
+ブラウザで確認するときは、同梱CLIの自動ブラウザ起動を `--no-open` で抑える。
+実行や表示を確認できなかった部分は未検証と伝える。文体検査の警告ゼロを、説明の真偽やユーザーの理解の証明にしない。
 
 
 ## 9. 本人の理解確認（学習依頼時）
