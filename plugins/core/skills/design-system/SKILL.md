@@ -32,7 +32,7 @@ disable-model-invocation: true
    - **icons**: library を1本に決める（例: lucide・24px grid・stroke 1.5）。混在は slop の典型なので、許す例外（外部サービスの公式 logo 等）も明記する
    - **logo**: [references/logo.md](references/logo.md) に従い、symbol → wordmark → 字間の順に、段階ごとに人間に選ばせる
 4. **re-skin**: 選ばれた案を設計済みの token に差し替えて見せ、合意を取る。承認した見た目と ship される値のズレをここで潰す。前景と背景の組は、ダークモードを含む各条件で render して読めることを確かめる（WCAG AA 4.5:1 が目安）
-5. **監査**: re-skin 済みの案に **unslop** の監査（signs の洗い出し）を1回当てる
+5. **監査**: re-skin 済みの案を **unslop** の [checklist](../unslop/references/checklist.md) で1回点検する
 6. **コードへ渡す**: アプリのコードがあれば、下のとおり token の CSS を読み込ませる
 7. **loop**: product-design template の「固定シナリオの始め方」に渡す。この skill の担当は値までで、逸脱の判定と振り分けは人間が決め、承認前に encode や commit へ進まない
 
