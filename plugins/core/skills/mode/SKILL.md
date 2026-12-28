@@ -1,6 +1,6 @@
 ---
 name: mode
-description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when deciding what to build and agreeing on its requirements, implementing a feature, checking a finished feature against its requirements and landing it, designing or polishing UI, adding motion, making a web app feel native on a phone, building a 3D scene, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, or video, writing or editing a skill, or when asked to work in this style or run /mode.
+description: Working style and task playbooks for building software, code and UI alike, with concise replies, deliberate subagents, unslopped prose, simple code, and verified work. Use when deciding what to build and agreeing on its requirements, implementing a feature, checking a finished feature against its requirements and landing it, designing or polishing UI, making a web app feel native on a phone, fixing a bug, refactoring, investigating, planning a multi-PR change, opening, babysitting, or reviewing a PR or a UI change, generating images, audio, video, or 3D assets, writing or editing a skill, or when asked to work in this style or run /mode.
 icon: crown
 color: yellow
 ---
@@ -23,11 +23,11 @@ The remaining triggers live only here:
 - Shipping UI → drive it the way a user would, and look at screenshots before calling it done; motion by recording or several frames. Shipping a CLI → run it.
 - UI → implementation and review follow the screens agreed in [proto](../proto/SKILL.md), under `design/` in the home repo (this repo when there is none). A look, layout, flow, or feel not agreed yet → the **Requirements** playbook, which shows the options in proto.
 - UI values → the tokens in `design/tokens/*.css`, with the direction and the reasons in `design/README.md` (no tokens yet → [design-system](../design-system/SKILL.md) first). Never hard-code a value the tokens lack. Before adding a UI library → [pick-ui-library](../pick-ui-library/SKILL.md). Motion → decide whether it should move at all, and always handle `prefers-reduced-motion`.
-- A request for images, audio, or video alone → the **Media** playbook, not the UI rules.
+- A request for images, audio, video, or 3D assets alone → the **Media** playbook, not the UI rules.
 - A number you measured → [benchmark-checklist](../benchmark-checklist/SKILL.md).
 - Reviewing a PR or a UI change → the **Review** playbook; without a PR, judge the before and after of the target screens instead of a head. PR status → the **Babysit** playbook. Checking a finished change and landing it → the **Shipping** playbook. Building or editing a stack → the **Opening a PR** playbook.
 - Bot review comments → judge each on its merits.
-- A design or plan the user will see (Design Doc, domain model, multi-PR plan, motion plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
+- A design or plan the user will see (Design Doc, domain model, multi-PR plan) → before you show it, a fresh subagent reviews it. Give it the user's request and the document (or the Artifact URL or screenshots), not your pick or your reasoning. Fix the findings that hold up, then show it with one line on what the review changed.
 
 ## Principles
 
@@ -100,8 +100,8 @@ Write short declarative sentences with no long dash and no colon as a connector.
 Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the [figure-it-out](../figure-it-out/SKILL.md) skill.
 
 - Define: Requirements.
-- Build: Feature, 3D, Authoring a skill.
-- Refine: Polish, Motion, Refactoring, Perf issue.
+- Build: Feature, Authoring a skill.
+- Refine: Polish, Refactoring, Perf issue.
 - Fix: Bug fix, Investigation, Runtime forensics, Trace forensics.
 - Verify: Review, Visual parity, Eval, Hillclimb.
 - Ship: Opening a PR, Shipping, Babysit.

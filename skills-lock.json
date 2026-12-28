@@ -1,19 +1,5 @@
 {
   "skills": {
-    "animate": {
-      "computedHash": "eb836e20cbbb52fb110198b2d815e991d3974749d544a3955ad2051266cba36b",
-      "skillPath": "skills/animate/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
-    "animation-performance": {
-      "computedHash": "7290b9ceb12cf987299f9e3b870d3044c5dfd82fbca4c014c5ab179c3df09be5",
-      "skillPath": "skills/animation-performance/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
     "apple-design": {
       "computedHash": "e44c120897bbdfb75f1625b93a59a439472c3b71afbd06a57dac1233a6e30b4d",
       "skillPath": "skills/apple-design/SKILL.md",
@@ -45,13 +31,6 @@
     "break-ui": {
       "computedHash": "20d5c4a53d3c29bca37e78c3cc56380fb59565e5552bfe746edb146d6b4f83a3",
       "skillPath": "skills/break-ui/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
-    "choreograph": {
-      "computedHash": "256a0d3cd3468585b34a0fd63a625f9d7a9be1e3c6b5a325f84c9eac63796139",
-      "skillPath": "skills/choreograph/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/emilkowalski/skills.git"
@@ -106,13 +85,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
-    "find-animation-opportunities": {
-      "computedHash": "8162dda54b3dfef95244c130ceef9bf2ddb0aab0aeeca620d4e6b18cb0f87a97",
-      "skillPath": "skills/find-animation-opportunities/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
     "gestures": {
       "computedHash": "d42c1d54c56abaf8c1d99335c5e2c68303915894598608eb6ca74fb8fa91b8e3",
       "skillPath": "skills/gestures/SKILL.md",
@@ -134,13 +106,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git"
-    },
-    "improve-animations": {
-      "computedHash": "98aea687d8c6f2eca0083dbed44d775facbcbe433785876d86352c18f6664163",
-      "skillPath": "skills/improve-animations/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
     },
     "interrogate": {
       "computedHash": "36d72cec7e0f25fc0641df0c19f002e07a72641d44f7f49df8158499e82542e3",
@@ -352,20 +317,6 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
-    "remove-animations": {
-      "computedHash": "2d5be5df7b136e2f2a9fef5efeddd1647f67fb011407ac57c276a93a68977c3c",
-      "skillPath": "skills/remove-animations/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
-    "review-animations": {
-      "computedHash": "6a54582e52a21dce84fc011706476dcd7866e355ed3f896f3f843a0ec0244aaf",
-      "skillPath": "skills/review-animations/SKILL.md",
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/emilkowalski/skills.git"
-    },
     "sharpen": {
       "computedHash": "61d64e8e7a7de89c18f0ce44eb365773bdefbd6027a692c0a5fb70170131e34f",
       "skillPath": "pstack/skills/sharpen/SKILL.md",
@@ -393,97 +344,6 @@
       "source": "cursor/plugins",
       "sourceType": "github",
       "sourceUrl": "https://github.com/cursor/plugins.git"
-    },
-    "threejs-animation": {
-      "computedHash": "0feaf656f38dd7a920a62056970c6e31d75884ae2d3ac6846ed6eab236cb2ce2",
-      "skillPath": "skills/threejs-animation/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-asset-pipeline": {
-      "computedHash": "eca1e4893c8aee0143538e1e3543f80995312ba08769b7fdc065cb82fd2cc664",
-      "skillPath": "skills/threejs-asset-pipeline/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-fundamentals": {
-      "computedHash": "5c2c34cfd32066a78ef9b038dbc32840eb1f74a890a9b01a78b2dd371ab408e8",
-      "skillPath": "skills/threejs-fundamentals/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-geometry": {
-      "computedHash": "0db8a1459f65ef27e19c15b9621ec6cfaa34e01ae63ead4854954e9e3e6b88b5",
-      "skillPath": "skills/threejs-geometry/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-interaction": {
-      "computedHash": "4a966736974270cbcb25f45ad6584029311044a47d1adbb69c6f504745d6fd83",
-      "skillPath": "skills/threejs-interaction/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-lighting": {
-      "computedHash": "7882dac8a013c28e4e329c73238076e8217372b6fd26b5de6aed094bd11e91ab",
-      "skillPath": "skills/threejs-lighting/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-loaders": {
-      "computedHash": "23b407ccf4798b31acbb790c334a490dab50c6b9d267757532635f6b7b06bc83",
-      "skillPath": "skills/threejs-loaders/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-materials": {
-      "computedHash": "4524f87d72f279f2a845fb31fc6f30d0d2470667ac397d8e179150531470d254",
-      "skillPath": "skills/threejs-materials/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-performance": {
-      "computedHash": "8be88f06696284e573bcc5037477598ff00e4c129180f4a6b0e7057627aef2f6",
-      "skillPath": "skills/threejs-performance/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-postprocessing": {
-      "computedHash": "fcac512cce494fc8c5b0e8530a8d81dd1ed0552d1eb22bff882326983cc57008",
-      "skillPath": "skills/threejs-postprocessing/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-react-three-fiber": {
-      "computedHash": "e1cc4f85004d12a760ed5b7aef07c6ebde5f2724b440b7425a279a8255276a40",
-      "skillPath": "skills/threejs-react-three-fiber/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-shaders": {
-      "computedHash": "4b05a5ca16e8b081dd8c682e7dde0c503780795749862f260f1fdb6d85156ca5",
-      "skillPath": "skills/threejs-shaders/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
-    },
-    "threejs-textures": {
-      "computedHash": "3322ecebd50bfbff6a7d72c7df036f49970a531df3d9c1d1d39b5bdee45959d5",
-      "skillPath": "skills/threejs-textures/SKILL.md",
-      "source": "CloudAI-X/threejs-skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/CloudAI-X/threejs-skills.git"
     },
     "typesafe-ai": {
       "computedHash": "15e077333436b1e63e526c7c7559202816f4848dabefd3aa3d4c91988fd181b5",
