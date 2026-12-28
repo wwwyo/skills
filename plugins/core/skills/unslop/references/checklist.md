@@ -1,0 +1,21 @@
+# Checklist
+
+- [ ] The direction is written, and every pass follows it
+- [ ] The design system's color, type, and spacing values are unchanged, and missing values are reported
+- [ ] Every spacing value follows the design system, or the 4px grid when there is none, and equal things have equal sizes
+- [ ] At 320, 375, and 414px there is no horizontal scroll, no clickable text on two lines, no text below 11px, and no overflow
+- [ ] Icons, labels, and numbers each sit in one aligned column
+- [ ] One tinted neutral ramp, three text roles, one accent with enough contrast
+- [ ] No hue gradients, gradient text, glows, colored shadows, or color blobs
+- [ ] No emoji in the interface, and one icon set at one size and stroke
+- [ ] Type is chosen for the character, with no uppercase tracked labels, no italic, and no negative tracking on small text
+- [ ] Japanese screens set `lang`, load a family drawn for Japanese, and set line breaking
+- [ ] No exclamation marks, no trailing periods on short strings, no greeting headline, no claims nobody confirmed
+- [ ] Numbers in one format with tabular figures
+- [ ] Nested radii add up, and buttons share the control radius
+- [ ] In a table, the header, the value in use, the selection, and the keyboard focus each look different
+- [ ] One chart leads, and stat cards hold only numbers
+- [ ] A hero has a real visual or a product preview with at least one moment, never filler and never a labeled placeholder
+- [ ] The first screen is composed as a whole, with no dead empty band
+- [ ] No looping or bouncy motion, one easing curve, no animated layout properties
+- [ ] With another product's name swapped in, the screen no longer fits

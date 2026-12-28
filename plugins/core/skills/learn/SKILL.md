@@ -243,7 +243,7 @@ Each `##` panel is a level with one `flow` and one `steps` block; `### <item>` h
 - 文の長さの検査基準：日本語・中国語では手順（番号付きリスト）は35文字、説明は45文字。英語では手順は20語、説明は25語。
 - No more than 6 sentences per paragraph. Use lists for complex content.
 - In English, use common short words: use, not utilize; start, not commence; before, not prior to.
-- 日本語の文体例：「最適化を行う」→「最適化する」、「説明を加える」→「説明する」のように動詞で直接書く。「の」が重なる長い修飾句は文を分ける。中身を示さない強調や常套句は上記の unslop-writing の japanese.md に従って直す。これらは執筆時の規範で、自動検査がすべてを検出するわけではない。
+- 日本語の文体例：「最適化を行う」→「最適化する」、「説明を加える」→「説明する」のように動詞で直接書く。「の」が重なる長い修飾句は文を分ける。「局面」「転換点」「問われる」のような評言は上記の unslop-writing の japanese.md に従って直す。これらは執筆時の規範で、自動検査がすべてを検出するわけではない。
 - For counter-examples shown on purpose, use `~~strikethrough~~` or put them in a table row whose status is `no`; the check skips them.
 
 ## 6. When the user pastes a reply from a page

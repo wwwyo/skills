@@ -142,4 +142,4 @@ LLM は、日本語として存在しない言い回しを、次の三つの経�
 - その根拠は、著者の断定（「十分あり得る状況だ」）ではなく、読者自身の経験に訴える一般的事実や通説に求める（「この症状は珍しくないだろう」「〜という言い方もよく耳にする」）。
 - 確認していないことを、確認したかのように滑らかに書かない。
 
-AI が書いたように見える型と語（空疎な予告・総括、「正面から」系、AI 常套句、書式とリズムの癖）の点検は **unslop-writing** の [references/japanese.md](../../unslop-writing/references/japanese.md) に従う。
+複数の事実を一語の評言にまとめる書き方（局面・転換点・問われる）と、記号・書式の癖の点検は **unslop-writing** の [references/japanese.md](../../unslop-writing/references/japanese.md) に従う。
