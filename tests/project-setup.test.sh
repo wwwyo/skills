@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# project-setup の `setup.sh lint` の回帰テスト。置く file と、既存の設定を変えないこと、markdown の文字数の数え方を確かめる。
+# project-setup の `setup.sh lint` の回帰テスト。置く file と、既存の設定を変えないこと、markdown の文字数の数え方、残すコメントの種類を確かめる。
 # mise と bun は PATH の先頭に置いた代役で動かし、network を使わない。
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -18,7 +18,7 @@ cd "$work/new"
 BUN_VERSION=1.4.5 bash "$skill/tools/setup.sh" lint >/dev/null 2>&1 && fail "bun lint の無い bun で止まらない"
 [ -z "$(ls -A)" ] || fail "止まったのに file を置いた"
 [ "$(bash "$skill/tools/setup.sh" lint | jq -c .skipped)" = '[]' ] || fail "空の repo で skipped が出た"
-for f in bunfig.toml tools/markdown.lint.config.ts .github/workflows/lint.yml; do [ -f "$f" ] || fail "$f が無い"; done
+for f in bunfig.toml tools/lint.plugin.ts tools/markdown.lint.config.ts .github/workflows/lint.yml; do [ -f "$f" ] || fail "$f が無い"; done
 jq -e '.private and (.scripts["lint:md"] | contains("tools/markdown.lint.config.ts")) and (.scripts | has("lint") | not)' package.json >/dev/null || fail "script が違う"
 
 cd "$work/existing"
@@ -55,5 +55,39 @@ assert.equal(over(1999, paragraph("a b c")), true);
 assert.equal(over(2000, paragraph("https://example.com/a")), false);
 assert.equal(over(2000, paragraph("[source: ../daily/a.md; added: 2026-12-24]")), false);
 assert.equal(over(2000, { type: "paragraph", children: [{ type: "html", value: "<br>" }] }), false);
+NODE
+cp tools/lint.plugin.ts comments.mts
+node --input-type=module - <<'NODE'
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+const { default: plugin } = await import(pathToFileURL("comments.mts").href);
+
+/** file の中身を検査に渡し、報告されたコメントを消した後の中身を返す */
+const swept = (text, filename = "/repo/src/a.ts", options = []) => {
+  const comments = [...text.matchAll(/\/\/.*|\/\*[\s\S]*?\*\//g)].map((m) => ({
+    type: m[0].startsWith("//") ? "Line" : "Block",
+    value: m[0].startsWith("//") ? m[0].slice(2) : m[0].slice(2, -2),
+    range: [m.index, m.index + m[0].length],
+  }));
+  const cuts = [];
+  const sourceCode = { text, getAllComments: () => comments, getLocFromIndex: () => ({ line: 1, column: 0 }) };
+  plugin.rules["no-comments"]
+    .create({ options, cwd: "/repo", filename, sourceCode, report: (r) => cuts.push(r.suggest[0].fix({ removeRange: (range) => range })) })
+    .Program();
+  return cuts.reduceRight((rest, [start, end]) => rest.slice(0, start) + rest.slice(end), text);
+};
+const kept = (text, ...rest) => assert.equal(swept(text, ...rest), text);
+assert.equal(swept("// why\nconst a = 1; // and\n/* b */ const b = 2;\n"), "const a = 1;\nconst b = 2;\n");
+assert.equal(swept("/** doc */\nexport const a = 1;\n"), "export const a = 1;\n");
+kept("/** doc */\nexport const a = 1;\n", "/repo/types/a.d.ts", [{ api: ["types/**"] }]);
+assert.equal(swept("// why\n", "/repo/types/a.d.ts", [{ api: ["types/**"] }]), "");
+kept("// eslint-disable-next-line no-console\n");
+kept("// @ts-expect-error wrong on purpose\n");
+kept('/// <reference types="bun" />\n');
+kept("// prettier-ignore\n");
+kept("const a = /* @__PURE__ */ f();\n");
+kept("/*! MIT, (c) someone */\n");
+kept("// SPDX-License-Identifier: MIT\n");
+kept("// the minifier drops it: https://example.com/issues/1\n");
 NODE
 echo "ok project-setup"

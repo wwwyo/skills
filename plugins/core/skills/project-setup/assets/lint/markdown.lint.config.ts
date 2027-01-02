@@ -6,7 +6,6 @@ const PROVENANCE = /^\[(?:source|added):.*\]$/;
 
 type Node = { type: string; value?: string; children?: Node[] };
 
-/** 全角は 1 字、半角は 0.5 字。空白と URL は数えない。 */
 function countChars(text: string): number {
   const prose = text
     .replace(/https?:\/\/[^\s)>\]\u0080-\uffff]+/g, "")
@@ -21,11 +20,6 @@ function textOf({ type, value, children = [] }: Node): string {
   return children.map(textOf).join("");
 }
 
-/**
- * 段落・見出し・表の cell の文字だけを数える。code block・frontmatter・HTML・link 先・画像・
- * 表の罫線・見出しや強調の記号は、構文木で本文の文字と別なので数に入らない。
- * 節末の provenance 行（[source: …; added: …]）も数えない。
- */
 const maxChars: Rule.RuleModule = {
   meta: {
     type: "suggestion",

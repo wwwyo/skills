@@ -4,3 +4,9 @@ minimumReleaseAge = 604800 # 7 日（秒）
 
 [fmt]
 ignorePatterns = ["**/*.md"] # 文章の改行や表を書いたまま残す
+
+[lint]
+plugins = ["./tools/lint.plugin.ts"]
+
+[lint.rules]
+"code/no-comments" = "error"
