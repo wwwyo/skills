@@ -8,7 +8,7 @@ usage() {
 {"usage":"setup.sh <command> [args]","commands":{
 "init":{"args":"<repo|owner/repo>","behavior":"ghq create (git init 込み) し CLAUDE.md と最小 .gitignore を置く。既存の file は変更せず、Git 管理外の既存 dir は拒否する","stdout":{"path":"string","owner":"string","repo":"string","created":"bool"}},
 "tools":{"args":"<tool[@prefix]>...","behavior":"mise use --pin --before 7d で exact pin する"},
-"lint":{"args":"","behavior":"bun lint・markdown の文字数の検査・CI を置く (tools/markdown.lint.config.ts、.github/workflows/lint.yml、package.json の lint:md script、無ければ bunfig.toml)。既存の file と lint:md script は変更せず skipped に返す","stdout":{"created":"string[]","skipped":"string[]"}},
+"lint":{"args":"","behavior":"bun lint・コメントを止める rule・markdown の文字数の検査・CI を置く (tools/lint.plugin.ts、tools/markdown.lint.config.ts、.github/workflows/lint.yml、package.json の lint:md script、無ければ bunfig.toml)。既存の file と lint:md script は変更せず skipped に返す","stdout":{"created":"string[]","skipped":"string[]"}},
 "license":{"args":"<key> [--holder <name>]","behavior":"gh api licenses/<key> から LICENSE を生成し [year]/[fullname] 系の placeholder を埋める。holder 既定は gh の name","stdout":{"placeholders_remaining":"string[]"}},
 "publish":{"args":"--visibility public|private [--owner <owner>]","behavior":"commit 済みの HEAD で gh repo create --push し、delete-branch-on-merge と gh secure を設定する。origin が同じ repo を指していれば作成を飛ばして設定だけ再実行する。commit は呼び出し側が行う"}}}
 JSON
@@ -61,6 +61,7 @@ cmd_lint() {
   }
   # 依存を入れる前に置き、exact pin と cooldown を効かせる
   place "$assets/lint/bunfig.toml" bunfig.toml
+  place "$assets/lint/lint.plugin.ts" tools/lint.plugin.ts
   place "$assets/lint/markdown.lint.config.ts" tools/markdown.lint.config.ts
   place "$assets/lint/workflow.yml" .github/workflows/lint.yml
   [ -e package.json ] || { printf '{ "private": true }\n' >package.json; created+=(package.json); }
