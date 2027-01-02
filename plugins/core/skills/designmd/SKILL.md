@@ -6,7 +6,9 @@ disable-model-invocation: true
 
 # designmd
 
-Write `DESIGN.md` in the [design.md format](https://github.com/google-labs-code/design.md). `npx @google/design.md spec --rules` prints the format and the lint rules.
+`DESIGN.md` is the source of truth for a design's values. Write it in the [design.md format](https://github.com/google-labs-code/design.md). `npx @google/design.md spec --rules` prints the format and the lint rules.
+
+By default, the CSS that code reads is generated from `DESIGN.md`. Change a value in `DESIGN.md` and generate again, and never edit the generated file.
 
 ## Read before you design
 
@@ -24,4 +26,4 @@ npx @google/design.md export --format css-tailwind DESIGN.md
 ```
 
 - Fix every error `lint` reports.
-- Generate tokens with `export`. It prints to stdout, and `export --help` lists the formats. A format drops the tokens it cannot express, so compare the output with the file.
+- Generate the CSS with `export`. It prints to stdout, so redirect it into the file. `export --help` lists the formats. A format drops the tokens it cannot express, so compare the output with `DESIGN.md`.

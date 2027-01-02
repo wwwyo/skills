@@ -20,6 +20,6 @@ design-system/
 ## How it Works
 
 1. Divergence: デフォルトは 0 から設計する — `design/` の試作に構図・密度・雰囲気の違う案を3〜4つ出して人間が1つ選ぶ。案の値は抽出しない（方向の選択だけに使う）
-2. Design: 選ばれた方向を brief に、token・font・icon library・logo 規約を一から設計する。値は `design/tokens/*.css`、方向と理由は `design/README.md` に書く。logo は [references/logo.md](references/logo.md) の順に進め、段階ごとに人間が選ぶ。re-skin で合意を取った後 `unslop` で監査する。対象が日本語UIならフォールバックチェーン・行間・字間・禁則処理・OpenType機能も設計に含める
+2. Design: 選ばれた方向を brief に、token・font・icon library・logo 規約を一から設計する。値は `DESIGN.md`、方向と理由は `design/README.md` に書く。logo は [references/logo.md](references/logo.md) の順に進め、段階ごとに人間が選ぶ。re-skin で合意を取った後 `unslop` で監査する。対象が日本語UIならフォールバックチェーン・行間・字間・禁則処理・OpenType機能も設計に含める
 3. Extraction mode: ライブURL・ローカルのコード・Figma を明示指定されたときだけ、既存プロダクトから実数値を抽出して同じ token に落とす（目測禁止・出所を `design/README.md` に記録）
-4. Code: アプリは `design/tokens/*.css` をそのまま読む。試作と同じファイルなので、生成やずれの検査は要らない
+4. Code: `design/tokens/tokens.css` を `DESIGN.md` から生成する。アプリは `design/tokens/*.css` をそのまま読む。試作と同じファイルなので、写しは要らない
