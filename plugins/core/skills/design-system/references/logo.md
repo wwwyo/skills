@@ -15,7 +15,7 @@ image generation は方向を探る所までに使い、最終の asset は SVG 
 5. 方向が決まったら、その1案を少しずつ変えたパターン（色、線の太さ、大きさなど）を並べ、人間が1つ選ぶ。選ばれた symbol は、以後の段階で変えない。
 6. 固定した symbol に合わせて、意味のある差を付けた wordmark の候補を数案作り、人間が1つ選ぶ。大文字と小文字の組み方も並べる。
 7. kerning と tracking を人間が動かせる、最小限の調整パネルを出す。名前全体の tracking と、隣り合う2字ごとの kerning は別の control にし、値を数字でも入れられるようにする。初めの値は、作者が render を見て詰めておく。symbol と字の間隔も同じパネルで扱ってよい。色の control と export の UI は出さない。
-8. 確定した値（font、大きさ、symbol と字の間隔、tracking、2字ごとの kerning、色）を `design/README.md` の logo の節に書き、SVG の asset を `design/images/` に置いて、各使用先で確かめる。調整パネルの状態は正本にしない。
+8. 確定した値（font、使った OpenType の機能、大きさ、symbol と字の間隔、tracking、2字ごとの kerning、色）を `design/README.md` の logo の節に書き、SVG の asset を `design/images/` に置いて、各使用先で確かめる。調整パネルの状態は正本にしない。
 
 和文を含む名前は、字詰めに `palt` などを使うかを wordmark の候補の段階で決める（[japanese-typography.md](japanese-typography.md)）。
 
@@ -28,4 +28,4 @@ image generation は方向を探る所までに使い、最終の asset は SVG 
 - 名前の隣り合う2字を全部見る。先頭と末尾、細い字の両側を飛ばさない。
 - symbol と wordmark を並べ、線の重さと高さがそろって見えるかを見る。
 
-何を見て何を直したかを、直す前後の比較と一緒に人間に見せる。
+何を見て何を直したかを、直す前後の比較と一緒に人間に見せ、最後の形に承認をもらう。
