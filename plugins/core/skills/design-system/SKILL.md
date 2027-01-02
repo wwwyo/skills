@@ -41,13 +41,14 @@ disable-model-invocation: true
 `design/tokens/tokens.css` は `DESIGN.md` から生成する。試作の画面にも届くように、selector を `:root, :host` に置き換える。
 
 ```bash
-{ echo '/* Generated from DESIGN.md. Edit DESIGN.md, not this file. */'
-  npx @google/design.md export --format css-tailwind DESIGN.md | sed 's/^@theme {/:root, :host {/'
-} > design/tokens/tokens.css
+css=$(npx @google/design.md export --format css-tailwind DESIGN.md) &&
+  { echo '/* Generated from DESIGN.md. Edit DESIGN.md, not this file. */'
+    echo "$css" | sed 's/^@theme {/:root, :host {/'
+  } > design/tokens/tokens.css
 ```
 
 - 生成した file は変数を並べるだけで、テーマを切り替えない。手書きの `design/tokens/theme.css` で、`:root, :host` と `:root[data-theme="dark"], :host([data-theme="dark"])` に、生成した変数を参照する変数を書く（`--surface: var(--color-dark-surface)` など）。アプリはルート要素の `data-theme` を切り替える
-- 形式が落とす token（motion など）も `theme.css` に書く
+- 形式が落とす token（motion など）も `theme.css` に書き、`DESIGN.md` の値を変えたら合わせて直す
 - アプリは `design/tokens/*.css` を entry でそのまま読み込む。同じファイルを試作の画面も読むので、写しは要らない
 - アプリの仕組みで別の形（Tailwind の theme など）が要るときは、その形も `export` で生成するか、このファイルの変数を参照させ、値を書き写さない
 - 既存のアプリに手書きの token の CSS があれば、どちらを正本にするかを人間に確認し、二重に持たない
