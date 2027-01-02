@@ -6,6 +6,7 @@ const TOOL_DIRECTIVE =
 const DOC_PRAGMA = /^\*\s*@(?:jsx\w*|vitest-environment|jest-environment)\b/;
 const LICENSE = /^!|@license|@preserve|SPDX-License-Identifier|copyright/i;
 const SOURCE_LINK = /https?:\/\/\S/;
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
 type Comment = { type: string; value: string; range: [number, number] };
 type Cut = { range: [number, number]; text: string };
@@ -22,7 +23,7 @@ function cutOf(text: string, { value, range }: Comment): Cut {
   const before = text.slice(lineStart, start);
   const after = text.slice(end, lineEnd);
   if (before.trim() && after.trim())
-    return { range, text: value.includes("\n") ? "\n" : " " };
+    return { range, text: LINE_BREAK.test(value) ? "\n" : " " };
   if (before.trim())
     return { range: [lineStart + before.trimEnd().length, end], text: "" };
   if (after.trim())
