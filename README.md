@@ -2,7 +2,7 @@
 
 wwwyo が日々の開発で使う agent skill 集です。Claude Code・Codex・pi の plugin / package として配ります。
 
-- `core`: 環境に依存しない汎用 skill（作業の入口の `mode`・PRD・設計・検証・文章・ドキュメント、UI の見た目・操作・モバイルの挙動、画像・音声・動画・3D のアセットの生成。unslop・design-system・emilkowalski/skills 由来を含む）。claude.ai でも使えます
+- `core`: 環境に依存しない汎用 skill（作業の入口の `mode`・PRD・設計・検証・文章・ドキュメント、UI の見た目・操作・モバイルの挙動、画像・音声・動画・3D のアセットの生成。unslop・designmd・emilkowalski/skills 由来を含む）。claude.ai でも使えます
 - `local`: Orca・mise・ローカル CLI など、作者の開発環境を前提にする skill
 - `team`: Slack で人や agent とやり取りする手順。作者の Orca の bot と手元の Claude Code で使います
 
