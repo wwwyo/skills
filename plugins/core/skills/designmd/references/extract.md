@@ -4,7 +4,7 @@
 
 - 値は**実数値**を取る（computed style・`:root` の CSS 変数・tailwind config・Figma の variable defs）。スクショの目測で色や余白を決めない — `rgba(0,0,0,.12)` のような不透明度設計は実数値でしか見えない
 - `.dark` 等のテーマブロックを検査するとき、ブロック内で使われる `var()` はそのブロックの token 定義を優先して解決する — `:root` の値で判定すると、ブロック側の override を見落として誤判定する
-- 出力は 0 から設計するときと同じ: `DESIGN.md` の値と、そこから生成する token の CSS と、`design/README.md`
+- 出力は `DESIGN.md` の値と、そこから生成する token の CSS と、`design/README.md`
 - `design/README.md` に出所（URL / ファイル / Figma node・日付）を記録する
 - font・icons・logo も拾う: font stack は computed style から、icon library は `package.json` の依存から、logo は header markup / 既存 asset から。抽出では logomark / wordmark / Usage を項目ごとに確認し、確認できない項目は「未制定」、参照範囲で不在・不使用を確認できた項目は「なし」と根拠・確認範囲を書く。抽出のために新しい logo を作らない
 

@@ -64,7 +64,7 @@ playground では Story 節を省き、何を試す場所か、何が分かれ�
 
 `document` skill の `assets/readme.md` と `references/readme.md` に従って書く。英語基準の日本語版や、AI agent に導入を任せる製品の `docs/start.md` もここで作る。
 
-product・公開 PJ では、**ロゴ・ワードマークを独立した完了項目**にする。進め方は [logo の作成フロー](../design-system/references/logo.md) に従う。
+product・公開 PJ では、**ロゴ・ワードマークを独立した完了項目**にする。進め方は [logo の作成フロー](../designmd/references/logo.md) に従う。
 
 ### 8. skill の追加
 
