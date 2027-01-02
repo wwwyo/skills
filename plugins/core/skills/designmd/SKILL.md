@@ -23,5 +23,5 @@ npx @google/design.md lint DESIGN.md
 npx @google/design.md export --format css-tailwind DESIGN.md
 ```
 
-- Run `lint` until it reports no error and no warning.
-- Generate token files with `export` (`css-tailwind`, `json-tailwind`, or `dtcg`). Never write them by hand.
+- Fix every error `lint` reports.
+- Generate tokens with `export`. It prints to stdout, and `export --help` lists the formats. A format drops the tokens it cannot express, so compare the output with the file.
