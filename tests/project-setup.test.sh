@@ -72,16 +72,24 @@ const swept = (text, filename = "/repo/src/a.ts", options = []) => {
   const cuts = [];
   const sourceCode = { text, getAllComments: () => comments, getLocFromIndex: () => ({ line: 1, column: 0 }) };
   plugin.rules["no-comments"]
-    .create({ options, cwd: "/repo", filename, sourceCode, report: (r) => cuts.push(r.suggest[0].fix({ removeRange: (range) => range })) })
+    .create({ options, cwd: "/repo", filename, sourceCode, report: (r) => cuts.push(r.suggest[0].fix({ replaceTextRange: (range, text) => ({ range, text }) })) })
     .Program();
-  return cuts.reduceRight((rest, [start, end]) => rest.slice(0, start) + rest.slice(end), text);
+  return cuts.reduceRight((rest, { range: [start, end], text: to }) => rest.slice(0, start) + to + rest.slice(end), text);
 };
 const kept = (text, ...rest) => assert.equal(swept(text, ...rest), text);
 assert.equal(swept("// why\nconst a = 1; // and\n/* b */ const b = 2;\n"), "const a = 1;\nconst b = 2;\n");
 assert.equal(swept("/** doc */\nexport const a = 1;\n"), "export const a = 1;\n");
 kept("/** doc */\nexport const a = 1;\n", "/repo/types/a.d.ts", [{ api: ["types/**"] }]);
 assert.equal(swept("// why\n", "/repo/types/a.d.ts", [{ api: ["types/**"] }]), "");
+assert.equal(swept("return/* why */42;\n"), "return 42;\n");
+assert.equal(swept("return /* why\n */ 42;\n"), "return \n 42;\n");
 kept("// eslint-disable-next-line no-console\n");
+kept("/* eslint no-debugger: off */\n");
+kept("// oxlint-disable-next-line no-debugger\n");
+kept("/* istanbul ignore next */\n");
+kept('import(/* webpackChunkName: "x" */ "./x");\n');
+kept("/** @jsx h */\n");
+assert.equal(swept("/** @param a why */\n"), "");
 kept("// @ts-expect-error wrong on purpose\n");
 kept('/// <reference types="bun" />\n');
 kept("// prettier-ignore\n");

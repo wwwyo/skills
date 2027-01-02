@@ -1,28 +1,36 @@
 import { matchesGlob, relative } from "node:path";
 import type { Rule } from "eslint";
 
-const TOOL_DIRECTIVE = /^\s*(?:@|#__|eslint-|prettier-ignore)|^\/\s*</;
+const TOOL_DIRECTIVE =
+  /^\s*(?:@|#__|eslint[\s-]|oxlint-|prettier-ignore|(?:istanbul|c8|v8) ignore|webpack[A-Z])|^\/\s*</;
+const DOC_PRAGMA = /^\*\s*@(?:jsx\w*|vitest-environment|jest-environment)\b/;
 const LICENSE = /^!|@license|@preserve|SPDX-License-Identifier|copyright/i;
 const SOURCE_LINK = /https?:\/\/\S/;
 
-type Comment = { type: string; value: string; range?: [number, number] };
+type Comment = { type: string; value: string; range: [number, number] };
+type Cut = { range: [number, number]; text: string };
 
 function isDoc({ type, value }: Comment): boolean {
   return type === "Block" && value.startsWith("*");
 }
 
-function removal(
-  text: string,
-  [start, end]: [number, number],
-): [number, number] {
+function cutOf(text: string, { value, range }: Comment): Cut {
+  const [start, end] = range;
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   const newline = text.indexOf("\n", end);
   const lineEnd = newline === -1 ? text.length : newline;
   const before = text.slice(lineStart, start);
   const after = text.slice(end, lineEnd);
-  if (before.trim()) return [lineStart + before.trimEnd().length, end];
-  if (after.trim()) return [start, lineEnd - after.trimStart().length];
-  return [lineStart, newline === -1 ? lineEnd : newline + 1];
+  if (before.trim() && after.trim())
+    return { range, text: value.includes("\n") ? "\n" : " " };
+  if (before.trim())
+    return { range: [lineStart + before.trimEnd().length, end], text: "" };
+  if (after.trim())
+    return { range: [start, lineEnd - after.trimStart().length], text: "" };
+  return {
+    range: [lineStart, newline === -1 ? lineEnd : newline + 1],
+    text: "",
+  };
 }
 
 const noComments: Rule.RuleModule = {
@@ -51,10 +59,12 @@ const noComments: Rule.RuleModule = {
       Program() {
         for (const comment of sourceCode.getAllComments() as Comment[]) {
           const { type, value, range } = comment;
-          if (!range || (type !== "Line" && type !== "Block")) continue;
-          if (isDoc(comment) ? docsAllowed : TOOL_DIRECTIVE.test(value))
-            continue;
-          if (LICENSE.test(value) || SOURCE_LINK.test(value)) continue;
+          if (type !== "Line" && type !== "Block") continue;
+          const kept = isDoc(comment)
+            ? docsAllowed || DOC_PRAGMA.test(value)
+            : TOOL_DIRECTIVE.test(value);
+          if (kept || LICENSE.test(value) || SOURCE_LINK.test(value)) continue;
+          const cut = cutOf(sourceCode.text, comment);
           context.report({
             loc: {
               start: sourceCode.getLocFromIndex(range[0]),
@@ -64,8 +74,7 @@ const noComments: Rule.RuleModule = {
             suggest: [
               {
                 messageId: "remove",
-                fix: (fixer) =>
-                  fixer.removeRange(removal(sourceCode.text, range)),
+                fix: (fixer) => fixer.replaceTextRange(cut.range, cut.text),
               },
             ],
           });
