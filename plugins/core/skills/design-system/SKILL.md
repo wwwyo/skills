@@ -16,6 +16,8 @@ disable-model-invocation: true
 
 対象が日本語 UI なら [references/japanese-typography.md](references/japanese-typography.md) を設計・抽出のどちらでも読み、font・行間・字間・禁則・混植を token と `design/README.md` に反映する。
 
+`DESIGN.md` を書く・直すときは [designmd](../designmd/SKILL.md) に従う。
+
 既存の token や `design/README.md` があるなら、先に読んで変える所だけを更新する。token 名を変えるときは、それを使う画面とコードが変わることを伝えて同意を取る。
 
 ## 0 から設計する

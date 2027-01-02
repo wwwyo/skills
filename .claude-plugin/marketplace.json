@@ -27,6 +27,7 @@
         "./skills/create-formal-verification-skill",
         "./skills/create-verification-skill",
         "./skills/design-system",
+        "./skills/designmd",
         "./skills/document",
         "./skills/domain-modeling",
         "./skills/emil-design-eng",
