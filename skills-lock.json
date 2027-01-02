@@ -1,7 +1,7 @@
 {
   "skills": {
     "apple-design": {
-      "computedHash": "e44c120897bbdfb75f1625b93a59a439472c3b71afbd06a57dac1233a6e30b4d",
+      "computedHash": "bb6e41b769c7b7357dfdcb46e03fdb7d3ca38cd2038db848b862acb1e6634ede",
       "skillPath": "skills/apple-design/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -29,7 +29,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "break-ui": {
-      "computedHash": "20d5c4a53d3c29bca37e78c3cc56380fb59565e5552bfe746edb146d6b4f83a3",
+      "computedHash": "0f60a4fd1394c35199ef0fd1ece499dbb452d7ab2571fb84f7dedabee07c0e4a",
       "skillPath": "skills/break-ui/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -72,7 +72,7 @@
       "sourceUrl": "https://github.com/mattpocock/skills.git"
     },
     "emil-design-eng": {
-      "computedHash": "43248a2940206f1b9a2074b0416539a1f53b42943647d383d060f02dc799b5dd",
+      "computedHash": "40809f16649b72730f6f4962ee4b0753bb43cd392e0ea8f0dbe0110d1826fea8",
       "skillPath": "skills/emil-design-eng/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -86,7 +86,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "gestures": {
-      "computedHash": "d42c1d54c56abaf8c1d99335c5e2c68303915894598608eb6ca74fb8fa91b8e3",
+      "computedHash": "207bf62239c1d2a1d3c98492906745a7182a715d47e6af1903c8adb83a7aede7",
       "skillPath": "skills/gestures/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -129,7 +129,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "mobile-native": {
-      "computedHash": "9d8d07aaacf5c5dc0b3a2a5c3be393df001b3033aa274058bf7312a808513210",
+      "computedHash": "3673b847c8158cc7bed39e2ea783294d0575414ed8117a88ca8f874e75b984da",
       "skillPath": "skills/mobile-native/SKILL.md",
       "source": "emilkowalski/skills",
       "sourceType": "github",
@@ -346,7 +346,7 @@
       "sourceUrl": "https://github.com/cursor/plugins.git"
     },
     "typesafe-ai": {
-      "computedHash": "15e077333436b1e63e526c7c7559202816f4848dabefd3aa3d4c91988fd181b5",
+      "computedHash": "80f3788f59ff75a3caf1a9c0f92f9b8db64cac7aa26020276313eca27acca321",
       "skillPath": "skills/typesafe-ai/SKILL.md",
       "source": "typesafe-ai/skills",
       "sourceType": "github",
