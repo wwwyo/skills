@@ -34,5 +34,5 @@ css=$(npx @google/design.md export --format css-tailwind DESIGN.md) &&
 
 - Fix every error `lint` reports.
 - The second command generates the CSS. It turns the `@theme` block into `:root, :host`, so the variables reach both the app and the [proto](../proto/SKILL.md) screens. `export --help` lists the other formats.
-- The generated file only lists variables. Group the values that differ by theme under `light` and `dark` in `DESIGN.md`, and switch them in a hand-written `design/tokens/theme.css` with variables that refer to the generated ones, such as `--surface: var(--color-dark-surface)` under `:root[data-theme="dark"], :host([data-theme="dark"])`.
+- The generated file only lists variables. Group the values that differ by theme under `light` and `dark` in `DESIGN.md`, and switch them in a hand-written `design/tokens/theme.css`, which replaces the placeholder `colors.css` that proto creates. Its variables refer to the generated ones, such as `--surface: var(--color-dark-surface)` under `:root[data-theme="dark"], :host([data-theme="dark"])`.
 - A format drops the tokens it cannot express, such as motion. Compare the output with `DESIGN.md`, write what was dropped in `theme.css`, and update it when the value changes.
